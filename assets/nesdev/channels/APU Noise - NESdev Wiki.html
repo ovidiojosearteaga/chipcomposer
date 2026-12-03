@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<!-- saved from url=(0060)https://www.nesdev.org/wiki/APU_Noise?utm_source=chatgpt.com -->
+<html class="client-js" lang="en" dir="ltr"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+
+<title>APU Noise - NESdev Wiki</title>
+<script>document.documentElement.className="client-js";RLCONF={"wgBreakFrames":false,"wgSeparatorTransformTable":["",""],"wgDigitTransformTable":["",""],"wgDefaultDateFormat":"dmy","wgMonthNames":["","January","February","March","April","May","June","July","August","September","October","November","December"],"wgRequestId":"axHNnunN-4NSToWrd4WnBgAAAhA","wgCanonicalNamespace":"","wgCanonicalSpecialPageName":false,"wgNamespaceNumber":0,"wgPageName":"APU_Noise","wgTitle":"APU Noise","wgCurRevisionId":24597,"wgRevisionId":24597,"wgArticleId":56,"wgIsArticle":true,"wgIsRedirect":false,"wgAction":"view","wgUserName":null,"wgUserGroups":["*"],"wgCategories":["APU"],"wgPageViewLanguage":"en","wgPageContentLanguage":"en","wgPageContentModel":"wikitext","wgRelevantPageName":"APU_Noise","wgRelevantArticleId":56,"wgIsProbablyEditable":false,"wgRelevantPageIsProbablyEditable":false,"wgRestrictionEdit":[],"wgRestrictionMove":[],"wgCheckUserClientHintsHeadersJsApi":["brands","architecture","bitness","fullVersionList","mobile","model","platform","platformVersion"]};
+RLSTATE={"site.styles":"ready","user.styles":"ready","user":"ready","user.options":"loading","ext.cite.styles":"ready","skins.monobook.styles":"ready","jquery.tablesorter.styles":"ready"};RLPAGEMODULES=["ext.cite.ux-enhancements","site","mediawiki.page.ready","jquery.tablesorter","mediawiki.toc","skins.monobook.scripts","ext.checkUser.clientHints"];</script>
+<script>(RLQ=window.RLQ||[]).push(function(){mw.loader.impl(function(){return["user.options@12s5i",function($,jQuery,require,module){mw.user.tokens.set({"patrolToken":"+\\","watchToken":"+\\","csrfToken":"+\\"});
+}];});});</script>
+<link rel="stylesheet" href="./APU Noise - NESdev Wiki_files/load.php">
+<script async="" src="./APU Noise - NESdev Wiki_files/load(1).php"></script>
+<style>
+.oo-ui-icon-alert,.mw-ui-icon-alert:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E alert %3C/title%3E%3Cpath d=%22M11.53 2.3A1.85 1.85 0 0 0 10 1.21 1.85 1.85 0 0 0 8.48 2.3L.36 16.36C-.48 17.81.21 19 1.88 19h16.24c1.67 0 2.36-1.19 1.52-2.64zM11 16H9v-2h2zm0-4H9V6h2z%22/%3E%3C/svg%3E")}.oo-ui-image-invert.oo-ui-icon-alert,.mw-ui-icon-alert-invert:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E alert %3C/title%3E%3Cg fill=%22%23fff%22%3E%3Cpath d=%22M11.53 2.3A1.85 1.85 0 0 0 10 1.21 1.85 1.85 0 0 0 8.48 2.3L.36 16.36C-.48 17.81.21 19 1.88 19h16.24c1.67 0 2.36-1.19 1.52-2.64zM11 16H9v-2h2zm0-4H9V6h2z%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-image-progressive.oo-ui-icon-alert,.mw-ui-icon-alert-progressive:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E alert %3C/title%3E%3Cg fill=%22%2336c%22%3E%3Cpath d=%22M11.53 2.3A1.85 1.85 0 0 0 10 1.21 1.85 1.85 0 0 0 8.48 2.3L.36 16.36C-.48 17.81.21 19 1.88 19h16.24c1.67 0 2.36-1.19 1.52-2.64zM11 16H9v-2h2zm0-4H9V6h2z%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-icon-bell,.mw-ui-icon-bell:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E bell %3C/title%3E%3Cpath d=%22M16 7a5.38 5.38 0 0 0-4.46-4.85C11.6 1.46 11.53 0 10 0S8.4 1.46 8.46 2.15A5.38 5.38 0 0 0 4 7v6l-2 2v1h16v-1l-2-2zm-6 13a3 3 0 0 0 3-3H7a3 3 0 0 0 3 3%22/%3E%3C/svg%3E")}.oo-ui-image-invert.oo-ui-icon-bell,.mw-ui-icon-bell-invert:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E bell %3C/title%3E%3Cg fill=%22%23fff%22%3E%3Cpath d=%22M16 7a5.38 5.38 0 0 0-4.46-4.85C11.6 1.46 11.53 0 10 0S8.4 1.46 8.46 2.15A5.38 5.38 0 0 0 4 7v6l-2 2v1h16v-1l-2-2zm-6 13a3 3 0 0 0 3-3H7a3 3 0 0 0 3 3%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-image-progressive.oo-ui-icon-bell,.mw-ui-icon-bell-progressive:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E bell %3C/title%3E%3Cg fill=%22%2336c%22%3E%3Cpath d=%22M16 7a5.38 5.38 0 0 0-4.46-4.85C11.6 1.46 11.53 0 10 0S8.4 1.46 8.46 2.15A5.38 5.38 0 0 0 4 7v6l-2 2v1h16v-1l-2-2zm-6 13a3 3 0 0 0 3-3H7a3 3 0 0 0 3 3%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-icon-bellOutline,.mw-ui-icon-bellOutline:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E bell %3C/title%3E%3Cpath d=%22M11.5 2.19C14.09 2.86 16 5.2 16 8v6l2 2v1H2v-1l2-2V8c0-2.8 1.91-5.14 4.5-5.81V1.5C8.5.67 9.17 0 10 0s1.5.67 1.5 1.5zM10 4C7.79 4 6 5.79 6 8v7h8V8c0-2.21-1.79-4-4-4M8 18h4c0 1.1-.9 2-2 2s-2-.9-2-2%22/%3E%3C/svg%3E")}.oo-ui-image-invert.oo-ui-icon-bellOutline,.mw-ui-icon-bellOutline-invert:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E bell %3C/title%3E%3Cg fill=%22%23fff%22%3E%3Cpath d=%22M11.5 2.19C14.09 2.86 16 5.2 16 8v6l2 2v1H2v-1l2-2V8c0-2.8 1.91-5.14 4.5-5.81V1.5C8.5.67 9.17 0 10 0s1.5.67 1.5 1.5zM10 4C7.79 4 6 5.79 6 8v7h8V8c0-2.21-1.79-4-4-4M8 18h4c0 1.1-.9 2-2 2s-2-.9-2-2%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-image-progressive.oo-ui-icon-bellOutline,.mw-ui-icon-bellOutline-progressive:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E bell %3C/title%3E%3Cg fill=%22%2336c%22%3E%3Cpath d=%22M11.5 2.19C14.09 2.86 16 5.2 16 8v6l2 2v1H2v-1l2-2V8c0-2.8 1.91-5.14 4.5-5.81V1.5C8.5.67 9.17 0 10 0s1.5.67 1.5 1.5zM10 4C7.79 4 6 5.79 6 8v7h8V8c0-2.21-1.79-4-4-4M8 18h4c0 1.1-.9 2-2 2s-2-.9-2-2%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-icon-error,.mw-ui-icon-error:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E error %3C/title%3E%3Cpath d=%22M13.728 1H6.272L1 6.272v7.456L6.272 19h7.456L19 13.728V6.272zM11 15H9v-2h2zm0-4H9V5h2z%22/%3E%3C/svg%3E")}.oo-ui-image-invert.oo-ui-icon-error,.mw-ui-icon-error-invert:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E error %3C/title%3E%3Cg fill=%22%23fff%22%3E%3Cpath d=%22M13.728 1H6.272L1 6.272v7.456L6.272 19h7.456L19 13.728V6.272zM11 15H9v-2h2zm0-4H9V5h2z%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-image-progressive.oo-ui-icon-error,.mw-ui-icon-error-progressive:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E error %3C/title%3E%3Cg fill=%22%2336c%22%3E%3Cpath d=%22M13.728 1H6.272L1 6.272v7.456L6.272 19h7.456L19 13.728V6.272zM11 15H9v-2h2zm0-4H9V5h2z%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-icon-message,.mw-ui-icon-message:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E message %3C/title%3E%3Cpath d=%22M0 8v8a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-10 4z%22/%3E%3Cpath d=%22M2 2a2 2 0 0 0-2 2v2l10 4 10-4V4a2 2 0 0 0-2-2z%22/%3E%3C/svg%3E")}.oo-ui-image-invert.oo-ui-icon-message,.mw-ui-icon-message-invert:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E message %3C/title%3E%3Cg fill=%22%23fff%22%3E%3Cpath d=%22M0 8v8a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-10 4z%22/%3E%3Cpath d=%22M2 2a2 2 0 0 0-2 2v2l10 4 10-4V4a2 2 0 0 0-2-2z%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-image-progressive.oo-ui-icon-message,.mw-ui-icon-message-progressive:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E message %3C/title%3E%3Cg fill=%22%2336c%22%3E%3Cpath d=%22M0 8v8a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-10 4z%22/%3E%3Cpath d=%22M2 2a2 2 0 0 0-2 2v2l10 4 10-4V4a2 2 0 0 0-2-2z%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-icon-notice,.mw-ui-icon-notice:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E notice %3C/title%3E%3Cpath d=%22M10 0a10 10 0 1 0 10 10A10 10 0 0 0 10 0m1 16H9v-2h2zm0-4H9V4h2z%22/%3E%3C/svg%3E")}.oo-ui-image-invert.oo-ui-icon-notice,.mw-ui-icon-notice-invert:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E notice %3C/title%3E%3Cg fill=%22%23fff%22%3E%3Cpath d=%22M10 0a10 10 0 1 0 10 10A10 10 0 0 0 10 0m1 16H9v-2h2zm0-4H9V4h2z%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-image-progressive.oo-ui-icon-notice,.mw-ui-icon-notice-progressive:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E notice %3C/title%3E%3Cg fill=%22%2336c%22%3E%3Cpath d=%22M10 0a10 10 0 1 0 10 10A10 10 0 0 0 10 0m1 16H9v-2h2zm0-4H9V4h2z%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-icon-speechBubble,.mw-ui-icon-speechBubble:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E speech bubble %3C/title%3E%3Cpath d=%22M6 14H0v6z%22/%3E%3Crect width=%2220%22 height=%2216%22 rx=%222%22/%3E%3C/svg%3E")}.oo-ui-image-invert.oo-ui-icon-speechBubble,.mw-ui-icon-speechBubble-invert:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E speech bubble %3C/title%3E%3Cg fill=%22%23fff%22%3E%3Cpath d=%22M6 14H0v6z%22/%3E%3Crect width=%2220%22 height=%2216%22 rx=%222%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-image-progressive.oo-ui-icon-speechBubble,.mw-ui-icon-speechBubble-progressive:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E speech bubble %3C/title%3E%3Cg fill=%22%2336c%22%3E%3Cpath d=%22M6 14H0v6z%22/%3E%3Crect width=%2220%22 height=%2216%22 rx=%222%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-icon-speechBubbleAdd,.mw-ui-icon-speechBubbleAdd:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E add speech bubble %3C/title%3E%3Cpath d=%22M3 1a2 2 0 0 0-2 2v16l4-4h12a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2zm12 8h-4v4H9V9H5V7h4V3h2v4h4z%22/%3E%3C/svg%3E")}.oo-ui-image-invert.oo-ui-icon-speechBubbleAdd,.mw-ui-icon-speechBubbleAdd-invert:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E add speech bubble %3C/title%3E%3Cg fill=%22%23fff%22%3E%3Cpath d=%22M3 1a2 2 0 0 0-2 2v16l4-4h12a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2zm12 8h-4v4H9V9H5V7h4V3h2v4h4z%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-image-progressive.oo-ui-icon-speechBubbleAdd,.mw-ui-icon-speechBubbleAdd-progressive:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E add speech bubble %3C/title%3E%3Cg fill=%22%2336c%22%3E%3Cpath d=%22M3 1a2 2 0 0 0-2 2v16l4-4h12a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2zm12 8h-4v4H9V9H5V7h4V3h2v4h4z%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-icon-speechBubbles,.mw-ui-icon-speechBubbles:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E speech bubbles %3C/title%3E%3Cpath d=%22M17 4v7a2 2 0 0 1-2 2H4v1a2 2 0 0 0 2 2h10l4 4V6a2 2 0 0 0-2-2zM6 10H0v6z%22/%3E%3Crect width=%2216%22 height=%2212%22 rx=%222%22/%3E%3C/svg%3E")}.oo-ui-image-invert.oo-ui-icon-speechBubbles,.mw-ui-icon-speechBubbles-invert:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E speech bubbles %3C/title%3E%3Cg fill=%22%23fff%22%3E%3Cpath d=%22M17 4v7a2 2 0 0 1-2 2H4v1a2 2 0 0 0 2 2h10l4 4V6a2 2 0 0 0-2-2zM6 10H0v6z%22/%3E%3Crect width=%2216%22 height=%2212%22 rx=%222%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-image-progressive.oo-ui-icon-speechBubbles,.mw-ui-icon-speechBubbles-progressive:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E speech bubbles %3C/title%3E%3Cg fill=%22%2336c%22%3E%3Cpath d=%22M17 4v7a2 2 0 0 1-2 2H4v1a2 2 0 0 0 2 2h10l4 4V6a2 2 0 0 0-2-2zM6 10H0v6z%22/%3E%3Crect width=%2216%22 height=%2212%22 rx=%222%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-icon-success,.mw-ui-icon-success:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E success %3C/title%3E%3Cpath d=%22M10 20a10 10 0 0 1 0-20 10 10 0 1 1 0 20m-2-5 9-8.5L15.5 5 8 12 4.5 8.5 3 10z%22/%3E%3C/svg%3E")}.oo-ui-image-invert.oo-ui-icon-success,.mw-ui-icon-success-invert:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E success %3C/title%3E%3Cg fill=%22%23fff%22%3E%3Cpath d=%22M10 20a10 10 0 0 1 0-20 10 10 0 1 1 0 20m-2-5 9-8.5L15.5 5 8 12 4.5 8.5 3 10z%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-image-progressive.oo-ui-icon-success,.mw-ui-icon-success-progressive:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E success %3C/title%3E%3Cg fill=%22%2336c%22%3E%3Cpath d=%22M10 20a10 10 0 0 1 0-20 10 10 0 1 1 0 20m-2-5 9-8.5L15.5 5 8 12 4.5 8.5 3 10z%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-icon-tray,.mw-ui-icon-tray:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E tray %3C/title%3E%3Cpath d=%22M3 1a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2zm14 12h-4l-1 2H8l-1-2H3V3h14z%22/%3E%3C/svg%3E")}.oo-ui-image-invert.oo-ui-icon-tray,.mw-ui-icon-tray-invert:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E tray %3C/title%3E%3Cg fill=%22%23fff%22%3E%3Cpath d=%22M3 1a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2zm14 12h-4l-1 2H8l-1-2H3V3h14z%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-image-progressive.oo-ui-icon-tray,.mw-ui-icon-tray-progressive:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E tray %3C/title%3E%3Cg fill=%22%2336c%22%3E%3Cpath d=%22M3 1a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2zm14 12h-4l-1 2H8l-1-2H3V3h14z%22/%3E%3C/g%3E%3C/svg%3E")}
+.cite-accessibility-label{ top:-99999px;clip:rect(1px,1px,1px,1px); position:absolute !important;padding:0 !important;border:0 !important;height:1px !important;width:1px !important; overflow:hidden}:target .mw-cite-targeted-backlink{font-weight:bold}.mw-cite-up-arrow-backlink{display:none}:target .mw-cite-up-arrow-backlink{display:inline}:target .mw-cite-up-arrow{display:none}
+@media screen {
+	.toctoggle{-webkit-user-select:none;-moz-user-select:none;user-select:none;font-size:94%}}
+#mw-teleport-target{position:absolute;z-index:450}#mw-teleport-target{font-size:1.28em; }</style><style>
+@media screen and (max-width:550px){body.skin--responsive{       }body.skin--responsive :root{--font-size-x-small:0.625rem; --font-size-small:0.75rem;--font-size-medium:0.875rem;--font-size-large:1rem;--font-size-x-large:1.125rem;--font-size-xx-large:1.375rem;--font-size-xxx-large:1.625rem;--line-height-x-small:1.125rem; --line-height-small:1.25rem;--line-height-medium:1.375rem;--line-height-large:1.625rem;--line-height-x-large:1.75rem;--line-height-xx-large:2rem;--line-height-xxx-large:2.25rem;--line-height-content:1.5714285; }body.skin--responsive #p-search-mobilejs,body.skin--responsive #p-tb-mobilejs,body.skin--responsive #p-lang-mobilejs,body.skin--responsive #t-contributions{display:none}body.skin--responsive #sidebar #p-tb,body.skin--responsive #sidebar #p-lang,body.skin--responsive #sidebar #p-search{display:block}body.skin--responsive #p-cactions:not(.mobile-menu-active),body.skin--responsive #p-personal:not(.mobile-menu-active),body.skin--responsive #p-tb:not(.mobile-menu-active),body.skin--responsive #p-lang:not(.mobile-menu-active),body.skin--responsive #sidebar-mobilejs:not(.mobile-menu-active){display:block;position:absolute !important; clip:rect(1px,1px,1px,1px);width:1px;height:1px;margin:-1px;border:0;padding:0;overflow:hidden}body.skin--responsive .mobile-menu-active{position:absolute;top:2em;left:0;z-index:10000;background:#fff;border:solid 1px #fabd23;border-left:0;padding:2em 2em 0 1.5em;font-size:125%}body.skin--responsive .mobile-menu-active *[id^='ca-nstab-'],body.skin--responsive .mobile-menu-active #ca-talk,body.skin--responsive .mobile-menu-active #ca-edit{display:block;position:absolute !important; clip:rect(1px,1px,1px,1px);width:1px;height:1px;margin:-1px;border:0;padding:0;overflow:hidden}body.skin--responsive .mobile-menu-active ul{padding-top:1em}body.skin--responsive .mobile-menu-active li{white-space:nowrap}body.skin--responsive .mobile-menu-active a{display:block;padding:0.65em 0}body.skin--responsive .mobile-menu-active a.feedlink{padding-left:16px}body.skin--responsive .mobile-menu-active h3:first-child{margin-right:2em}body.skin--responsive .mobile-menu-active .mw-portlet > div,body.skin--responsive .mobile-menu-active .pBody{margin-bottom:2em}body.skin--responsive .mobile-menu-active .mobile-close-button{width:20px;height:20px;background-image:url(/w/skins/MonoBook/resources/images/icon-close.svg?09057);background-position:0 0;background-repeat:no-repeat;position:absolute;top:1em;right:0.75em;cursor:pointer}body.skin--responsive .menus-cover{display:none;top:0;left:0;width:100%;height:100%;z-index:9999}body.skin--responsive .menus-cover.visible{display:block}body.skin--responsive #menus-cover{position:fixed;opacity:0.45;background-color:#fff}body.skin--responsive #menus-cover-background{position:absolute;background-color:#f9f9f9;background-image:url(/w/skins/MonoBook/resources/images/headbg.svg?1797e);background-position:0 0;background-repeat:no-repeat;opacity:0.55}body.skin--responsive #p-cactions-mobile li#ca-edit-mobile a{background-image:url(/w/skins/MonoBook/resources/images/icon-edit.svg?fbba8)}body.skin--responsive #p-cactions-mobile li#t-contributions-mobile a{background-image:url(/w/skins/MonoBook/resources/images/icon-user.svg?e00d0)}body.skin--responsive .mobile-menu-active a.mw-echo-alert{padding-left:1em;padding-right:1em}body.skin--responsive #echo-hack-badges{list-style:none;margin:0;position:absolute;top:1px;left:1.5em;pointer-events:none}body.skin--responsive #echo-hack-badges li{white-space:nowrap}body.skin--responsive #echo-hack-badges #pt-notifications-alert .mw-echo-notifications-badge,body.skin--responsive #echo-hack-badges #pt-notifications-notice .mw-echo-notifications-badge{width:1.9em;overflow:hidden;height:16;top:0;color:transparent}body.skin--responsive #echo-hack-badges #pt-notifications-alert .mw-echo-notifications-badge::before,body.skin--responsive #echo-hack-badges #pt-notifications-notice .mw-echo-notifications-badge::before{display:none}body.skin--responsive #echo-hack-badges #pt-notifications-alert .mw-echo-notifications-badge::after,body.skin--responsive #echo-hack-badges #pt-notifications-notice .mw-echo-notifications-badge::after{left:0;top:0}}</style><meta name="ResourceLoaderDynamicStyles" content="">
+<link rel="stylesheet" href="./APU Noise - NESdev Wiki_files/load(2).php">
+<meta name="generator" content="MediaWiki 1.45.1">
+<meta name="robots" content="max-image-preview:standard">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="The NES APU noise channel generates pseudo-random 1-bit noise at 16 different frequencies.
+
+   Timer --&amp;gt; Shift Register   Length Counter
+                   |                |
+                   v                v
+Envelope -------&amp;gt; Gate ----------&amp;gt; Gate ---&amp;gt; (to mixer)">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, minimum-scale=0.25, maximum-scale=5.0">
+<link rel="search" type="application/opensearchdescription+xml" href="https://www.nesdev.org/w/rest.php/v1/search" title="NESdev Wiki (en)">
+<link rel="EditURI" type="application/rsd+xml" href="https://www.nesdev.org/w/api.php?action=rsd">
+<link rel="alternate" type="application/atom+xml" title="NESdev Wiki Atom feed" href="https://www.nesdev.org/w/index.php?title=Special:RecentChanges&amp;feed=atom">
+	<meta property="og:type" content="article">
+
+	<meta property="og:site_name" content="NESdev Wiki">
+
+	<meta property="og:title" content="APU Noise">
+
+	<meta property="og:description" content="The NES APU noise channel generates pseudo-random 1-bit noise at 16 different frequencies.
+
+   Timer --&amp;gt; Shift Register   Length Counter
+                   |                |
+                   v                v
+Envelope -------&amp;gt; Gate ----------&amp;gt; Gate ---&amp;gt; (to mixer)">
+
+	<meta property="og:url" content="https://www.nesdev.org/wiki/APU_Noise">
+
+</head>
+<body class="mediawiki ltr sitedir-ltr mw-hide-empty-elt ns-0 ns-subject page-APU_Noise rootpage-APU_Noise skin-monobook action-view skin--responsive"><div id="globalWrapper">
+	<div id="column-content">
+		<div id="content" class="mw-body" role="main">
+			<a id="top"></a>
+			<div id="siteNotice"></div>
+			<div class="mw-indicators">
+			</div>
+			<h1 id="firstHeading" class="firstHeading mw-first-heading"><span class="mw-page-title-main">APU Noise</span></h1>
+			<div id="bodyContent" class="monobook-body">
+				<div id="siteSub">From NESdev Wiki</div>
+				<div id="contentSub"><div id="mw-content-subtitle"></div></div>
+				
+				<div id="jump-to-nav"></div><a href="https://www.nesdev.org/wiki/APU_Noise?utm_source=chatgpt.com#column-one" class="mw-jump-link">Jump to navigation</a><a href="https://www.nesdev.org/wiki/APU_Noise?utm_source=chatgpt.com#searchInput" class="mw-jump-link">Jump to search</a>
+				<!-- start content -->
+				<div id="mw-content-text" class="mw-body-content"><div class="mw-content-ltr mw-parser-output" lang="en" dir="ltr"><p>The <b><a href="https://www.nesdev.org/wiki/APU" title="APU">NES APU</a> noise channel</b> generates pseudo-random 1-bit noise at 16 different frequencies.
+</p>
+<pre>   <a href="https://www.nesdev.org/wiki/APU#Glossary" title="APU">Timer</a> --&gt; <a href="https://www.nesdev.org/wiki/APU_Noise?utm_source=chatgpt.com#Operation">Shift Register</a>   <a href="https://www.nesdev.org/wiki/APU_Length_Counter" title="APU Length Counter">Length Counter</a>
+                   |                |
+                   v                v
+<a href="https://www.nesdev.org/wiki/APU_Envelope" title="APU Envelope">Envelope</a> -------&gt; Gate ----------&gt; Gate ---&gt; (to <a href="https://www.nesdev.org/wiki/APU_Mixer" title="APU Mixer">mixer</a>)
+</pre>
+<div id="toc" class="toc" role="navigation" aria-labelledby="mw-toc-heading"><input type="checkbox" role="button" id="toctogglecheckbox" class="toctogglecheckbox" style="display:none" aria-label="Hide the table of contents"><div class="toctitle" lang="en" dir="ltr"><h2 id="mw-toc-heading">Contents</h2><span class="toctogglespan"><label class="toctogglelabel" for="toctogglecheckbox"></label></span></div>
+<ul>
+<li class="toclevel-1 tocsection-1"><a href="https://www.nesdev.org/wiki/APU_Noise?utm_source=chatgpt.com#Registers"><span class="tocnumber">1</span> <span class="toctext">Registers</span></a>
+<ul>
+<li class="toclevel-2 tocsection-2"><a href="https://www.nesdev.org/wiki/APU_Noise?utm_source=chatgpt.com#Noise_envelope_settings_($400C,_write)"><span class="tocnumber">1.1</span> <span class="toctext">Noise envelope settings ($400C, write)</span></a></li>
+<li class="toclevel-2 tocsection-3"><a href="https://www.nesdev.org/wiki/APU_Noise?utm_source=chatgpt.com#Noise_mode_and_period_($400E,_write)"><span class="tocnumber">1.2</span> <span class="toctext">Noise mode and period ($400E, write)</span></a></li>
+<li class="toclevel-2 tocsection-4"><a href="https://www.nesdev.org/wiki/APU_Noise?utm_source=chatgpt.com#Length_counter_load_value_($400F,_write)"><span class="tocnumber">1.3</span> <span class="toctext">Length counter load value ($400F, write)</span></a></li>
+</ul>
+</li>
+<li class="toclevel-1 tocsection-5"><a href="https://www.nesdev.org/wiki/APU_Noise?utm_source=chatgpt.com#Operation"><span class="tocnumber">2</span> <span class="toctext">Operation</span></a></li>
+<li class="toclevel-1 tocsection-6"><a href="https://www.nesdev.org/wiki/APU_Noise?utm_source=chatgpt.com#References"><span class="tocnumber">3</span> <span class="toctext">References</span></a></li>
+</ul>
+</div>
+
+<div class="mw-heading mw-heading2"><h2 id="Registers">Registers</h2></div>
+<div class="mw-heading mw-heading3"><h3 id="Noise_envelope_settings_($400C,_write)"><span id="Noise_envelope_settings_.28.24400C.2C_write.29"></span>Noise envelope settings ($400C, write)</h3></div>
+<pre>7  bit  0
+---- ----
+..LC VVVV
+  || ||||
+  || ++++- Channel volume value <i>and</i> <a href="https://www.nesdev.org/wiki/APU_Envelope" title="APU Envelope">envelope</a> divider reload value
+  |+------ Constant volume flag (override <a href="https://www.nesdev.org/wiki/APU_Envelope" title="APU Envelope">envelope</a> output with V)
+  +------- <a href="https://www.nesdev.org/wiki/APU_Length_Counter" title="APU Length Counter">Length counter</a> halt flag <i>and</i> <a href="https://www.nesdev.org/wiki/APU_Envelope" title="APU Envelope">envelope</a> loop flag
+</pre>
+<p>The <a href="https://www.nesdev.org/wiki/APU_Envelope" title="APU Envelope">envelope</a> always runs regardless of the current state of constant volume flag (<tt>C</tt> bit) and the bit only controls if <tt>V</tt> bits override the <a href="https://www.nesdev.org/wiki/APU_Envelope" title="APU Envelope">envelope</a> output.
+</p>
+<div class="mw-heading mw-heading3"><h3 id="Noise_mode_and_period_($400E,_write)"><span id="Noise_mode_and_period_.28.24400E.2C_write.29"></span>Noise mode and period ($400E, write)</h3></div>
+<pre>7  bit  0
+---- ----
+M... PPPP
+|    ||||
+|    ++++- Noise period
++--------- Periodic noise mode
+</pre>
+<p>The timer period is set to entry <tt>P</tt> of the following, which determines how many CPU cycles happen between shift register clocks:
+</p>
+<table class="wikitable sortable jquery-tablesorter">
+<thead><tr>
+<th data-sort-type="number" class="headerSort" tabindex="0" role="columnheader button" title="Sort ascending">Period (<tt>P</tt>)</th>
+<th class="headerSort" tabindex="0" role="columnheader button" title="Sort ascending">NTSC</th>
+<th class="headerSort" tabindex="0" role="columnheader button" title="Sort ascending">PAL
+</th></tr></thead><tbody>
+<tr>
+<td><span data-sort-value="0">$0</span></td>
+<td>4</td>
+<td>4
+</td></tr>
+<tr>
+<td><span data-sort-value="1">$1</span></td>
+<td>8</td>
+<td>8
+</td></tr>
+<tr>
+<td><span data-sort-value="2">$2</span></td>
+<td>16</td>
+<td>14
+</td></tr>
+<tr>
+<td><span data-sort-value="3">$3</span></td>
+<td>32</td>
+<td>30
+</td></tr>
+<tr>
+<td><span data-sort-value="4">$4</span></td>
+<td>64</td>
+<td>60
+</td></tr>
+<tr>
+<td><span data-sort-value="5">$5</span></td>
+<td>96</td>
+<td>88
+</td></tr>
+<tr>
+<td><span data-sort-value="6">$6</span></td>
+<td>128</td>
+<td>118
+</td></tr>
+<tr>
+<td><span data-sort-value="7">$7</span></td>
+<td>160</td>
+<td>148
+</td></tr>
+<tr>
+<td><span data-sort-value="8">$8</span></td>
+<td>202</td>
+<td>188
+</td></tr>
+<tr>
+<td><span data-sort-value="9">$9</span></td>
+<td>254</td>
+<td>236
+</td></tr>
+<tr>
+<td><span data-sort-value="10">$A</span></td>
+<td>380</td>
+<td>354
+</td></tr>
+<tr>
+<td><span data-sort-value="11">$B</span></td>
+<td>508</td>
+<td>472
+</td></tr>
+<tr>
+<td><span data-sort-value="12">$C</span></td>
+<td>762</td>
+<td>708
+</td></tr>
+<tr>
+<td><span data-sort-value="13">$D</span></td>
+<td>1016</td>
+<td>944
+</td></tr>
+<tr>
+<td><span data-sort-value="14">$E</span></td>
+<td>2034</td>
+<td>1890
+</td></tr>
+<tr>
+<td><span data-sort-value="15">$F</span></td>
+<td><span data-sort-value="4068">4068 (2046 in <a href="https://www.nesdev.org/wiki/CPU_variants#Official_(NTSC)" title="CPU variants">early RP2A03 revisions</a>)</span></td>
+<td>3778
+</td></tr>
+<tr>
+<td colspan="3">Copy-friendly table:
+<pre>Rate  $0 $1  $2  $3  $4  $5   $6   $7   $8   $9   $A   $B   $C    $D    $E    $F
+      --------------------------------------------------------------------------
+NTSC   4, 8, 16, 32, 64, 96, 128, 160, 202, 254, 380, 508, 762, 1016, 2034, 4068 (2046 in old)
+PAL    4, 8, 14, 30, 60, 88, 118, 148, 188, 236, 354, 472, 708,  944, 1890, 3778</pre>
+</td></tr></tbody><tfoot></tfoot></table>
+<div class="mw-heading mw-heading3"><h3 id="Length_counter_load_value_($400F,_write)"><span id="Length_counter_load_value_.28.24400F.2C_write.29"></span>Length counter load value ($400F, write)</h3></div>
+<pre>7  bit  0
+---- ----
+LLLL L...
+|||| |
+++++-+---- <a href="https://www.nesdev.org/wiki/APU_Length_Counter" title="APU Length Counter">Length counter</a> load value
+</pre>
+<p>Writing to this register also restarts <a href="https://www.nesdev.org/wiki/APU_Envelope" title="APU Envelope">envelope</a>.
+</p>
+<div class="mw-heading mw-heading2"><h2 id="Operation">Operation</h2></div>
+<p>The shift register is 15 bits wide LFSR.
+</p><p>When the timer clocks the shift register, the following actions occur in order:
+</p>
+<ol><li>Feedback is calculated as the exclusive-OR of bit 0 and one other bit: bit 6 if <a href="https://www.nesdev.org/wiki/APU_Noise?utm_source=chatgpt.com#Noise_mode_and_period_($400E,_write)">periodic noise mode (<tt>M</tt> bit)</a> is set, otherwise bit 1.</li>
+<li>The shift register is shifted right by one bit.</li>
+<li>Bit 14, the leftmost bit, is set to the feedback calculated earlier.</li></ol>
+<p>This results in a pseudo-random bit sequence, 32767 steps long when Mode flag is clear, and randomly 93 or 31 steps long otherwise. (The particular 31- or 93-step sequence depends on where in the 32767-step sequence the shift register was when Mode flag was set).
+</p><p>The <a href="https://www.nesdev.org/wiki/APU_Mixer" title="APU Mixer">mixer</a> receives the current <a href="https://www.nesdev.org/wiki/APU_Envelope" title="APU Envelope">envelope volume</a> except when
+</p>
+<ul><li>bit 0 of the shift register is set, or</li>
+<li>the <a href="https://www.nesdev.org/wiki/APU_Length_Counter" title="APU Length Counter">length counter</a> is zero</li></ul>
+<p>Within the <a href="https://www.nesdev.org/wiki/APU_Mixer" title="APU Mixer">mixer</a>, the <a href="https://www.nesdev.org/wiki/DMC" class="mw-redirect" title="DMC">DMC</a> output level has a noticeable effect on the noise's audio gain.
+</p><p>On power-up, the shift register is loaded with the value 1. Reset does not affect shift register.
+</p><p>In the earliest revisions of the 2A03 CPU, the <a href="https://www.nesdev.org/wiki/APU_Noise?utm_source=chatgpt.com#Noise_mode_and_period_($400E,_write)">periodic noise flag (<tt>M</tt> bit)</a> was nonexistent: the shift register always used bits 0 and 1 for feedback, and the lowest period (rate $F) lasts 2046 M2 cycles instead of 4068. These CPUs were used in the first batch of Famicom consoles (which were recalled), in Vs. System boards, and in the arcade games that used the 2A03 as a sound coprocessor.<sup id="cite_ref-1" class="reference"><a href="https://www.nesdev.org/wiki/APU_Noise?utm_source=chatgpt.com#cite_note-1"><span class="cite-bracket">[</span>1<span class="cite-bracket">]</span></a></sup><sup id="cite_ref-2" class="reference"><a href="https://www.nesdev.org/wiki/APU_Noise?utm_source=chatgpt.com#cite_note-2"><span class="cite-bracket">[</span>2<span class="cite-bracket">]</span></a></sup>
+</p><p>The 93-step sequence is about a quarter tone (50 cents) sharp relative to A440 tuning. The approximate frequencies and pitches (in <a href="https://en.wikipedia.org/wiki/Helmholtz_pitch_notation#Variations" class="extiw" title="wikipedia:Helmholtz pitch notation">LilyPond's variant of Helmholtz notation</a>) are as follows:
+</p>
+<table class="wikitable">
+<caption>Pitches of 93-step noise
+</caption>
+<tbody><tr>
+<td>
+</td>
+<td colspan="4" bgcolor="FFDDDD">NTSC
+</td>
+<td colspan="4" bgcolor="DDDDFF">PAL
+</td></tr>
+<tr>
+<th><a href="https://www.nesdev.org/wiki/APU_Noise?utm_source=chatgpt.com#Noise_mode_and_period_($400E,_write)">$400E</a> value</th>
+<th>Clock rate</th>
+<th>Repeat rate</th>
+<th>MIDI note</th>
+<th>Pitch</th>
+<th>Clock rate</th>
+<th>Repeat rate</th>
+<th>MIDI note</th>
+<th>Pitch
+</th></tr>
+<tr>
+<td>$80</td>
+<td>447443.2 Hz</td>
+<td>4811.2 Hz</td>
+<td>110.41</td>
+<td>d''''' + 41¢</td>
+<td>415651.8 Hz</td>
+<td>4469.4 Hz</td>
+<td>109.13</td>
+<td>c#''''' + 13¢
+</td></tr>
+<tr>
+<td>$81</td>
+<td>223721.6 Hz</td>
+<td>2405.6 Hz</td>
+<td>98.41</td>
+<td>d'''' + 41¢</td>
+<td>207825.9 Hz</td>
+<td>2234.7 Hz</td>
+<td>97.13</td>
+<td>c#'''' + 13¢
+</td></tr>
+<tr>
+<td>$82</td>
+<td>111860.8 Hz</td>
+<td>1202.8 Hz</td>
+<td>86.41</td>
+<td>d''' + 41¢</td>
+<td>118757.6 Hz</td>
+<td>1277.0 Hz</td>
+<td>87.45</td>
+<td>d#''' + 45¢
+</td></tr>
+<tr>
+<td>$83</td>
+<td>55930.4 Hz</td>
+<td>601.4 Hz</td>
+<td>74.41</td>
+<td>d'' + 41¢</td>
+<td>55420.2 Hz</td>
+<td>595.9 Hz</td>
+<td>74.25</td>
+<td>d'' + 25¢
+</td></tr>
+<tr>
+<td>$84</td>
+<td>27965.2 Hz</td>
+<td>300.7 Hz</td>
+<td>62.41</td>
+<td>d' + 41¢</td>
+<td>27710.1 Hz</td>
+<td>298.0 Hz</td>
+<td>62.25</td>
+<td>d' + 25¢
+</td></tr>
+<tr>
+<td>$85</td>
+<td>18643.5 Hz</td>
+<td>200.5 Hz</td>
+<td>55.39</td>
+<td>g + 39¢</td>
+<td>18893.3 Hz</td>
+<td>203.2 Hz</td>
+<td>55.62</td>
+<td>g + 62¢
+</td></tr>
+<tr>
+<td>$86</td>
+<td>13982.6 Hz</td>
+<td>150.4 Hz</td>
+<td>50.41</td>
+<td>d + 41¢</td>
+<td>14089.9 Hz</td>
+<td>151.5 Hz</td>
+<td>50.54</td>
+<td>d + 54¢
+</td></tr>
+<tr>
+<td>$87</td>
+<td>11186.1 Hz</td>
+<td>120.3 Hz</td>
+<td>46.55</td>
+<td>a#, + 55¢</td>
+<td>11233.8 Hz</td>
+<td>120.8 Hz</td>
+<td>46.62</td>
+<td>a#, + 62¢
+</td></tr>
+<tr>
+<td>$88</td>
+<td>8860.3 Hz</td>
+<td>95.3 Hz</td>
+<td>42.51</td>
+<td>f#, + 51¢</td>
+<td>8843.7 Hz</td>
+<td>95.1 Hz</td>
+<td>42.48</td>
+<td>f#, + 48¢
+</td></tr>
+<tr>
+<td>$89</td>
+<td>7046.3 Hz</td>
+<td>75.8 Hz</td>
+<td>38.55</td>
+<td>d, + 55¢</td>
+<td>7044.9 Hz</td>
+<td>75.8 Hz</td>
+<td>38.54</td>
+<td>d, + 54¢
+</td></tr>
+<tr>
+<td>$8A</td>
+<td>4709.9 Hz</td>
+<td>50.6 Hz</td>
+<td>31.57</td>
+<td>g,, + 57¢</td>
+<td>4696.6 Hz</td>
+<td>50.5 Hz</td>
+<td>31.52</td>
+<td>g,, + 52¢
+</td></tr>
+<tr>
+<td>$8B</td>
+<td>3523.2 Hz</td>
+<td>37.9 Hz</td>
+<td>26.55</td>
+<td>d,, + 55¢</td>
+<td>3522.5 Hz</td>
+<td>37.9 Hz</td>
+<td>26.54</td>
+<td>d,, + 54¢
+</td></tr>
+<tr>
+<td>$8C</td>
+<td>2348.8 Hz</td>
+<td>25.3 Hz</td>
+<td>19.53</td>
+<td>g,,, + 53¢</td>
+<td>2348.3 Hz</td>
+<td>25.3 Hz</td>
+<td>19.52</td>
+<td>g,,, + 52¢
+</td></tr>
+<tr>
+<td>$8D</td>
+<td>1761.6 Hz</td>
+<td>18.9 Hz</td>
+<td>14.55</td>
+<td>d,,, + 55¢</td>
+<td>1761.2 Hz</td>
+<td>18.9 Hz</td>
+<td>14.54</td>
+<td>d,,, + 54¢
+</td></tr>
+<tr>
+<td>$8E</td>
+<td>879.9 Hz</td>
+<td>9.5 Hz</td>
+<td>2.53</td>
+<td>d,,,, + 53¢</td>
+<td>879.7 Hz</td>
+<td>9.5 Hz</td>
+<td>2.52</td>
+<td>d,,,, + 52¢
+</td></tr>
+<tr>
+<td>$8F</td>
+<td>440.0 Hz</td>
+<td>4.7 Hz</td>
+<td>-9.47</td>
+<td>d,,,,, + 53¢</td>
+<td>440.1 Hz</td>
+<td>4.7 Hz</td>
+<td>-9.47</td>
+<td>d,,,,, + 53¢
+</td></tr></tbody></table>
+<div class="mw-heading mw-heading2"><h2 id="References">References</h2></div>
+<div class="mw-references-wrap"><ol class="references">
+<li id="cite_note-1"><span class="mw-cite-backlink"><a href="https://www.nesdev.org/wiki/APU_Noise?utm_source=chatgpt.com#cite_ref-1" aria-label="Jump up" title="Jump up">↑</a></span> <span class="reference-text"><a rel="nofollow" class="external autonumber" href="http://forums.nesdev.org/viewtopic.php?p=58046#p58046">[1]</a>: first CPU revisions used in arcade boards.</span>
+</li>
+<li id="cite_note-2"><span class="mw-cite-backlink"><a href="https://www.nesdev.org/wiki/APU_Noise?utm_source=chatgpt.com#cite_ref-2" aria-label="Jump up" title="Jump up">↑</a></span> <span class="reference-text"><a rel="nofollow" class="external autonumber" href="https://bsky.app/profile/plgdavid.bsky.social/post/3llhf3ocbx22d">[2]</a>: David Viens's post</span>
+</li>
+</ol></div>
+<p><br>
+</p>
+<table class="collapsible collapsed" style="width: 100%; border: 1px solid #000; padding: 0">
+<tbody><tr>
+<th style="background-color: #CCF; font-size: 120%" colspan="2"><div style="float: left; font-size: 80%"><a href="https://www.nesdev.org/wiki/Template:APU_nav" title="Template:APU nav">V</a> | <a href="https://www.nesdev.org/w/index.php?title=Template_talk:APU_nav&amp;action=edit&amp;redlink=1" class="new" title="Template talk:APU nav (page does not exist)">T</a></div> <a href="https://www.nesdev.org/wiki/APU" title="APU">APU</a>
+</th></tr>
+<tr>
+<td style="background-color: #DDF"><b>Concepts</b></td>
+<td><a href="https://www.nesdev.org/wiki/APU_registers" class="mw-redirect" title="APU registers">Registers</a> | <a href="https://www.nesdev.org/wiki/APU_basics" title="APU basics">Basics</a> | <a href="https://www.nesdev.org/wiki/APU_period_table" title="APU period table">Period table</a> 
+</td></tr>
+<tr>
+<td style="background-color: #DDF"><b>Channels</b></td>
+<td><a href="https://www.nesdev.org/wiki/APU_Pulse" title="APU Pulse">Pulse 1 and Pulse 2</a> | <a href="https://www.nesdev.org/wiki/APU_Triangle" title="APU Triangle">Triangle</a> | <a class="mw-selflink selflink">Noise</a> | <a href="https://www.nesdev.org/wiki/APU_DMC" title="APU DMC">DMC</a>
+</td></tr>
+<tr>
+<td style="background-color: #DDF"><b>Components</b></td>
+<td><a href="https://www.nesdev.org/wiki/APU_Envelope" title="APU Envelope">Envelope</a> | <a href="https://www.nesdev.org/wiki/APU_Sweep" class="mw-redirect" title="APU Sweep">Sweep</a> | <a href="https://www.nesdev.org/wiki/APU_Frame_Counter" title="APU Frame Counter">Frame Counter</a> | <a href="https://www.nesdev.org/wiki/APU_Length_Counter" title="APU Length Counter">Length Counter</a> | <a href="https://www.nesdev.org/wiki/DMA" title="DMA">DMA</a> | <a href="https://www.nesdev.org/wiki/APU_Mixer" title="APU Mixer">Mixer</a>
+</td></tr>
+<tr>
+<td style="background-color: #DDF"><b>Expansion audio</b></td>
+<td><a href="https://www.nesdev.org/wiki/FDS_audio" title="FDS audio">2C33 (Disk System)</a> | <a href="https://www.nesdev.org/wiki/MMC5_audio" title="MMC5 audio">MMC5</a> | <a href="https://www.nesdev.org/wiki/VRC6_audio" title="VRC6 audio">VRC6</a> | <a href="https://www.nesdev.org/wiki/VRC7_audio" title="VRC7 audio">VRC7</a> | <a href="https://www.nesdev.org/wiki/Namco_163_audio" title="Namco 163 audio">Namco 163</a> | <a href="https://www.nesdev.org/wiki/Sunsoft_5B_audio" title="Sunsoft 5B audio">Sunsoft 5B</a> | <a href="https://www.nesdev.org/wiki/INES_Mapper_086#Registers" title="INES Mapper 086">µPD7756</a>
+</td></tr></tbody></table>
+<!-- 
+NewPP limit report
+Cached time: 20261202211924
+Cache expiry: 86400
+Reduced expiry: false
+Complications: [show‐toc]
+CPU time usage: 0.043 seconds
+Real time usage: 0.051 seconds
+Preprocessor visited node count: 225/1000000
+Revision size: 7207/2097152 bytes
+Post‐expand include size: 3085/2097152 bytes
+Template argument size: 645/2097152 bytes
+Highest expansion depth: 6/100
+Expensive parser function count: 0/100
+Unstrip recursion depth: 0/20
+Unstrip post‐expand size: 1360/5000000 bytes
+-->
+<!--
+Transclusion expansion time report (%,ms,calls,template)
+100.00%    8.727      1 Template:APU_nav
+100.00%    8.727      1 -total
+ 50.87%    4.440      1 Template:Navbox
+-->
+
+<!-- Saved in parser cache with key nesdev_db-wiki_:pcache:56:|#|:idhash:canonical and timestamp 20261202211924 and revision id 24597. Rendering was triggered because: page_view
+ -->
+</div>
+<div class="printfooter" data-nosnippet="">Retrieved from "<a dir="ltr" href="https://www.nesdev.org/w/index.php?title=APU_Noise&amp;oldid=24597">https://www.nesdev.org/w/index.php?title=APU_Noise&amp;oldid=24597</a>"</div></div>
+				<div id="catlinks" class="catlinks" data-mw="interface"><div id="mw-normal-catlinks" class="mw-normal-catlinks"><a href="https://www.nesdev.org/wiki/Special:Categories" title="Special:Categories">Category</a>: <ul><li><a href="https://www.nesdev.org/wiki/Category:APU" title="Category:APU">APU</a></li></ul></div></div>
+				<!-- end content -->
+				<div class="visualClear"></div>
+			</div>
+		</div>
+		<div class="visualClear"></div>
+	</div>
+	<div id="column-one">
+		<h2>Navigation menu</h2>
+		<div role="navigation" class="portlet" id="p-cactions" aria-labelledby="p-cactions-label">
+			<h3 id="p-cactions-label">Page actions</h3>
+			<div class="pBody">
+				<ul>
+				<li id="ca-nstab-main" class="selected mw-list-item"><a href="https://www.nesdev.org/wiki/APU_Noise" title="View the content page [alt-c]" accesskey="c">Page</a></li><li id="ca-talk" class="mw-list-item"><a href="https://www.nesdev.org/wiki/Talk:APU_Noise" rel="discussion" title="Discussion about the content page [alt-t]" accesskey="t">Discussion</a></li><li id="ca-view" class="selected mw-list-item"><a href="https://www.nesdev.org/wiki/APU_Noise">Read</a></li><li id="ca-viewsource" class="mw-list-item"><a href="https://www.nesdev.org/w/index.php?title=APU_Noise&amp;action=edit" title="This page is protected.
+You can view its source [alt-e]" accesskey="e">View source</a></li><li id="ca-history" class="mw-list-item"><a href="https://www.nesdev.org/w/index.php?title=APU_Noise&amp;action=history" title="Past revisions of this page [alt-h]" accesskey="h">History</a></li>
+				
+				</ul>
+			</div>
+		</div>
+		
+<div role="navigation" class="portlet mw-portlet mw-portlet-cactions-mobile" id="p-cactions-mobile" aria-labelledby="p-cactions-mobile-label">
+	<h3 id="p-cactions-mobile-label">Page actions</h3>
+	<div class="pBody">
+		<ul><li id="main-mobile" class="selected mw-list-item"><a href="https://www.nesdev.org/wiki/APU_Noise" title="Page">Page</a></li><li id="talk-mobile" class="mw-list-item"><a href="https://www.nesdev.org/wiki/Talk:APU_Noise" title="Discussion">Discussion</a></li><li id="ca-more" class="mw-list-item"><a href="https://www.nesdev.org/wiki/APU_Noise?utm_source=chatgpt.com#p-cactions">More</a></li><li id="ca-tools" class="mw-list-item"><a href="https://www.nesdev.org/wiki/APU_Noise?utm_source=chatgpt.com#p-tb" title="Tools">Tools</a></li></ul>
+		
+	</div>
+</div>
+
+		<div role="navigation" class="portlet" id="p-personal" aria-labelledby="p-personal-label">
+			<h3 id="p-personal-label">Personal tools</h3>
+			<div class="pBody">
+				<ul>
+				<li id="pt-createaccount" class="mw-list-item"><a href="https://www.nesdev.org/w/index.php?title=Special:CreateAccount&amp;returnto=APU+Noise&amp;returntoquery=utm_source%3Dchatgpt.com" title="You are encouraged to create an account and log in; however, it is not mandatory">Create account</a></li><li id="pt-login" class="mw-list-item"><a href="https://www.nesdev.org/w/index.php?title=Special:UserLogin&amp;returnto=APU+Noise&amp;returntoquery=utm_source%3Dchatgpt.com" title="You are encouraged to log in; however, it is not mandatory [alt-o]" accesskey="o">Log in</a></li>
+				</ul>
+			</div>
+		</div>
+		<div class="portlet" id="p-logo" role="banner">
+			<a href="https://www.nesdev.org/wiki/Nesdev_Wiki" class="mw-wiki-logo"></a>
+		</div>
+		<div id="sidebar">
+		
+<div role="navigation" class="portlet mw-portlet mw-portlet-navigation" id="p-navigation" aria-labelledby="p-navigation-label">
+	<h3 id="p-navigation-label">Navigation</h3>
+	<div class="pBody">
+		<ul><li id="n-Wiki-main-page" class="mw-list-item"><a href="https://www.nesdev.org/wiki/Nesdev_Wiki">Wiki main page</a></li><li id="n-NES-reference-guide" class="mw-list-item"><a href="https://www.nesdev.org/wiki/NES_reference_guide">NES reference guide</a></li><li id="n-Programming-guide" class="mw-list-item"><a href="https://www.nesdev.org/wiki/Programming_guide">Programming guide</a></li><li id="n-Projects" class="mw-list-item"><a href="https://www.nesdev.org/wiki/Projects">Projects</a></li><li id="n-Offline-wiki-snapshot" class="mw-list-item"><a rel="nofollow" href="https://archive.org/details/NesDevWiki">Offline wiki snapshot</a></li><li id="n-NESdev-Forums" class="mw-list-item"><a rel="nofollow" href="https://forums.nesdev.org/">NESdev Forums</a></li><li id="n-NESdev-Discord" class="mw-list-item"><a rel="nofollow" href="https://discord.gg/SddKcS6ehE">NESdev Discord</a></li><li id="n-recentchanges" class="mw-list-item"><a href="https://www.nesdev.org/wiki/Special:RecentChanges" title="A list of recent changes in the wiki [alt-r]" accesskey="r">Recent changes</a></li></ul>
+		
+	</div>
+</div>
+
+		<div role="search" class="portlet" id="p-search">
+			<h3 id="p-search-label"><label for="searchInput">Search</label></h3>
+			<div class="pBody" id="searchBody">
+				<form action="https://www.nesdev.org/w/index.php" id="searchform"><input type="hidden" value="Special:Search" name="title"><input type="search" name="search" placeholder="Search NESdev Wiki" aria-label="Search NESdev Wiki" autocapitalize="sentences" spellcheck="false" title="Search NESdev Wiki [alt-f]" accesskey="f" id="searchInput"><input type="submit" name="go" value="Go" title="Go to a page with this exact name if it exists" class="searchButton" id="searchButton"> <input type="submit" name="fulltext" value="Search" title="Search the pages for this text" class="searchButton mw-fallbackSearchButton" id="mw-searchButton"></form>
+			</div>
+		</div>
+		
+<div role="navigation" class="portlet mw-portlet mw-portlet-tb" id="p-tb" aria-labelledby="p-tb-label">
+	<h3 id="p-tb-label">Tools</h3>
+	<div class="pBody">
+		<ul><li id="t-whatlinkshere" class="mw-list-item"><a href="https://www.nesdev.org/wiki/Special:WhatLinksHere/APU_Noise" title="A list of all wiki pages that link here [alt-j]" accesskey="j">What links here</a></li><li id="t-recentchangeslinked" class="mw-list-item"><a href="https://www.nesdev.org/wiki/Special:RecentChangesLinked/APU_Noise" rel="nofollow" title="Recent changes in pages linked from this page [alt-k]" accesskey="k">Related changes</a></li><li id="t-print" class="mw-list-item"><a href="javascript:print();" rel="alternate" title="Printable version of this page [alt-p]" accesskey="p">Printable version</a></li><li id="t-permalink" class="mw-list-item"><a href="https://www.nesdev.org/w/index.php?title=APU_Noise&amp;oldid=24597" title="Permanent link to this revision of this page">Permanent link</a></li><li id="t-info" class="mw-list-item"><a href="https://www.nesdev.org/w/index.php?title=APU_Noise&amp;action=info" title="More information about this page">Page information</a></li><li id="n-Special-Pages" class="mw-list-item"><a href="https://www.nesdev.org/wiki/Special:SpecialPages">Special Pages</a></li></ul>
+		
+	</div>
+</div>
+
+		
+		</div>
+		<a href="https://www.nesdev.org/wiki/APU_Noise?utm_source=chatgpt.com#sidebar" title="Jump to navigation" class="menu-toggle" id="sidebar-toggle"></a>
+		<a href="https://www.nesdev.org/wiki/APU_Noise?utm_source=chatgpt.com#p-personal" title="user tools" class="menu-toggle" id="p-personal-toggle"></a>
+		<a href="https://www.nesdev.org/wiki/APU_Noise?utm_source=chatgpt.com#globalWrapper" title="back to top" class="menu-toggle" id="globalWrapper-toggle"></a>
+	</div>
+	<!-- end of the left (by default at least) column -->
+	<div class="visualClear"></div>
+	<div id="footer" class="mw-footer" role="contentinfo">
+		<div id="f-poweredbyico" class="footer-icons">
+			<a href="https://www.mediawiki.org/" class="cdx-button cdx-button--fake-button cdx-button--size-large cdx-button--fake-button--enabled"><picture><source media="(min-width: 500px)" srcset="/w/resources/assets/poweredby_mediawiki.svg" width="88" height="31"><img src="./APU Noise - NESdev Wiki_files/mediawiki_compact.svg" alt="Powered by MediaWiki" lang="en" width="25" height="25" loading="lazy"></picture></a>
+		</div>
+		<ul id="f-list">
+			<li id="lastmod"> This page was last edited on 1 November 2026, at 10:21.</li>
+			<li id="privacy"><a href="https://www.nesdev.org/wiki/Nesdev_wiki:Privacy_policy">Privacy policy</a></li><li id="about"><a href="https://www.nesdev.org/wiki/Nesdev_wiki:About">About NESdev Wiki</a></li><li id="disclaimers"><a href="https://www.nesdev.org/wiki/Nesdev_wiki:General_disclaimer">Disclaimers</a></li>
+		</ul>
+	</div>
+</div>
+<script>(RLQ=window.RLQ||[]).push(function(){mw.config.set({"wgBackendResponseTime":107,"wgPageParseReport":{"limitreport":{"cputime":"0.043","walltime":"0.051","ppvisitednodes":{"value":225,"limit":1000000},"revisionsize":{"value":7207,"limit":2097152},"postexpandincludesize":{"value":3085,"limit":2097152},"templateargumentsize":{"value":645,"limit":2097152},"expansiondepth":{"value":6,"limit":100},"expensivefunctioncount":{"value":0,"limit":100},"unstrip-depth":{"value":0,"limit":20},"unstrip-size":{"value":1360,"limit":5000000},"timingprofile":["100.00%    8.727      1 Template:APU_nav","100.00%    8.727      1 -total"," 50.87%    4.440      1 Template:Navbox"]},"cachereport":{"timestamp":"20261202211924","ttl":86400,"transientcontent":false}}});});</script>
+<script type="module" src="./APU Noise - NESdev Wiki_files/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon="{&quot;version&quot;:&quot;2024.11.0&quot;,&quot;token&quot;:&quot;6c2a51884de146568600589c93ac5eda&quot;,&quot;r&quot;:1,&quot;spa&quot;:2}" crossorigin="anonymous"></script>
+
+<div id="mw-teleport-target"></div></body></html>

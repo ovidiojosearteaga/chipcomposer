@@ -45,7 +45,7 @@ When verification evidence is needed, also load `chipcomposer-audio-verification
 
 ## Common mistakes
 
-- Calling pulse duty 3 an ordinary 75% mode; it is the documented inverted 25% sequence.
+- Treating pulse duty 3 as a separate ordinary 75% mode. Its sequence is `10011111` (six of eight states high); NESdev's 75% terminology and the project's inverted/negated 25% terminology describe this same sequence under different polarity conventions. This is a terminology distinction, not a technical disagreement; do not change the sequence or model a separate mode.
 - Giving triangle a conventional volume register, a pulse-style low-timer mute, or a guaranteed zero DAC when counters halt.
 - Applying the same negated-sweep arithmetic to both pulse channels.
 - Saturating DMC output steps; a disallowed conditional ±2 change leaves the output level unchanged.

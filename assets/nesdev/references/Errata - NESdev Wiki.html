@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<!-- saved from url=(0057)https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com -->
+<html class="client-js" lang="en" dir="ltr"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+
+<title>Errata - NESdev Wiki</title>
+<script>document.documentElement.className="client-js";RLCONF={"wgBreakFrames":false,"wgSeparatorTransformTable":["",""],"wgDigitTransformTable":["",""],"wgDefaultDateFormat":"dmy","wgMonthNames":["","January","February","March","April","May","June","July","August","September","October","November","December"],"wgRequestId":"axHNr1BMAfzDp4nOkPP-qQAAABU","wgCanonicalNamespace":"","wgCanonicalSpecialPageName":false,"wgNamespaceNumber":0,"wgPageName":"Errata","wgTitle":"Errata","wgCurRevisionId":24428,"wgRevisionId":24428,"wgArticleId":207,"wgIsArticle":true,"wgIsRedirect":false,"wgAction":"view","wgUserName":null,"wgUserGroups":["*"],"wgCategories":[],"wgPageViewLanguage":"en","wgPageContentLanguage":"en","wgPageContentModel":"wikitext","wgRelevantPageName":"Errata","wgRelevantArticleId":207,"wgIsProbablyEditable":false,"wgRelevantPageIsProbablyEditable":false,"wgRestrictionEdit":[],"wgRestrictionMove":[],"wgCheckUserClientHintsHeadersJsApi":["brands","architecture","bitness","fullVersionList","mobile","model","platform","platformVersion"]};
+RLSTATE={"site.styles":"ready","user.styles":"ready","user":"ready","user.options":"loading","ext.cite.styles":"ready","skins.monobook.styles":"ready","jquery.tablesorter.styles":"ready"};RLPAGEMODULES=["ext.cite.ux-enhancements","site","mediawiki.page.ready","jquery.tablesorter","mediawiki.toc","skins.monobook.scripts","ext.checkUser.clientHints"];</script>
+<script>(RLQ=window.RLQ||[]).push(function(){mw.loader.impl(function(){return["user.options@12s5i",function($,jQuery,require,module){mw.user.tokens.set({"patrolToken":"+\\","watchToken":"+\\","csrfToken":"+\\"});
+}];});});</script>
+<link rel="stylesheet" href="./Errata - NESdev Wiki_files/load.php">
+<script async="" src="./Errata - NESdev Wiki_files/load(1).php"></script>
+<style>
+.oo-ui-icon-alert,.mw-ui-icon-alert:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E alert %3C/title%3E%3Cpath d=%22M11.53 2.3A1.85 1.85 0 0 0 10 1.21 1.85 1.85 0 0 0 8.48 2.3L.36 16.36C-.48 17.81.21 19 1.88 19h16.24c1.67 0 2.36-1.19 1.52-2.64zM11 16H9v-2h2zm0-4H9V6h2z%22/%3E%3C/svg%3E")}.oo-ui-image-invert.oo-ui-icon-alert,.mw-ui-icon-alert-invert:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E alert %3C/title%3E%3Cg fill=%22%23fff%22%3E%3Cpath d=%22M11.53 2.3A1.85 1.85 0 0 0 10 1.21 1.85 1.85 0 0 0 8.48 2.3L.36 16.36C-.48 17.81.21 19 1.88 19h16.24c1.67 0 2.36-1.19 1.52-2.64zM11 16H9v-2h2zm0-4H9V6h2z%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-image-progressive.oo-ui-icon-alert,.mw-ui-icon-alert-progressive:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E alert %3C/title%3E%3Cg fill=%22%2336c%22%3E%3Cpath d=%22M11.53 2.3A1.85 1.85 0 0 0 10 1.21 1.85 1.85 0 0 0 8.48 2.3L.36 16.36C-.48 17.81.21 19 1.88 19h16.24c1.67 0 2.36-1.19 1.52-2.64zM11 16H9v-2h2zm0-4H9V6h2z%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-icon-bell,.mw-ui-icon-bell:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E bell %3C/title%3E%3Cpath d=%22M16 7a5.38 5.38 0 0 0-4.46-4.85C11.6 1.46 11.53 0 10 0S8.4 1.46 8.46 2.15A5.38 5.38 0 0 0 4 7v6l-2 2v1h16v-1l-2-2zm-6 13a3 3 0 0 0 3-3H7a3 3 0 0 0 3 3%22/%3E%3C/svg%3E")}.oo-ui-image-invert.oo-ui-icon-bell,.mw-ui-icon-bell-invert:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E bell %3C/title%3E%3Cg fill=%22%23fff%22%3E%3Cpath d=%22M16 7a5.38 5.38 0 0 0-4.46-4.85C11.6 1.46 11.53 0 10 0S8.4 1.46 8.46 2.15A5.38 5.38 0 0 0 4 7v6l-2 2v1h16v-1l-2-2zm-6 13a3 3 0 0 0 3-3H7a3 3 0 0 0 3 3%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-image-progressive.oo-ui-icon-bell,.mw-ui-icon-bell-progressive:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E bell %3C/title%3E%3Cg fill=%22%2336c%22%3E%3Cpath d=%22M16 7a5.38 5.38 0 0 0-4.46-4.85C11.6 1.46 11.53 0 10 0S8.4 1.46 8.46 2.15A5.38 5.38 0 0 0 4 7v6l-2 2v1h16v-1l-2-2zm-6 13a3 3 0 0 0 3-3H7a3 3 0 0 0 3 3%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-icon-bellOutline,.mw-ui-icon-bellOutline:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E bell %3C/title%3E%3Cpath d=%22M11.5 2.19C14.09 2.86 16 5.2 16 8v6l2 2v1H2v-1l2-2V8c0-2.8 1.91-5.14 4.5-5.81V1.5C8.5.67 9.17 0 10 0s1.5.67 1.5 1.5zM10 4C7.79 4 6 5.79 6 8v7h8V8c0-2.21-1.79-4-4-4M8 18h4c0 1.1-.9 2-2 2s-2-.9-2-2%22/%3E%3C/svg%3E")}.oo-ui-image-invert.oo-ui-icon-bellOutline,.mw-ui-icon-bellOutline-invert:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E bell %3C/title%3E%3Cg fill=%22%23fff%22%3E%3Cpath d=%22M11.5 2.19C14.09 2.86 16 5.2 16 8v6l2 2v1H2v-1l2-2V8c0-2.8 1.91-5.14 4.5-5.81V1.5C8.5.67 9.17 0 10 0s1.5.67 1.5 1.5zM10 4C7.79 4 6 5.79 6 8v7h8V8c0-2.21-1.79-4-4-4M8 18h4c0 1.1-.9 2-2 2s-2-.9-2-2%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-image-progressive.oo-ui-icon-bellOutline,.mw-ui-icon-bellOutline-progressive:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E bell %3C/title%3E%3Cg fill=%22%2336c%22%3E%3Cpath d=%22M11.5 2.19C14.09 2.86 16 5.2 16 8v6l2 2v1H2v-1l2-2V8c0-2.8 1.91-5.14 4.5-5.81V1.5C8.5.67 9.17 0 10 0s1.5.67 1.5 1.5zM10 4C7.79 4 6 5.79 6 8v7h8V8c0-2.21-1.79-4-4-4M8 18h4c0 1.1-.9 2-2 2s-2-.9-2-2%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-icon-error,.mw-ui-icon-error:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E error %3C/title%3E%3Cpath d=%22M13.728 1H6.272L1 6.272v7.456L6.272 19h7.456L19 13.728V6.272zM11 15H9v-2h2zm0-4H9V5h2z%22/%3E%3C/svg%3E")}.oo-ui-image-invert.oo-ui-icon-error,.mw-ui-icon-error-invert:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E error %3C/title%3E%3Cg fill=%22%23fff%22%3E%3Cpath d=%22M13.728 1H6.272L1 6.272v7.456L6.272 19h7.456L19 13.728V6.272zM11 15H9v-2h2zm0-4H9V5h2z%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-image-progressive.oo-ui-icon-error,.mw-ui-icon-error-progressive:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E error %3C/title%3E%3Cg fill=%22%2336c%22%3E%3Cpath d=%22M13.728 1H6.272L1 6.272v7.456L6.272 19h7.456L19 13.728V6.272zM11 15H9v-2h2zm0-4H9V5h2z%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-icon-message,.mw-ui-icon-message:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E message %3C/title%3E%3Cpath d=%22M0 8v8a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-10 4z%22/%3E%3Cpath d=%22M2 2a2 2 0 0 0-2 2v2l10 4 10-4V4a2 2 0 0 0-2-2z%22/%3E%3C/svg%3E")}.oo-ui-image-invert.oo-ui-icon-message,.mw-ui-icon-message-invert:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E message %3C/title%3E%3Cg fill=%22%23fff%22%3E%3Cpath d=%22M0 8v8a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-10 4z%22/%3E%3Cpath d=%22M2 2a2 2 0 0 0-2 2v2l10 4 10-4V4a2 2 0 0 0-2-2z%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-image-progressive.oo-ui-icon-message,.mw-ui-icon-message-progressive:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E message %3C/title%3E%3Cg fill=%22%2336c%22%3E%3Cpath d=%22M0 8v8a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-10 4z%22/%3E%3Cpath d=%22M2 2a2 2 0 0 0-2 2v2l10 4 10-4V4a2 2 0 0 0-2-2z%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-icon-notice,.mw-ui-icon-notice:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E notice %3C/title%3E%3Cpath d=%22M10 0a10 10 0 1 0 10 10A10 10 0 0 0 10 0m1 16H9v-2h2zm0-4H9V4h2z%22/%3E%3C/svg%3E")}.oo-ui-image-invert.oo-ui-icon-notice,.mw-ui-icon-notice-invert:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E notice %3C/title%3E%3Cg fill=%22%23fff%22%3E%3Cpath d=%22M10 0a10 10 0 1 0 10 10A10 10 0 0 0 10 0m1 16H9v-2h2zm0-4H9V4h2z%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-image-progressive.oo-ui-icon-notice,.mw-ui-icon-notice-progressive:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E notice %3C/title%3E%3Cg fill=%22%2336c%22%3E%3Cpath d=%22M10 0a10 10 0 1 0 10 10A10 10 0 0 0 10 0m1 16H9v-2h2zm0-4H9V4h2z%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-icon-speechBubble,.mw-ui-icon-speechBubble:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E speech bubble %3C/title%3E%3Cpath d=%22M6 14H0v6z%22/%3E%3Crect width=%2220%22 height=%2216%22 rx=%222%22/%3E%3C/svg%3E")}.oo-ui-image-invert.oo-ui-icon-speechBubble,.mw-ui-icon-speechBubble-invert:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E speech bubble %3C/title%3E%3Cg fill=%22%23fff%22%3E%3Cpath d=%22M6 14H0v6z%22/%3E%3Crect width=%2220%22 height=%2216%22 rx=%222%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-image-progressive.oo-ui-icon-speechBubble,.mw-ui-icon-speechBubble-progressive:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E speech bubble %3C/title%3E%3Cg fill=%22%2336c%22%3E%3Cpath d=%22M6 14H0v6z%22/%3E%3Crect width=%2220%22 height=%2216%22 rx=%222%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-icon-speechBubbleAdd,.mw-ui-icon-speechBubbleAdd:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E add speech bubble %3C/title%3E%3Cpath d=%22M3 1a2 2 0 0 0-2 2v16l4-4h12a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2zm12 8h-4v4H9V9H5V7h4V3h2v4h4z%22/%3E%3C/svg%3E")}.oo-ui-image-invert.oo-ui-icon-speechBubbleAdd,.mw-ui-icon-speechBubbleAdd-invert:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E add speech bubble %3C/title%3E%3Cg fill=%22%23fff%22%3E%3Cpath d=%22M3 1a2 2 0 0 0-2 2v16l4-4h12a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2zm12 8h-4v4H9V9H5V7h4V3h2v4h4z%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-image-progressive.oo-ui-icon-speechBubbleAdd,.mw-ui-icon-speechBubbleAdd-progressive:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E add speech bubble %3C/title%3E%3Cg fill=%22%2336c%22%3E%3Cpath d=%22M3 1a2 2 0 0 0-2 2v16l4-4h12a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2zm12 8h-4v4H9V9H5V7h4V3h2v4h4z%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-icon-speechBubbles,.mw-ui-icon-speechBubbles:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E speech bubbles %3C/title%3E%3Cpath d=%22M17 4v7a2 2 0 0 1-2 2H4v1a2 2 0 0 0 2 2h10l4 4V6a2 2 0 0 0-2-2zM6 10H0v6z%22/%3E%3Crect width=%2216%22 height=%2212%22 rx=%222%22/%3E%3C/svg%3E")}.oo-ui-image-invert.oo-ui-icon-speechBubbles,.mw-ui-icon-speechBubbles-invert:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E speech bubbles %3C/title%3E%3Cg fill=%22%23fff%22%3E%3Cpath d=%22M17 4v7a2 2 0 0 1-2 2H4v1a2 2 0 0 0 2 2h10l4 4V6a2 2 0 0 0-2-2zM6 10H0v6z%22/%3E%3Crect width=%2216%22 height=%2212%22 rx=%222%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-image-progressive.oo-ui-icon-speechBubbles,.mw-ui-icon-speechBubbles-progressive:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E speech bubbles %3C/title%3E%3Cg fill=%22%2336c%22%3E%3Cpath d=%22M17 4v7a2 2 0 0 1-2 2H4v1a2 2 0 0 0 2 2h10l4 4V6a2 2 0 0 0-2-2zM6 10H0v6z%22/%3E%3Crect width=%2216%22 height=%2212%22 rx=%222%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-icon-success,.mw-ui-icon-success:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E success %3C/title%3E%3Cpath d=%22M10 20a10 10 0 0 1 0-20 10 10 0 1 1 0 20m-2-5 9-8.5L15.5 5 8 12 4.5 8.5 3 10z%22/%3E%3C/svg%3E")}.oo-ui-image-invert.oo-ui-icon-success,.mw-ui-icon-success-invert:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E success %3C/title%3E%3Cg fill=%22%23fff%22%3E%3Cpath d=%22M10 20a10 10 0 0 1 0-20 10 10 0 1 1 0 20m-2-5 9-8.5L15.5 5 8 12 4.5 8.5 3 10z%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-image-progressive.oo-ui-icon-success,.mw-ui-icon-success-progressive:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E success %3C/title%3E%3Cg fill=%22%2336c%22%3E%3Cpath d=%22M10 20a10 10 0 0 1 0-20 10 10 0 1 1 0 20m-2-5 9-8.5L15.5 5 8 12 4.5 8.5 3 10z%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-icon-tray,.mw-ui-icon-tray:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E tray %3C/title%3E%3Cpath d=%22M3 1a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2zm14 12h-4l-1 2H8l-1-2H3V3h14z%22/%3E%3C/svg%3E")}.oo-ui-image-invert.oo-ui-icon-tray,.mw-ui-icon-tray-invert:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E tray %3C/title%3E%3Cg fill=%22%23fff%22%3E%3Cpath d=%22M3 1a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2zm14 12h-4l-1 2H8l-1-2H3V3h14z%22/%3E%3C/g%3E%3C/svg%3E")}.oo-ui-image-progressive.oo-ui-icon-tray,.mw-ui-icon-tray-progressive:before{background-image:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 viewBox=%220 0 20 20%22%3E%3Ctitle%3E tray %3C/title%3E%3Cg fill=%22%2336c%22%3E%3Cpath d=%22M3 1a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2zm14 12h-4l-1 2H8l-1-2H3V3h14z%22/%3E%3C/g%3E%3C/svg%3E")}
+.cite-accessibility-label{ top:-99999px;clip:rect(1px,1px,1px,1px); position:absolute !important;padding:0 !important;border:0 !important;height:1px !important;width:1px !important; overflow:hidden}:target .mw-cite-targeted-backlink{font-weight:bold}.mw-cite-up-arrow-backlink{display:none}:target .mw-cite-up-arrow-backlink{display:inline}:target .mw-cite-up-arrow{display:none}
+@media screen {
+	.toctoggle{-webkit-user-select:none;-moz-user-select:none;user-select:none;font-size:94%}}
+#mw-teleport-target{position:absolute;z-index:450}#mw-teleport-target{font-size:1.28em; }</style><style>
+@media screen and (max-width:550px){body.skin--responsive{       }body.skin--responsive :root{--font-size-x-small:0.625rem; --font-size-small:0.75rem;--font-size-medium:0.875rem;--font-size-large:1rem;--font-size-x-large:1.125rem;--font-size-xx-large:1.375rem;--font-size-xxx-large:1.625rem;--line-height-x-small:1.125rem; --line-height-small:1.25rem;--line-height-medium:1.375rem;--line-height-large:1.625rem;--line-height-x-large:1.75rem;--line-height-xx-large:2rem;--line-height-xxx-large:2.25rem;--line-height-content:1.5714285; }body.skin--responsive #p-search-mobilejs,body.skin--responsive #p-tb-mobilejs,body.skin--responsive #p-lang-mobilejs,body.skin--responsive #t-contributions{display:none}body.skin--responsive #sidebar #p-tb,body.skin--responsive #sidebar #p-lang,body.skin--responsive #sidebar #p-search{display:block}body.skin--responsive #p-cactions:not(.mobile-menu-active),body.skin--responsive #p-personal:not(.mobile-menu-active),body.skin--responsive #p-tb:not(.mobile-menu-active),body.skin--responsive #p-lang:not(.mobile-menu-active),body.skin--responsive #sidebar-mobilejs:not(.mobile-menu-active){display:block;position:absolute !important; clip:rect(1px,1px,1px,1px);width:1px;height:1px;margin:-1px;border:0;padding:0;overflow:hidden}body.skin--responsive .mobile-menu-active{position:absolute;top:2em;left:0;z-index:10000;background:#fff;border:solid 1px #fabd23;border-left:0;padding:2em 2em 0 1.5em;font-size:125%}body.skin--responsive .mobile-menu-active *[id^='ca-nstab-'],body.skin--responsive .mobile-menu-active #ca-talk,body.skin--responsive .mobile-menu-active #ca-edit{display:block;position:absolute !important; clip:rect(1px,1px,1px,1px);width:1px;height:1px;margin:-1px;border:0;padding:0;overflow:hidden}body.skin--responsive .mobile-menu-active ul{padding-top:1em}body.skin--responsive .mobile-menu-active li{white-space:nowrap}body.skin--responsive .mobile-menu-active a{display:block;padding:0.65em 0}body.skin--responsive .mobile-menu-active a.feedlink{padding-left:16px}body.skin--responsive .mobile-menu-active h3:first-child{margin-right:2em}body.skin--responsive .mobile-menu-active .mw-portlet > div,body.skin--responsive .mobile-menu-active .pBody{margin-bottom:2em}body.skin--responsive .mobile-menu-active .mobile-close-button{width:20px;height:20px;background-image:url(/w/skins/MonoBook/resources/images/icon-close.svg?09057);background-position:0 0;background-repeat:no-repeat;position:absolute;top:1em;right:0.75em;cursor:pointer}body.skin--responsive .menus-cover{display:none;top:0;left:0;width:100%;height:100%;z-index:9999}body.skin--responsive .menus-cover.visible{display:block}body.skin--responsive #menus-cover{position:fixed;opacity:0.45;background-color:#fff}body.skin--responsive #menus-cover-background{position:absolute;background-color:#f9f9f9;background-image:url(/w/skins/MonoBook/resources/images/headbg.svg?1797e);background-position:0 0;background-repeat:no-repeat;opacity:0.55}body.skin--responsive #p-cactions-mobile li#ca-edit-mobile a{background-image:url(/w/skins/MonoBook/resources/images/icon-edit.svg?fbba8)}body.skin--responsive #p-cactions-mobile li#t-contributions-mobile a{background-image:url(/w/skins/MonoBook/resources/images/icon-user.svg?e00d0)}body.skin--responsive .mobile-menu-active a.mw-echo-alert{padding-left:1em;padding-right:1em}body.skin--responsive #echo-hack-badges{list-style:none;margin:0;position:absolute;top:1px;left:1.5em;pointer-events:none}body.skin--responsive #echo-hack-badges li{white-space:nowrap}body.skin--responsive #echo-hack-badges #pt-notifications-alert .mw-echo-notifications-badge,body.skin--responsive #echo-hack-badges #pt-notifications-notice .mw-echo-notifications-badge{width:1.9em;overflow:hidden;height:16;top:0;color:transparent}body.skin--responsive #echo-hack-badges #pt-notifications-alert .mw-echo-notifications-badge::before,body.skin--responsive #echo-hack-badges #pt-notifications-notice .mw-echo-notifications-badge::before{display:none}body.skin--responsive #echo-hack-badges #pt-notifications-alert .mw-echo-notifications-badge::after,body.skin--responsive #echo-hack-badges #pt-notifications-notice .mw-echo-notifications-badge::after{left:0;top:0}}</style><meta name="ResourceLoaderDynamicStyles" content="">
+<link rel="stylesheet" href="./Errata - NESdev Wiki_files/load(2).php">
+<meta name="generator" content="MediaWiki 1.45.1">
+<meta name="robots" content="max-image-preview:standard">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="This page describes aspects of the NES hardware that may be considered an error in the implementation (errata), or just otherwise unintuitive or unexpected behaviour.
+Many of these issues are poorly emulated, and can cause program compatibility problems, especially for homebrew games not tested on hardware...">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, minimum-scale=0.25, maximum-scale=5.0">
+<link rel="search" type="application/opensearchdescription+xml" href="https://www.nesdev.org/w/rest.php/v1/search" title="NESdev Wiki (en)">
+<link rel="EditURI" type="application/rsd+xml" href="https://www.nesdev.org/w/api.php?action=rsd">
+<link rel="alternate" type="application/atom+xml" title="NESdev Wiki Atom feed" href="https://www.nesdev.org/w/index.php?title=Special:RecentChanges&amp;feed=atom">
+	<meta property="og:type" content="article">
+
+	<meta property="og:site_name" content="NESdev Wiki">
+
+	<meta property="og:title" content="Errata">
+
+	<meta property="og:description" content="This page describes aspects of the NES hardware that may be considered an error in the implementation (errata), or just otherwise unintuitive or unexpected behaviour.
+Many of these issues are poorly emulated, and can cause program compatibility problems, especially for homebrew games not tested on hardware...">
+
+	<meta property="og:url" content="https://www.nesdev.org/wiki/Errata">
+
+</head>
+<body class="mediawiki ltr sitedir-ltr mw-hide-empty-elt ns-0 ns-subject page-Errata rootpage-Errata skin-monobook action-view skin--responsive"><div id="globalWrapper">
+	<div id="column-content">
+		<div id="content" class="mw-body" role="main">
+			<a id="top"></a>
+			<div id="siteNotice"></div>
+			<div class="mw-indicators">
+			</div>
+			<h1 id="firstHeading" class="firstHeading mw-first-heading"><span class="mw-page-title-main">Errata</span></h1>
+			<div id="bodyContent" class="monobook-body">
+				<div id="siteSub">From NESdev Wiki</div>
+				<div id="contentSub"><div id="mw-content-subtitle"></div></div>
+				
+				<div id="jump-to-nav"></div><a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#column-one" class="mw-jump-link">Jump to navigation</a><a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#searchInput" class="mw-jump-link">Jump to search</a>
+				<!-- start content -->
+				<div id="mw-content-text" class="mw-body-content"><div class="mw-content-ltr mw-parser-output" lang="en" dir="ltr"><p>This page describes aspects of the NES hardware that may be considered an error in the implementation (<b>errata</b>), or just otherwise unintuitive or unexpected behaviour.
+</p><p>Many of these issues are poorly emulated, and can cause <a href="https://www.nesdev.org/wiki/Program_compatibility" title="Program compatibility">program compatibility</a> problems, especially for homebrew games not tested on hardware.
+</p>
+<div id="toc" class="toc" role="navigation" aria-labelledby="mw-toc-heading"><input type="checkbox" role="button" id="toctogglecheckbox" class="toctogglecheckbox" style="display:none" aria-label="Hide the table of contents"><div class="toctitle" lang="en" dir="ltr"><h2 id="mw-toc-heading">Contents</h2><span class="toctogglespan"><label class="toctogglelabel" for="toctogglecheckbox"></label></span></div>
+<ul>
+<li class="toclevel-1 tocsection-1"><a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#Video"><span class="tocnumber">1</span> <span class="toctext">Video</span></a></li>
+<li class="toclevel-1 tocsection-2"><a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#Input"><span class="tocnumber">2</span> <span class="toctext">Input</span></a></li>
+<li class="toclevel-1 tocsection-3"><a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#Audio"><span class="tocnumber">3</span> <span class="toctext">Audio</span></a>
+<ul>
+<li class="toclevel-2 tocsection-4"><a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#APU_Pulse"><span class="tocnumber">3.1</span> <span class="toctext">APU Pulse</span></a></li>
+<li class="toclevel-2 tocsection-5"><a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#APU_Triangle"><span class="tocnumber">3.2</span> <span class="toctext">APU Triangle</span></a></li>
+<li class="toclevel-2 tocsection-6"><a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#APU_DMC"><span class="tocnumber">3.3</span> <span class="toctext">APU DMC</span></a></li>
+</ul>
+</li>
+<li class="toclevel-1 tocsection-7"><a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#CPU"><span class="tocnumber">4</span> <span class="toctext">CPU</span></a></li>
+<li class="toclevel-1 tocsection-8"><a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#References"><span class="tocnumber">5</span> <span class="toctext">References</span></a></li>
+</ul>
+</div>
+
+<div class="mw-heading mw-heading2"><h2 id="Video">Video</h2></div>
+<table class="wikitable sortable jquery-tablesorter">
+
+<thead><tr>
+<th class="headerSort" tabindex="0" role="columnheader button" title="Sort ascending">Category
+</th>
+<th class="headerSort" tabindex="0" role="columnheader button" title="Sort ascending">Type
+</th>
+<th class="unsortable">Problem
+</th>
+<th class="unsortable">Workaround
+</th>
+<th class="unsortable">Reference
+</th></tr></thead><tbody>
+<tr>
+<td>Emphasis
+</td>
+<td>Design
+</td>
+<td>On RGB PPUs, emphasis maximizes the emphasized color (even for $0F black) instead of dimming the other two colors. This is significantly different than the emphasis behavior on other PPUs and causes the screen to be entirely white when all 3 emphasis bits are set.
+</td>
+<td>If supporting RGB PPUs, provide the user an option to disable emphasis, detect RGB PPUs and automatically disable emphasis if they are detected, or avoid using emphasis in parts of the screen that contain critical information.
+</td>
+<td>
+</td></tr>
+<tr>
+<td>Emphasis
+</td>
+<td>Design
+</td>
+<td>On PAL and Dendy, the red and green emphasis bits in <a href="https://www.nesdev.org/wiki/PPUMASK" class="mw-redirect" title="PPUMASK">PPUMASK</a> ($2001) are swapped relative to NTSC and RGB PPUs.
+</td>
+<td>Change which bits are used for red and green if a <a href="https://www.nesdev.org/wiki/Detect_TV_system" title="Detect TV system">PAL or Dendy PPU is detected</a>.
+</td>
+<td>
+</td></tr>
+<tr>
+<td>EXT
+</td>
+<td>Design
+</td>
+<td>Enabling EXT output by setting bit 6 of <a href="https://www.nesdev.org/wiki/PPUCTRL" class="mw-redirect" title="PPUCTRL">PPUCTRL</a> ($2000) causes the PPU to output pixel data onto pins that are grounded in every NTSC and PAL console model. This produces near-constant bus conflicts that may over time damage the PPU or the output drivers on these pins.
+</td>
+<td>Do not set this bit.
+</td>
+<td><a href="https://www.nesdev.org/wiki/PPU_registers#Master/slave_mode_and_the_EXT_pins" title="PPU registers">Master/slave mode</a>
+</td></tr>
+<tr>
+<td>Palettes
+</td>
+<td>Design
+</td>
+<td>Color $0D in the palette is "blacker than black" and causes image stability problems on some TVs. This is made worse when using emphasis, which further darkens this color.
+</td>
+<td>Do not use this color. Instead, use $0F for black.
+</td>
+<td><a href="https://www.nesdev.org/wiki/Color_$0D_games" title="Color $0D games">Color $0D games</a>
+</td></tr>
+<tr>
+<td>Palettes
+</td>
+<td>Design
+</td>
+<td>When the PPU's internal v register points at a palette address while rendering is disabled, the PPU draws the color at that address. This means updating palettes outside of vblank can cause stripes of color to flash on the screen. Writing an address to <a href="https://www.nesdev.org/wiki/PPUADDR" class="mw-redirect" title="PPUADDR">PPUADDR</a> ($2006) is usually what makes v point into palette RAM, but this same behavior occurs if rendering ends while v contains a value that looks like a palette RAM address, which can cause flashing colors in the bottom screen border for some scroll positions.
+</td>
+<td>
+<ul><li>Schedule palette writes to occur during vblank, rather than writing them at any time while rendering is disabled.</li>
+<li>Avoid choosing a scroll position in horizontally-scrolling games that leaves v with a palette RAM address at the bottom of the screen. For example, if moving the background down one scanline to compensate for sprites being drawn one scanline lower than their actual Y position, start on the last scanline of nametables 2 and 3 instead of nametables 0 and 1.</li></ul>
+</td>
+<td>
+</td></tr>
+<tr>
+<td>Palettes
+</td>
+<td>Bug
+</td>
+<td>If the low 4 bits of the palette address change while the PPU is reading palette RAM, palette data may corrupt.
+<ul><li>This can occur on one CPU/PPU alignment when turning rendering off mid-screen if v points into palette RAM and the palette address from the rendering pipeline differs from the v palette address. Turning rendering off during an attributes fetch widens the range of v values that are treated as pointing into palette RAM (v &amp; $3C00 == $3C00).</li>
+<li>This can also occur on another CPU/PPU alignment when turning rendering on mid-screen while v points into palette RAM, for the same reason. In this case, the rendering pipeline address is always $3F00.</li>
+<li>On early revisions of the PPU (letterless, A, B, D), palette RAM can corrupt in other circumstances that are not yet fully understood; it's hypothesized that corruption may occur when rendering starts if v points into palette RAM, or that t-&gt;v copies after 2nd <a href="https://www.nesdev.org/wiki/PPUADDR" class="mw-redirect" title="PPUADDR">PPUADDR</a> writes are not synchronized and may be able to change the address mid-access on some CPU/PPU alignments.</li></ul>
+</td>
+<td>Software that toggles rendering mid-screen should be tested on real hardware across many power cycles to ensure corruption cannot occur.
+<ul><li>If turning rendering off mid-screen, take care to ensure that v is not within a vulnerable address range.</li>
+<li>If turning rendering on mid-screen, ensure the low nybble of v is 0 if v is pointing into palette RAM.</li>
+<li>On early PPU revisions, when palettes are updated in vblank, the low nybble of v should end in 0 before moving it out of palette RAM, or palettes should be written to the last mirror of palette RAM so v automatically increments to address $0000 after writing the last color.</li>
+<li>On early PPU revisions, it may be necessary to update v in vblank to ensure the stale value of v from the last frame doesn't point into palette RAM when the next frame begins.</li></ul>
+</td>
+<td><a href="https://www.nesdev.org/wiki/PPU_registers#Palette_corruption" title="PPU registers">Palette corruption</a>
+</td></tr>
+<tr>
+<td>Palettes
+</td>
+<td>Bug
+</td>
+<td>Reading palette RAM via <a href="https://www.nesdev.org/wiki/PPUDATA" class="mw-redirect" title="PPUDATA">PPUDATA</a> ($2007) on G and H PPUs is unreliable; on one CPU/PPU alignment, the returned data may be corrupt. Palette RAM is not readable at all on earlier PPUs; the feature to read them was only added in revision G.
+</td>
+<td>Keep a copy of the palettes in CPU RAM if needed instead of reading it from the PPU.
+</td>
+<td><a href="https://www.nesdev.org/wiki/PPU_registers#Reading_palette_RAM" title="PPU registers">Reading palette RAM</a>
+</td></tr>
+<tr>
+<td>Register access
+</td>
+<td>Bug
+</td>
+<td>Some 6502 write instructions produce an extra read or write as part of their operation, which produces unexpected results when used with registers with side-effects, such as <a href="https://www.nesdev.org/wiki/OAMDATA" class="mw-redirect" title="OAMDATA">OAMDATA</a> ($2004) and <a href="https://www.nesdev.org/wiki/PPUDATA" class="mw-redirect" title="PPUDATA">PPUDATA</a> ($2007). This includes all read-modify-write instructions (ASL, LSR, ROL, ROR, DEC, INC) as well as indexed addressing instructions (e.g. STA $2000,X). Spurious writes to <a href="https://www.nesdev.org/wiki/OAMDATA" class="mw-redirect" title="OAMDATA">OAMDATA</a> and accesses to <a href="https://www.nesdev.org/wiki/PPUDATA" class="mw-redirect" title="PPUDATA">PPUDATA</a> can trigger extra increments of the PPU's internal address registers, and writing <a href="https://www.nesdev.org/wiki/PPUDATA" class="mw-redirect" title="PPUDATA">PPUDATA</a> too quickly can cause data corruption. Note that accessing <a href="https://www.nesdev.org/wiki/PPUDATA" class="mw-redirect" title="PPUDATA">PPUDATA</a> multiple cycles in a row likely skips some increments (possibly every 2nd increment), and reading <a href="https://www.nesdev.org/wiki/PPUDATA" class="mw-redirect" title="PPUDATA">PPUDATA</a> multiple cycles in a row may return garbage data (perhaps on every 2nd read).
+</td>
+<td>Do not use instructions with dummy reads on <a href="https://www.nesdev.org/wiki/PPUDATA" class="mw-redirect" title="PPUDATA">PPUDATA</a> or with dummy writes on <a href="https://www.nesdev.org/wiki/PPUDATA" class="mw-redirect" title="PPUDATA">PPUDATA</a> or <a href="https://www.nesdev.org/wiki/OAMDATA" class="mw-redirect" title="OAMDATA">OAMDATA</a>.
+</td></tr>
+<tr>
+<td>Register access
+</td>
+<td>Bug
+</td>
+<td>On NTSC CPUs, <a href="https://www.nesdev.org/wiki/DMA" title="DMA">DMC DMA</a> during reads from <a href="https://www.nesdev.org/wiki/PPUDATA" class="mw-redirect" title="PPUDATA">PPUDATA</a> ($2007) can cause extra reads of the register, which each increment the VRAM address, causing bytes to be skipped. These extra reads can also cause the vblank flag to be missed when polling <a href="https://www.nesdev.org/wiki/PPUSTATUS" class="mw-redirect" title="PPUSTATUS">PPUSTATUS</a> (though NMI should be used for this purpose, instead). Note that accessing <a href="https://www.nesdev.org/wiki/PPUDATA" class="mw-redirect" title="PPUDATA">PPUDATA</a> multiple cycles in a row likely skips some increments (possibly every 2nd increment).
+</td>
+<td>Disable DPCM when reading from PPUDATA, or time register reads so they cannot collide with DMA (like <a href="https://www.nesdev.org/wiki/Controller_reading_code#DPCM_Safety" title="Controller reading code">with controllers</a>).
+</td>
+<td><a href="https://www.nesdev.org/wiki/DMA#Register_conflicts" title="DMA">DMA register conflicts</a>
+</td></tr>
+<tr>
+<td>Reset
+</td>
+<td>Design
+</td>
+<td>On NES-001 frontloader consoles, after power-on or reset, the <a href="https://www.nesdev.org/wiki/PPU_power_up_state" title="PPU power up state">PPU refuses to accept data</a> written to the <a href="https://www.nesdev.org/wiki/PPUCTRL" class="mw-redirect" title="PPUCTRL">PPUCTRL</a> ($2000), <a href="https://www.nesdev.org/wiki/PPUMASK" class="mw-redirect" title="PPUMASK">PPUMASK</a> ($2001), <a href="https://www.nesdev.org/wiki/PPUSCROLL" class="mw-redirect" title="PPUSCROLL">PPUSCROLL</a> ($2005), and <a href="https://www.nesdev.org/wiki/PPUADDR" class="mw-redirect" title="PPUADDR">PPUADDR</a> ($2006) registers for about the length of one frame.
+</td>
+<td>NES <a href="https://www.nesdev.org/wiki/Init_code" title="Init code">init code</a> should wait for the vblank flag in <a href="https://www.nesdev.org/wiki/PPUSTATUS" class="mw-redirect" title="PPUSTATUS">PPUSTATUS</a> to become set twice before otherwise using the PPU. The flag may start out set, so it should be read first to clear it before waiting.
+</td>
+<td><a href="https://www.nesdev.org/wiki/PPU_power_up_state" title="PPU power up state">PPU power up state</a>
+</td></tr>
+<tr>
+<td>Scroll
+</td>
+<td>Design
+</td>
+<td>Setting the VRAM address using <a href="https://www.nesdev.org/wiki/PPUADDR" class="mw-redirect" title="PPUADDR">PPUADDR</a> ($2006) clobbers the <a href="https://www.nesdev.org/wiki/PPU_scrolling" title="PPU scrolling">scroll position</a> because they use the same internal register.
+</td>
+<td>Reset the scroll position using <a href="https://www.nesdev.org/wiki/PPUCTRL" class="mw-redirect" title="PPUCTRL">PPUCTRL</a> ($2000) and <a href="https://www.nesdev.org/wiki/PPUSCROLL" class="mw-redirect" title="PPUSCROLL">PPUSCROLL</a> ($2005) after finishing all background updates.
+</td>
+<td>
+</td></tr>
+<tr>
+<td>Scroll
+</td>
+<td>Design
+</td>
+<td>Background Y scroll positions in the range 240-255 are treated as "negative", rendering the attribute table as though it is two rows of nametable tiles. When the PPU increments the scroll position past 255, it wraps to 0 of the same nametable rather than carrying a 1 into the Y nametable bit.
+</td>
+<td>Skip over these scroll positions when scrolling vertically. Scrolling below value 0 should wrap to 239, and scrolling above value 239 should wrap to 0.
+</td>
+<td>
+</td></tr>
+<tr>
+<td>Scroll
+</td>
+<td>Bug
+</td>
+<td>Writing to <a href="https://www.nesdev.org/wiki/PPUCTRL" class="mw-redirect" title="PPUCTRL">PPUCTRL</a> ($2000), <a href="https://www.nesdev.org/wiki/PPUSCROLL" class="mw-redirect" title="PPUSCROLL">PPUSCROLL</a> ($2005), or <a href="https://www.nesdev.org/wiki/PPUADDR" class="mw-redirect" title="PPUADDR">PPUADDR</a> ($2006) at the exact start of horizontal blanking (dot 257) may cause the PPU to use the wrong scroll position for the next scanline. This is because the <a href="https://www.nesdev.org/wiki/PPU_scrolling#PPU_internal_registers" title="PPU scrolling">PPU's internal t register</a> briefly gets the CPU open bus value at the start of the write, and the PPU may reload the horizontal scroll position during this brief time. Most commonly, this happens in games using an <a href="https://www.nesdev.org/wiki/NMI_thread" title="NMI thread">NMI only</a> design when writing <a href="https://www.nesdev.org/wiki/PPUCTRL" class="mw-redirect" title="PPUCTRL">PPUCTRL</a> to enable NMI at the end of the gameplay frame, causing the next scanline to show the left name table instead of the right.
+</td>
+<td>
+<ul><li>Don't write to <a href="https://www.nesdev.org/wiki/PPUCTRL" class="mw-redirect" title="PPUCTRL">PPUCTRL</a> outside vertical or forced blanking except as part of a properly timed raster effect. If you are writing to <a href="https://www.nesdev.org/wiki/PPUCTRL" class="mw-redirect" title="PPUCTRL">PPUCTRL</a> as a way of temporarily preventing the NMI handler from being called while it is already running, don't disable NMI through <a href="https://www.nesdev.org/wiki/PPUCTRL" class="mw-redirect" title="PPUCTRL">PPUCTRL</a>. Instead, use a variable to lock out reentrant NMI, and check this variable at the beginning of your NMI handler.<sup id="cite_ref-1" class="reference"><a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#cite_note-1"><span class="cite-bracket">[</span>1<span class="cite-bracket">]</span></a></sup></li>
+<li>Write to <a href="https://www.nesdev.org/wiki/PPUCTRL" class="mw-redirect" title="PPUCTRL">PPUCTRL</a> through either $2000 or the mirror at $2100, depending on the desired value of the least significant bit (the X nametable) that will be written to <a href="https://www.nesdev.org/wiki/PPUCTRL" class="mw-redirect" title="PPUCTRL">PPUCTRL</a>.<sup id="cite_ref-2" class="reference"><a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#cite_note-2"><span class="cite-bracket">[</span>2<span class="cite-bracket">]</span></a></sup></li>
+<li>Use the <a href="https://www.nesdev.org/wiki/PPU_glitches#PPU_open_bus" title="PPU glitches">PPU open bus mitigation</a> for the PPU early write glitch to ensure the bus contains the correct value for the entire write to these registers. This works for all 3 registers.</li>
+<li>Time the register writes so they don't occur on the vulnerable dot.</li>
+<li>Use vertical arrangement or one-screen mirroring so both possible nametable positions are identical.</li></ul>
+</td>
+<td><a href="https://www.nesdev.org/wiki/PPU_glitches" title="PPU glitches">PPU glitches</a>
+</td></tr>
+<tr>
+<td>Scroll
+</td>
+<td>Bug
+</td>
+<td>A 1st write to <a href="https://www.nesdev.org/wiki/PPUSCROLL" class="mw-redirect" title="PPUSCROLL">PPUSCROLL</a> ($2005) mid-scanline causes fine x to briefly use the CPU open bus value, potentially selecting the wrong pixel for one dot. On one or more CPU/PPU alignments, the timing of the change to fine x may corrupt the background pixel output for one dot.
+</td>
+<td>
+<ul><li>Use the <a href="https://www.nesdev.org/wiki/PPU_glitches#PPU_open_bus" title="PPU glitches">PPU open bus mitigation</a> for the PPU early write glitch or write to register mirrors of <a href="https://www.nesdev.org/wiki/PPUSCROLL" class="mw-redirect" title="PPUSCROLL">PPUSCROLL</a> that match the new fine x value in the low 3 bits of the page number ($2x05 where x is 0-7) to ensure the correct value is on the data bus during the entire write.</li>
+<li>For the pixel corruption, it is hypothesized that adjusting the timing of when the write takes effect by controlling whether CPU open bus contains the new value or old value of fine x could be used to correct the problem in the vulnerable alignment; it may be that one of the two timings is safe. However, one would need to somehow detect which timing to use.</li></ul>
+</td>
+<td>
+</td></tr>
+<tr>
+<td>Scroll
+</td>
+<td>Bug
+</td>
+<td>If v is updated both from a horizontal or vertical increment and from t at the same time, the incremented component(s) of <i>both</i> t and v are set to the bitwise AND of the two sources. This occurs if the t-&gt;v copy from a 2nd <a href="https://www.nesdev.org/wiki/PPUADDR" class="mw-redirect" title="PPUADDR">PPUADDR</a> ($2006) write occurs at the same time as any of the many horizontal v increments during rendering scanlines or during the vertical v increment at dot 256. It also occurs if the horizontal and vertical increments from a <a href="https://www.nesdev.org/wiki/PPUDATA" class="mw-redirect" title="PPUDATA">PPUDATA</a> ($2007) access occur on dot 257 or during pre-render dots 280-304.
+</td>
+<td>Ensure that 2nd <a href="https://www.nesdev.org/wiki/PPUADDR" class="mw-redirect" title="PPUADDR">PPUADDR</a> writes for raster effects occur in hblank during dots 257-327, which do not increment v. Note that the t-&gt;v copy occurs about 3 dots after the register write begins. It is helpful to leave a margin on either side to ensure timing is reliably safe.
+</td>
+<td><a href="https://www.nesdev.org/wiki/PPU_glitches#PPU-internal_bus_conflicts" title="PPU glitches">PPU-internal bus conflicts</a>
+</td></tr>
+<tr>
+<td>Sprites
+</td>
+<td>Design
+</td>
+<td><a href="https://www.nesdev.org/wiki/OAMDATA" class="mw-redirect" title="OAMDATA">OAMDATA</a> is only readable on G and H PPUs. Earlier PPUs do not support this (most notably, the common E PPU that was used in both Japan and North America).
+</td>
+<td>Don't rely on reading from <a href="https://www.nesdev.org/wiki/OAMDATA" class="mw-redirect" title="OAMDATA">OAMDATA</a>.
+</td>
+<td>
+</td></tr>
+<tr>
+<td>Sprites
+</td>
+<td>Design
+</td>
+<td>Because sprite evaluation and fetching occur on the scanline before the sprites are actually drawn, turning rendering on mid-screen may show incorrect sprite data for one scanline.
+</td>
+<td>After turning rendering on mid-screen, keep sprite rendering off for one complete scanline to hide any garbage sprite data that may appear on that scanline.
+</td>
+<td>
+</td></tr>
+<tr>
+<td>Sprites
+</td>
+<td>Design
+</td>
+<td>OAM uses DRAM (dynamic RAM), which needs to be refreshed frequently to avoid 'decay', the corruption of data stored in OAM. Accessing a byte of OAM refreshes an entire 9-byte row (8 contiguous bytes of OAM1 and 1 byte of OAM2), and all of OAM is accessed as part of sprite rendering on each scanline. This does not occur when the PPU is not rendering, but vblank is short enough that OAM will not decay during it. (Because of this, on lag frames, it is best to avoid OAM DMA because OAM will maintain its state and the OAM buffer in CPU RAM may have incomplete data that could cause garbage sprites or sprite flicker.) However, OAM can decay when rendering is turned off via <a href="https://www.nesdev.org/wiki/PPUMASK" class="mw-redirect" title="PPUMASK">PPUMASK</a> ($2001) for too long. Only the row pointed to by <a href="https://www.nesdev.org/wiki/OAMADDR" class="mw-redirect" title="OAMADDR">OAMADDR</a> ($2003) will persist, because the PPU accesses that address every dot. PAL systems avoid OAM decay during their much longer vblank by forcefully refreshing OAM during scanlines 265-310.<sup id="cite_ref-3" class="reference"><a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#cite_note-3"><span class="cite-bracket">[</span>3<span class="cite-bracket">]</span></a></sup>
+</td>
+<td>
+<ul><li>If rendering has been turned off, perform OAM DMA during the vblank before the first rendered frame.</li>
+<li>If vblank is being extended by turning rendering off early or on late, OAM DMA should be done late enough in this extended vblank that the time between the start of OAM DMA and start of rendering is not longer than a standard vblank period (21 scanlines).</li>
+<li>On PAL, OAM DMA must be done early enough in vblank to avoid conflicting with the forced refresh, but the refresh is timed so it begins after any NTSC vblank code would have already completed; that is, if your OAM DMA fits on NTSC, it will also fit on PAL.</li></ul>
+</td>
+<td>
+</td></tr>
+<tr>
+<td>Sprites
+</td>
+<td>Bug
+</td>
+<td>Sprite 0 hit does not occur at X=255.
+</td>
+<td>Do not rely on sprite 0 hit in this column.
+</td>
+<td>
+</td></tr>
+<tr>
+<td>Sprites
+</td>
+<td>Bug
+</td>
+<td>Sprite overflow detection, meant to set a flag if a scanline attempts to draw more than 8 sprites, does not work correctly. The PPU mistakenly increments (separately) both the high 6 bits and low 2 bits of the OAM1 address instead of just the high 6 bits, causing it to check tile, attributes, and X coordinate bytes for some sprites as though they are Y coordinates. This produces both false positives and false negatives.
+</td>
+<td>Ensure that the 8th and 9th sprites on a scanline are adjacent in OAM and that no prior scanlines have 8 or more sprites.
+</td>
+<td><a href="https://www.nesdev.org/wiki/PPU_sprite_evaluation#Sprite_overflow_bug" title="PPU sprite evaluation">Sprite overflow bug</a>
+</td></tr>
+<tr>
+<td>Sprites
+</td>
+<td>Bug
+</td>
+<td>Changing the OAM address to a different row while the PPU is accessing OAM corrupts all 9 bytes of the newly selected row. This corruption typically copies the entire old row to the new row, but may instead cause analog corruption of the new row depending on the timing of the address change. If the rows are the same, no corruption occurs. Both OAM1 and OAM2 live in the same OAM space, and the PPU uses either OAM1ADDR ($2003) or OAM2ADDR to access OAM on every dot. The address it is using can change mid-access, causing corruption, in the following situations:
+<ul><li>Writing to <a href="https://www.nesdev.org/wiki/OAMADDR" class="mw-redirect" title="OAMADDR">OAMADDR</a> ($2003) while it is in use will change the OAM1 address mid-access on some CPU/PPU alignments because writes to this register are not synchronized. OAM1ADDR is used on every dot during vblank and forced blank, and on some dots during rendering. This register is also affected by the <a href="https://www.nesdev.org/wiki/PPU_glitches#Early_Writes" title="PPU glitches">PPU early write glitch</a>, so writing to <a href="https://www.nesdev.org/wiki/OAMADDR" class="mw-redirect" title="OAMADDR">OAMADDR</a> changes the address first to the CPU open bus value and then to the intended value. This means that writing once can corrupt 2 rows.</li>
+<li>Turning rendering off while OAM2 is being accessed immediately changes to the OAM1 address. On some alignments, this happens mid-access, corrupting the OAM1ADDR row.</li>
+<li>Turning rendering on during a dot when sprite rendering would access OAM2 immediately changes the address from OAM1ADDR to OAM2ADDR. On some alignments, this happens mid-access, corrupting the OAM2ADDR row.</li>
+<li>On C, E, G and H PPUs, when rendering begins automatically on pre-render dot 0, the address changes from OAM1ADDR to OAM2ADDR mid-access and reliably copies the OAM1ADDR row to the OAM2ADDR row, regardless of alignment. This does not appear to be capable of analog corruption of the OAM2ADDR row and does not occur on letterless, A, B, or D PPUs.</li></ul>
+</td>
+<td>
+<ul><li><a href="https://www.nesdev.org/wiki/OAMADDR" class="mw-redirect" title="OAMADDR">OAMADDR</a> ($2003) should not be written except to set it to 0 before OAM DMA.</li>
+<li>Because writing to <a href="https://www.nesdev.org/wiki/OAMADDR" class="mw-redirect" title="OAMADDR">OAMADDR</a> is difficult or impossible to do safely, OAM should generally not be updated manually with <a href="https://www.nesdev.org/wiki/OAMDATA" class="mw-redirect" title="OAMDATA">OAMDATA</a> unless using very specific access patterns that guarantee that all bytes of a corrupted row are written and the address is returned to 0 before rendering next begins.</li>
+<li>When turning rendering off mid-screen, try to target approximately dots 320-340, a region where both OAM1ADDR and OAM2ADDR are 0, so that corruption does not occur when turning rendering off nor back on.</li>
+<li>If turning rendering off early to extend vblank, the value of OAM1ADDR is less relevant because OAM will usually be updated with OAM DMA before the next frame. To ensure just OAM2ADDR is 0 so that corruption does not occur at the start of the next frame, rendering can instead be turned off during approximately dots 65-256 if the next scanline does not have any sprites. This is a much wider target than the narrow 320-340 region (although this narrow region is superior because it prevents corruption also when turning rendering off, which is useful on lag frames).</li></ul>
+</td>
+<td>
+</td></tr>
+<tr>
+<td>vblank flag
+</td>
+<td>Design
+</td>
+<td>If the program changes the vblank NMI from disabled to enabled through bit 7 of <a href="https://www.nesdev.org/wiki/PPUCTRL" class="mw-redirect" title="PPUCTRL">PPUCTRL</a> ($2000) while the vblank flag of <a href="https://www.nesdev.org/wiki/PPUSTATUS" class="mw-redirect" title="PPUSTATUS">PPUSTATUS</a> ($2002) is set, an NMI will trigger immediately. This can cause NMI to occur later than at the start of vblank, or cause more than one NMI in a single vblank.
+</td>
+<td>Read PPUSTATUS shortly before enabling NMI to clear the vblank flag.
+</td>
+<td>
+</td></tr>
+<tr>
+<td>vblank flag
+</td>
+<td>Bug
+</td>
+<td>Reading <a href="https://www.nesdev.org/wiki/PPUSTATUS" class="mw-redirect" title="PPUSTATUS">PPUSTATUS</a> ($2002) at the same time that the vblank flag in bit 7 becomes 1 at the start of vblank <a href="https://www.nesdev.org/wiki/NMI#Race_condition" title="NMI">prevents it becoming 1 at all</a> that frame, or prevents NMI from being asserted long enough for the CPU to see it.
+</td>
+<td>
+<ul><li>Outside of <a href="https://www.nesdev.org/wiki/Init_code" title="Init code">init code</a>, wait for vblank using NMI, not PPUSTATUS reads.</li>
+<li>On Dendy, ensure that the cycle length of each PPUSTATUS vblank flag poll loop does not evenly divide the length of the frame; otherwise, the loop may hang forever by triggering this bug every frame. A common cause of this is a poll loop that crosses a page boundary.</li></ul>
+</td>
+<td>
+</td></tr></tbody><tfoot></tfoot></table>
+<div class="mw-heading mw-heading2"><h2 id="Input">Input</h2></div>
+<ul><li>[2A03] DMC DMA during a controller read ($4016/$4017) causes double clocking, which causes bits of the report to be skipped. A common symptom is spurious presses of Right. Workarounds:
+<ul><li><a href="https://www.nesdev.org/wiki/Standard_controller" title="Standard controller">Standard controller</a> / <a href="https://www.nesdev.org/wiki/Power_Pad" title="Power Pad">Power Pad</a>: read the controller multiple times to make sure valid input is read.</li>
+<li><a href="https://www.nesdev.org/wiki/Four_Score" class="mw-redirect" title="Four Score">Four Score</a>: check for signature.</li>
+<li><a href="https://www.nesdev.org/wiki/Arkanoid_controller" title="Arkanoid controller">Arkanoid controller</a>: prevent a sudden single frame acceleration.</li>
+<li>If already using DMC IRQ: read the controller in the DMC IRQ handler.</li>
+<li>Run an <a href="https://www.nesdev.org/wiki/Controller_reading_code#DPCM_Safety_using_OAM_DMA" title="Controller reading code">OAM DMA before reading the controller</a> to align the CPU clock to the even/odd phase of the APU clock.</li></ul></li></ul>
+<div class="mw-heading mw-heading2"><h2 id="Audio">Audio</h2></div>
+<div class="mw-heading mw-heading3"><h3 id="APU_Pulse"><a href="https://www.nesdev.org/wiki/APU_Pulse" title="APU Pulse">APU Pulse</a></h3></div>
+<ul><li>In sweep decrease mode, the carry input differs between the two channels, causing a slightly different sweep rate.</li>
+<li>Channels set to low frequencies can get silenced by the sweep unit if it is left in increase mode, even if the sweep is otherwise disabled. Workaround:
+<ul><li>Write $08 to $4001 and $4005 to use decrease mode while disabling sweep.</li></ul></li>
+<li>Writing to $4003 or $4007 to change the high byte of the period while a note is playing causes a click as the phase resets. Workarounds:
+<ol><li>Write $4003 and $4007 only when they have changed.</li>
+<li>The hardware sweep can be used to change the high period bits by clocking it immediately with a write to $4017.<sup id="cite_ref-4" class="reference"><a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#cite_note-4"><span class="cite-bracket">[</span>4<span class="cite-bracket">]</span></a></sup> (Advanced technique.)</li></ol></li></ul>
+<div class="mw-heading mw-heading3"><h3 id="APU_Triangle"><a href="https://www.nesdev.org/wiki/APU_Triangle" title="APU Triangle">APU Triangle</a></h3></div>
+<ul><li>The <a href="https://www.nesdev.org/wiki/APU#Length_Counter" title="APU">length counter</a> and <a href="https://www.nesdev.org/wiki/APU#Linear_Counter" title="APU">linear counter</a> share a <a href="https://www.nesdev.org/wiki/APU_Triangle#Linear_counter_control_($4008,_write)" title="APU Triangle">control bit in $4008</a>. Both counters therefore run simultaneously.
+<ul><li>Since the linear counter has a shorter maximum duration, longer length counter periods are unusable in practice.</li></ul></li>
+<li>Unlike the pulse channels, the triangle does not mute ultrasonic frequencies. These are usually attenuated by the <a href="https://www.nesdev.org/wiki/APU_Mixer" title="APU Mixer">mixer</a> before reaching the speakers.
+<ul><li>Several games "silence" the triangle by setting period=0, resulting in audible pops.</li></ul></li></ul>
+<div class="mw-heading mw-heading3"><h3 id="APU_DMC"><a href="https://www.nesdev.org/wiki/APU_DMC" title="APU DMC">APU DMC</a></h3></div>
+<ul><li>The length counter for DPCM samples ends up reading 1 byte past the end of an otherwise 16 byte aligned sample. This creates a need for 15 bytes of padding between samples.</li>
+<li>The sample playback frequency table contains a set of 16 pitches tuned to a standard A-440 scale. These appear to have been designed for a limited wavetable synthesis using looped samples, but because of the +1 modifier on sample length, the wavelength is detuned. (Workaround: Use a 17-byte loop and the key of B major.)</li>
+<li>The frequency table on PAL systems contains 2 slight tuning errors ($4 and $C).<sup id="cite_ref-5" class="reference"><a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#cite_note-5"><span class="cite-bracket">[</span>5<span class="cite-bracket">]</span></a></sup></li>
+<li>Playback of samples generates occasional conflicts with controller reads through $4016/4017 (see above: <a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#Input">Input</a>), as well as PPU reads through $2007 (see above: <a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#Video">Video</a>). When using DPCM samples, the code must work around these conflicts.</li>
+<li>Each sample byte is played with the least significant bit first. This bit order is the opposite of how the PPU scans out background tiles.</li></ul>
+<div class="mw-heading mw-heading2"><h2 id="CPU">CPU</h2></div>
+<p>The NES CPU has several hardware gotchas, most of which are inherited from the MOS 6502 it is derived from:<sup id="cite_ref-6" class="reference"><a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#cite_note-6"><span class="cite-bracket">[</span>6<span class="cite-bracket">]</span></a></sup><sup id="cite_ref-7" class="reference"><a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#cite_note-7"><span class="cite-bracket">[</span>7<span class="cite-bracket">]</span></a></sup>
+</p>
+<ul><li><i>JMP ($xxyy)</i>, or JMP indirect, does not advance pages if the lower eight bits of the specified address is $FF; the upper eight bits are fetched from <i>$xx00</i>, 255 bytes earlier, instead of the expected following byte.</li>
+<li>All of the zero page addressing modes wrap within the zero page. The <i>$xx,x</i> , <i>$xx,y</i>, and <i>($xx,x)</i> addressing modes all count 254,255,0,1…; none advance 254,255,256,257…</li>
+<li>The <i>($xx),y</i> addressing mode wraps when fetching the indirect address if the lower eight bits are stored at $FF (the upper eight bits are fetched from $0000, not $0100).</li>
+<li>BRK, IRQ, or NMI can mask each other under certain conditions. (see <a href="https://www.nesdev.org/wiki/Visual6502wiki/6502_BRK_and_B_bit" title="Visual6502wiki/6502 BRK and B bit">Visual6502wiki/6502_BRK_and_B_bit</a> and <a href="https://www.nesdev.org/wiki/Visual6502wiki/6502_Timing_of_Interrupt_Handling" title="Visual6502wiki/6502 Timing of Interrupt Handling">Visual6502wiki/6502_Timing_of_Interrupt_Handling</a> ) Not all can happen on the NES.</li>
+<li>Decimal mode was disconnected from the ALU in the NES's second-source 6502 to save on patent royalties. Some famiclones, however, use an authentic 6502 with a working decimal mode. (Workaround: Don't SED, and convert binary numbers to decimal when displaying them.)</li>
+<li>The 6502 has several <a href="https://www.nesdev.org/wiki/CPU_unofficial_opcodes" title="CPU unofficial opcodes">unofficial opcodes</a> that were not part of its specification, but do reliably exist on the Famicom and NES. Code using these opcodes may not be portable to other variants of the 6502 CPU (e.g. SNES). Some games rely on the operation of these unofficial opcodes.</li>
+<li>Page wrapping behavior is reliable on the Famicom/NES but may not be portable to other variants of the 6502 CPU.</li></ul>
+<div class="mw-heading mw-heading2"><h2 id="References">References</h2></div>
+<div class="mw-references-wrap"><ol class="references">
+<li id="cite_note-1"><span class="mw-cite-backlink"><a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#cite_ref-1" aria-label="Jump up" title="Jump up">↑</a></span> <span class="reference-text"><a rel="nofollow" class="external text" href="http://forums.nesdev.org/viewtopic.php?f=2&amp;t=10104">Forum</a>: Random glitchy line in Super Mario Bros. on real hardware?</span>
+</li>
+<li id="cite_note-2"><span class="mw-cite-backlink"><a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#cite_ref-2" aria-label="Jump up" title="Jump up">↑</a></span> <span class="reference-text"><a rel="nofollow" class="external text" href="https://forums.nesdev.org/viewtopic.php?p=230434#p230434">Forum</a>: 2nd2006_next_level test rom and extensions</span>
+</li>
+<li id="cite_note-3"><span class="mw-cite-backlink"><a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#cite_ref-3" aria-label="Jump up" title="Jump up">↑</a></span> <span class="reference-text"><a rel="nofollow" class="external text" href="https://forums.nesdev.org/viewtopic.php?p=304638#p304638">Forum post</a>: PAL forced OAM refresh behavior</span>
+</li>
+<li id="cite_note-4"><span class="mw-cite-backlink"><a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#cite_ref-4" aria-label="Jump up" title="Jump up">↑</a></span> <span class="reference-text"><a rel="nofollow" class="external text" href="http://forums.nesdev.org/viewtopic.php?t=231">Forum</a>: Vibrato on square without phase reset.</span>
+</li>
+<li id="cite_note-5"><span class="mw-cite-backlink"><a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#cite_ref-5" aria-label="Jump up" title="Jump up">↑</a></span> <span class="reference-text"><a rel="nofollow" class="external text" href="http://forums.nesdev.org/viewtopic.php?p=94079#p94079">Forum</a>: PAL DPCM frequency table contains 2 errors.</span>
+</li>
+<li id="cite_note-6"><span class="mw-cite-backlink"><a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#cite_ref-6" aria-label="Jump up" title="Jump up">↑</a></span> <span class="reference-text"><a rel="nofollow" class="external text" href="http://forum.6502.org/viewtopic.php?t=770">6502.org forum</a>: 6502 hardware gotchas.</span>
+</li>
+<li id="cite_note-7"><span class="mw-cite-backlink"><a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#cite_ref-7" aria-label="Jump up" title="Jump up">↑</a></span> <span class="reference-text"><a href="https://en.wikipedia.org/wiki/MOS_Technology_6502#Bugs_and_quirks" class="extiw" title="wikipedia:MOS Technology 6502">Wikipedia's article on the 6502</a>.</span>
+</li>
+</ol></div>
+<!-- 
+NewPP limit report
+Cached time: 20261203201439
+Cache expiry: 86400
+Reduced expiry: false
+Complications: [show‐toc]
+CPU time usage: 0.051 seconds
+Real time usage: 0.056 seconds
+Preprocessor visited node count: 199/1000000
+Revision size: 24028/2097152 bytes
+Post‐expand include size: 0/2097152 bytes
+Template argument size: 0/2097152 bytes
+Highest expansion depth: 2/100
+Expensive parser function count: 0/100
+Unstrip recursion depth: 0/20
+Unstrip post‐expand size: 3028/5000000 bytes
+-->
+<!--
+Transclusion expansion time report (%,ms,calls,template)
+100.00%    0.000      1 -total
+-->
+
+<!-- Saved in parser cache with key nesdev_db-wiki_:pcache:207:|#|:idhash:canonical and timestamp 20261203201439 and revision id 24428. Rendering was triggered because: page_view
+ -->
+</div>
+<div class="printfooter" data-nosnippet="">Retrieved from "<a dir="ltr" href="https://www.nesdev.org/w/index.php?title=Errata&amp;oldid=24428">https://www.nesdev.org/w/index.php?title=Errata&amp;oldid=24428</a>"</div></div>
+				<div id="catlinks" class="catlinks catlinks-allhidden" data-mw="interface"></div>
+				<!-- end content -->
+				<div class="visualClear"></div>
+			</div>
+		</div>
+		<div class="visualClear"></div>
+	</div>
+	<div id="column-one">
+		<h2>Navigation menu</h2>
+		<div role="navigation" class="portlet" id="p-cactions" aria-labelledby="p-cactions-label">
+			<h3 id="p-cactions-label">Page actions</h3>
+			<div class="pBody">
+				<ul>
+				<li id="ca-nstab-main" class="selected mw-list-item"><a href="https://www.nesdev.org/wiki/Errata" title="View the content page [alt-c]" accesskey="c">Page</a></li><li id="ca-talk" class="mw-list-item"><a href="https://www.nesdev.org/wiki/Talk:Errata" rel="discussion" title="Discussion about the content page [alt-t]" accesskey="t">Discussion</a></li><li id="ca-view" class="selected mw-list-item"><a href="https://www.nesdev.org/wiki/Errata">Read</a></li><li id="ca-viewsource" class="mw-list-item"><a href="https://www.nesdev.org/w/index.php?title=Errata&amp;action=edit" title="This page is protected.
+You can view its source [alt-e]" accesskey="e">View source</a></li><li id="ca-history" class="mw-list-item"><a href="https://www.nesdev.org/w/index.php?title=Errata&amp;action=history" title="Past revisions of this page [alt-h]" accesskey="h">History</a></li>
+				
+				</ul>
+			</div>
+		</div>
+		
+<div role="navigation" class="portlet mw-portlet mw-portlet-cactions-mobile" id="p-cactions-mobile" aria-labelledby="p-cactions-mobile-label">
+	<h3 id="p-cactions-mobile-label">Page actions</h3>
+	<div class="pBody">
+		<ul><li id="main-mobile" class="selected mw-list-item"><a href="https://www.nesdev.org/wiki/Errata" title="Page">Page</a></li><li id="talk-mobile" class="mw-list-item"><a href="https://www.nesdev.org/wiki/Talk:Errata" title="Discussion">Discussion</a></li><li id="ca-more" class="mw-list-item"><a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#p-cactions">More</a></li><li id="ca-tools" class="mw-list-item"><a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#p-tb" title="Tools">Tools</a></li></ul>
+		
+	</div>
+</div>
+
+		<div role="navigation" class="portlet" id="p-personal" aria-labelledby="p-personal-label">
+			<h3 id="p-personal-label">Personal tools</h3>
+			<div class="pBody">
+				<ul>
+				<li id="pt-createaccount" class="mw-list-item"><a href="https://www.nesdev.org/w/index.php?title=Special:CreateAccount&amp;returnto=Errata&amp;returntoquery=utm_source%3Dchatgpt.com" title="You are encouraged to create an account and log in; however, it is not mandatory">Create account</a></li><li id="pt-login" class="mw-list-item"><a href="https://www.nesdev.org/w/index.php?title=Special:UserLogin&amp;returnto=Errata&amp;returntoquery=utm_source%3Dchatgpt.com" title="You are encouraged to log in; however, it is not mandatory [alt-o]" accesskey="o">Log in</a></li>
+				</ul>
+			</div>
+		</div>
+		<div class="portlet" id="p-logo" role="banner">
+			<a href="https://www.nesdev.org/wiki/Nesdev_Wiki" class="mw-wiki-logo"></a>
+		</div>
+		<div id="sidebar">
+		
+<div role="navigation" class="portlet mw-portlet mw-portlet-navigation" id="p-navigation" aria-labelledby="p-navigation-label">
+	<h3 id="p-navigation-label">Navigation</h3>
+	<div class="pBody">
+		<ul><li id="n-Wiki-main-page" class="mw-list-item"><a href="https://www.nesdev.org/wiki/Nesdev_Wiki">Wiki main page</a></li><li id="n-NES-reference-guide" class="mw-list-item"><a href="https://www.nesdev.org/wiki/NES_reference_guide">NES reference guide</a></li><li id="n-Programming-guide" class="mw-list-item"><a href="https://www.nesdev.org/wiki/Programming_guide">Programming guide</a></li><li id="n-Projects" class="mw-list-item"><a href="https://www.nesdev.org/wiki/Projects">Projects</a></li><li id="n-Offline-wiki-snapshot" class="mw-list-item"><a rel="nofollow" href="https://archive.org/details/NesDevWiki">Offline wiki snapshot</a></li><li id="n-NESdev-Forums" class="mw-list-item"><a rel="nofollow" href="https://forums.nesdev.org/">NESdev Forums</a></li><li id="n-NESdev-Discord" class="mw-list-item"><a rel="nofollow" href="https://discord.gg/SddKcS6ehE">NESdev Discord</a></li><li id="n-recentchanges" class="mw-list-item"><a href="https://www.nesdev.org/wiki/Special:RecentChanges" title="A list of recent changes in the wiki [alt-r]" accesskey="r">Recent changes</a></li></ul>
+		
+	</div>
+</div>
+
+		<div role="search" class="portlet" id="p-search">
+			<h3 id="p-search-label"><label for="searchInput">Search</label></h3>
+			<div class="pBody" id="searchBody">
+				<form action="https://www.nesdev.org/w/index.php" id="searchform"><input type="hidden" value="Special:Search" name="title"><input type="search" name="search" placeholder="Search NESdev Wiki" aria-label="Search NESdev Wiki" autocapitalize="sentences" spellcheck="false" title="Search NESdev Wiki [alt-f]" accesskey="f" id="searchInput"><input type="submit" name="go" value="Go" title="Go to a page with this exact name if it exists" class="searchButton" id="searchButton"> <input type="submit" name="fulltext" value="Search" title="Search the pages for this text" class="searchButton mw-fallbackSearchButton" id="mw-searchButton"></form>
+			</div>
+		</div>
+		
+<div role="navigation" class="portlet mw-portlet mw-portlet-tb" id="p-tb" aria-labelledby="p-tb-label">
+	<h3 id="p-tb-label">Tools</h3>
+	<div class="pBody">
+		<ul><li id="t-whatlinkshere" class="mw-list-item"><a href="https://www.nesdev.org/wiki/Special:WhatLinksHere/Errata" title="A list of all wiki pages that link here [alt-j]" accesskey="j">What links here</a></li><li id="t-recentchangeslinked" class="mw-list-item"><a href="https://www.nesdev.org/wiki/Special:RecentChangesLinked/Errata" rel="nofollow" title="Recent changes in pages linked from this page [alt-k]" accesskey="k">Related changes</a></li><li id="t-print" class="mw-list-item"><a href="javascript:print();" rel="alternate" title="Printable version of this page [alt-p]" accesskey="p">Printable version</a></li><li id="t-permalink" class="mw-list-item"><a href="https://www.nesdev.org/w/index.php?title=Errata&amp;oldid=24428" title="Permanent link to this revision of this page">Permanent link</a></li><li id="t-info" class="mw-list-item"><a href="https://www.nesdev.org/w/index.php?title=Errata&amp;action=info" title="More information about this page">Page information</a></li><li id="n-Special-Pages" class="mw-list-item"><a href="https://www.nesdev.org/wiki/Special:SpecialPages">Special Pages</a></li></ul>
+		
+	</div>
+</div>
+
+		
+		</div>
+		<a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#sidebar" title="Jump to navigation" class="menu-toggle" id="sidebar-toggle"></a>
+		<a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#p-personal" title="user tools" class="menu-toggle" id="p-personal-toggle"></a>
+		<a href="https://www.nesdev.org/wiki/Errata?utm_source=chatgpt.com#globalWrapper" title="back to top" class="menu-toggle" id="globalWrapper-toggle"></a>
+	</div>
+	<!-- end of the left (by default at least) column -->
+	<div class="visualClear"></div>
+	<div id="footer" class="mw-footer" role="contentinfo">
+		<div id="f-poweredbyico" class="footer-icons">
+			<a href="https://www.mediawiki.org/" class="cdx-button cdx-button--fake-button cdx-button--size-large cdx-button--fake-button--enabled"><picture><source media="(min-width: 500px)" srcset="/w/resources/assets/poweredby_mediawiki.svg" width="88" height="31"><img src="./Errata - NESdev Wiki_files/mediawiki_compact.svg" alt="Powered by MediaWiki" lang="en" width="25" height="25" loading="lazy"></picture></a>
+		</div>
+		<ul id="f-list">
+			<li id="lastmod"> This page was last edited on 11 October 2026, at 15:59.</li>
+			<li id="privacy"><a href="https://www.nesdev.org/wiki/Nesdev_wiki:Privacy_policy">Privacy policy</a></li><li id="about"><a href="https://www.nesdev.org/wiki/Nesdev_wiki:About">About NESdev Wiki</a></li><li id="disclaimers"><a href="https://www.nesdev.org/wiki/Nesdev_wiki:General_disclaimer">Disclaimers</a></li>
+		</ul>
+	</div>
+</div>
+<script>(RLQ=window.RLQ||[]).push(function(){mw.config.set({"wgBackendResponseTime":185,"wgPageParseReport":{"limitreport":{"cputime":"0.051","walltime":"0.056","ppvisitednodes":{"value":199,"limit":1000000},"revisionsize":{"value":24028,"limit":2097152},"postexpandincludesize":{"value":0,"limit":2097152},"templateargumentsize":{"value":0,"limit":2097152},"expansiondepth":{"value":2,"limit":100},"expensivefunctioncount":{"value":0,"limit":100},"unstrip-depth":{"value":0,"limit":20},"unstrip-size":{"value":3028,"limit":5000000},"timingprofile":["100.00%    0.000      1 -total"]},"cachereport":{"timestamp":"20261203201439","ttl":86400,"transientcontent":false}}});});</script>
+<script type="module" src="./Errata - NESdev Wiki_files/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon="{&quot;version&quot;:&quot;2024.11.0&quot;,&quot;token&quot;:&quot;6c2a51884de146568600589c93ac5eda&quot;,&quot;r&quot;:1,&quot;spa&quot;:2}" crossorigin="anonymous"></script>
+
+<div id="mw-teleport-target"></div></body></html>

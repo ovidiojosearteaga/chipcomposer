@@ -25,7 +25,10 @@ For a distinct concern, load `chipcomposer-music-domain` for canonical musical s
 - Preserve Audio Core First: the NES Audio Core and NES Music Domain are headless and independent of the GUI. The engine may translate domain intent; the lower-level APU must not import songs, patterns, instruments, GUI, filesystem, or device code.
 - The proposed component/crate layout and dependency directions are documented in `docs/06-system-architecture.md`; check current repository manifests and approval before creating or freezing any workspace or crate boundary.
 - `AGENTS.md` is the permanent project-wide instruction source. Numbered specifications and ADRs are not blanket approval. In `docs/17-architecture-decision-records.md`, “Accepted” means recommended for approval; the ADR document itself is a proposed consolidation. Check owner approval records and stated gates.
-- APU implementation, GUI framework, performance/platform choices, and the FamiStudio Sound Engine 4.5.4 6502 target remain subject to documented technical and/or human approval gates. In particular, FamiStudio is a provisional candidate, not an approved production driver.
+- APU implementation, GUI framework, and performance/platform choices remain subject to their documented approval gates. FamiStudio Sound Engine 4.5.4 remains a provisional investigation candidate, not an approved production driver. FamiStudio adoption, production integration, or redistribution requires successful technical/architectural evaluation, completed legal and licensing review, AND explicit human approval after review of both findings. All three gates are mandatory and cumulative; no single gate can substitute for another.
+  - Technical/architectural evaluation must assess compatibility with ChipComposer's architecture, musical domain, and export model; performance and resource requirements; integration feasibility; and maintenance implications.
+  - Legal/licensing review must verify the exact engine version and its applicable license, redistribution permissions and restrictions, attribution requirements, required notices, and other third-party obligations. Distinguish the engine's license from the broader FamiStudio project's license.
+  - A responsible human must explicitly approve adoption after reviewing the technical and legal findings. Technical feasibility is not approval, and an agent must never independently approve adoption.
 
 ## Mandatory rules
 
@@ -62,6 +65,7 @@ Before completion, verify the dependency direction and public boundaries, list a
 - `AGENTS.md` — permanent project-wide rules and approval discipline.
 - `docs/README.md` — vocabulary and contract-change policy.
 - `docs/06-system-architecture.md` — proposed components, crate responsibilities, and dependency direction.
+- `docs/11-export-specification.md` — driver candidate, source/binary provenance, license/notice, and export requirements.
 - `docs/13-development-roadmap.md` — phase dependencies and gates.
 - `docs/14-agent-work-breakdown.md` — proposed ownership and integration boundaries.
 - `docs/15-risks-and-open-questions.md` — unresolved human decisions and technical questions.
