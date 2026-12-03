@@ -1,12 +1,16 @@
 # ChipComposer — Orchestration Protocol
 
-**Status:** design proposal only. This protocol describes future use of native OpenCode sessions and tools; no orchestration code or configuration is added.
+**Status:** manual workflow proposal for future OpenCode sessions. No scheduler, agent, or configuration is added by this report.
 
-## 1. Operating model
+## 1. Operating model and authority
 
-The ChipComposer Orchestrator is the sole `primary` coordinator. It may launch only named specialist `subagent` profiles with the native `subagent` tool. All agents run under project-wide `AGENTS.md`, obey the current status of specifications/ADRs, and stop at unresolved contracts. The default OpenCode nesting depth is one; specialist permissions should also deny `subagent`, preventing recursion even if the global depth is later increased.
+The ChipComposer Orchestrator is the sole `primary`. It owns workflow coordination: decomposition, delegation, task contracts, dependencies, file ownership, integration order, status/progress, conflict escalation, and requesting human approval. It does not replace specialist technical judgment.
 
-OpenCode child sessions have fresh context. The parent must include the task contract, relevant paths/status, non-goals, file ownership, and evidence requirements in the delegation prompt. A child report arrives when it becomes idle; the parent may continue it by session ID. Do not assume it has read the complete parent conversation or can see a task board.
+Nine `subagent` profiles provide advisory/research/implementation/verification work, including a dedicated Rust Architect. The Architect reviews Rust and shared-contract decisions and reports findings to the Orchestrator. It does not assign tasks, manage sessions, track progress, integrate work, or approve ADRs. The human remains the final authority for architecture, APIs, dependencies, project policy, licensing, and ADR decisions.
+
+OpenCode child sessions have fresh context. The parent must include the task contract, relevant paths/status, dependencies, non-goals, file ownership, reviewers, and evidence requirements in the child prompt. A child report is not an automatic merge, test oracle, or proof of completion.
+
+This separation is a **proposal**, not an approved replacement for `docs/14-agent-work-breakdown.md`. That document currently gives the Software Architect ownership of architecture documents, integration, and contract-breaking merges, and assigns the app-routing adapter to MIDI. It also assigns hardware-table work to Hardware. The proposed Orchestrator/Rust Architect, GUI/MIDI, and Hardware Research/APU-Output allocations require explicit human approval and controlled alignment of the relevant `docs/14` sections before implementation. See the conflict matrix in [the final remediation report](../agents-corrections/01-final-findings-remediation.md).
 
 ## 2. Lifecycle
 
@@ -14,149 +18,121 @@ OpenCode child sessions have fresh context. The parent must include the task con
 
 The Orchestrator:
 
-1. Restates the requested outcome and any explicit scope restrictions.
-2. Classifies it as research, design, implementation, documentation, testing, or mixed.
-3. Checks repository state first. In the current checkout there is no Cargo workspace/source/CI; that state must be rechecked before future code work.
-4. Reads `AGENTS.md`, `docs/README.md`, relevant requirement/spec/API sections, ADR status, roadmap dependencies, and `docs/review/10-specification-change-log.md` where historical reviews are relevant.
-5. Distinguishes product policy, hardware fact, rendering policy, driver contract, and evidence. It does not treat “Accepted” in the proposed ADR compilation as owner approval.
-6. Checks for user changes, uncommitted changes, existing owners, and protected paths before planning edits.
+1. Restates outcome, documentation/code boundary, and explicit exclusions.
+2. Checks repository state and existing changes before planning. Recheck manifests/source/configuration rather than assuming this greenfield snapshot persists.
+3. Reads `AGENTS.md`, `docs/README.md`, relevant requirement/spec/API sections, ADR status, roadmap dependencies, and correction dispositions when historical reviews apply.
+4. Separates hardware fact, domain intent, engine behavior, output/device behavior, driver limits, product policy, and evidence.
+5. Identifies whether technical Rust-architecture review is needed. It does not make the Architect’s review on its behalf.
+6. Preserves existing user work and records paths already modified by someone else.
 
-If requirements are insufficient, conflicting, rejected, or gated, it produces a precise gap/decision request and stops dependent implementation. Safe independent research may proceed only if the user asked for it and it cannot imply the missing decision.
+If requirements conflict, remain gated, or lack an owner-approved contract, identify the exact gap and stop dependent work. Do not invent a local API or interpret a proposal as approval.
 
 ### Phase 2 — Decomposition and dependency graph
 
-Split work into tasks with one accountable owner each. Separate independent research from code, and separate API proposal from API implementation. Add dependencies (for example: approved domain/engine contracts before GUI real integration; trace format before APU and QA fixtures; export parity only after canonical compiler and target gates).
+Give each task one accountable owner and exact paths. Separate source research from implementation, implementation from shared-contract proposals, and implementation from independent verification. Record the interfaces consumed and produced and the named reviewers.
 
-Parallelize only where:
+Parallel work is allowed only when inputs/contracts are stable, write paths are disjoint, no task must redefine another task's interface, outputs can be accepted independently, and actual checkout/worktree isolation or race-free writes are verified. Research/review can often run concurrently; writes to shared contracts, tables, fixtures, manifests, docs, or golden outputs are serialized by default.
 
-- inputs/contracts are frozen;
-- ownership paths do not overlap;
-- no task needs to change another task's expected interface;
-- the tasks can be independently accepted; and
-- the same mutable checkout cannot produce a write collision.
+### Phase 3 — Task contract
 
-Default to serial work for public APIs, manifests/dependencies, architecture documents, shared fixtures, the canonical compiler, driver profile content, or any task with unresolved meaning.
-
-### Phase 3 — Task contracts
-
-Every delegated packet uses this complete template:
+Every task packet states:
 
 ```text
 Task ID:
 Objective / requested outcome:
-Assigned agent:
-Required Skills (exact IDs) and reason:
-Relevant specifications / ADRs / status / sections:
-Input artifacts and repository baseline:
-Dependencies / upstream contracts:
-Permitted write paths:
+Assigned profile and one accountable owner:
+Primary owner paths permitted to modify:
 Explicitly forbidden paths:
-Read-only research paths or external sources:
-Expected outputs:
-Acceptance criteria:
-Verification commands/evidence:
+Interfaces consumed (document/version/status):
+Interfaces produced (if any):
+Dependencies / upstream contracts and their status:
+Required reviewers and review order:
+Required Skill IDs and why (instruct child to load; not a preload):
+Inputs, repository baseline, and existing changes:
+Acceptance criteria and evidence required:
+Verification commands (approval needs and environment):
+Parallel execution permitted? Why? Isolation/location verified how?
 Human approval required before:
 Non-goals / unresolved questions:
 Return format and status:
 ```
 
-Contracts name exact paths where possible, not vague “audio code” or “the API.” A proposed contract change is a separate task and is not included in an implementation task unless the human explicitly authorizes it.
+Name exact paths, not broad labels such as “audio code.” A proposed shared-contract change is a separate task. No task contract itself grants permission to bypass OpenCode controls or user approval.
 
-### Phase 4 — Delegated execution
+### Phase 4 — Delegation and execution
 
-The Orchestrator calls the native `subagent` tool with the chosen agent ID, short description, and complete packet. It should not send a vague “implement X” prompt. Child agents:
+The Orchestrator invokes only a named project `subagent`, with a short description and complete packet. A child must read the governing source material, stay within its assigned ownership, stop on a contract conflict, preserve existing changes, and report actual commands/results. Child permissions are its own configured permissions, not a restrictive copy of the parent's.
 
-- acknowledge objective, paths, and exclusions before making a consequential change;
-- read their required source specifications and relevant Skill(s);
-- modify only permitted owned paths;
-- stop on unexpected shared-contract or architecture changes;
-- do not ask the user to approve decisions directly; report a blocker to the Orchestrator;
-- do not commit, push, reset, clean, or discard work;
-- return actual evidence and changed paths, not a claim of success without commands/results.
-
-The Orchestrator checks each child report against its packet. “Idle” is not equivalent to “complete.” A partial or interrupted task is reported as partial/blocked and is not merged into the accepted result without review.
+The Rust Architect is requested by the Orchestrator for cross-crate/API/dependency, ownership/concurrency/RT, unsafe/FFI, or architectural compliance review. The request names the decision/question, applicable contract status, affected consumers, and exact files. The Architect returns findings, evidence/references, alternatives/tradeoffs, test implications, status/gate, and the precise human decision needed. The Orchestrator—not the Architect—manages dependencies and follow-up, and presents the decision request. Technical advice is not approval.
 
 ### Phase 5 — Integration
 
-The Orchestrator owns the integration plan and acceptance coordination, not independent technical authority:
+1. Verify changed paths and preserve unrelated/user work.
+2. Check upstream contracts and dependencies before integrating downstream work.
+3. Ask the relevant contract owner to resolve an implementation mismatch. If a public/shared contract must change, stop for review and human approval before implementation.
+4. Obtain Rust Architect review for cross-component Rust/API changes and affected specialist reviews for their semantics.
+5. Integrate in dependency order: headless hardware/domain/APU/engine first, then GUI and adapters, then export/independent verification as applicable.
+6. Pause all writers on a shared-file collision. Reconcile deliberately; never use “last writer wins.”
+7. Check actual session directories before any parallel worktree writes. Native worktree creation does not route a child into that worktree.
 
-1. Confirm each output stays within owned files and does not overwrite pre-existing user work.
-2. Integrate only after its upstream dependencies and task contract are met.
-3. Have the relevant owner resolve implementation/API mismatch. If it changes a public contract, stop and request the required review/approval; do not invent a compatibility shim to bypass it.
-4. Re-run affected downstream checks in dependency order: headless domain/APU/engine, then GUI and adapters, then export/independent verification as applicable.
-5. Record shared-file conflicts and resolve them sequentially with the current owner. Never accept “last writer wins.”
-6. Verify repository diff/status and preserve changes outside the task.
-
-The project roadmap's integration rule applies: shared contracts and fixtures are merged before parallel feature work; headless integration precedes GUI integration.
+The Orchestrator coordinates integration; it does not override specialist evidence or decide unresolved technical contracts.
 
 ### Phase 6 — Independent verification
 
-The implementing agent is not the sole verifier:
+QA receives acceptance criteria, implementation diff, source references, commands/results, fixture provenance, and claims. QA independently reviews evidence and discrepancies; it does not set requirements, hardware truth, unapproved thresholds, or product/release acceptance. The implementing agent is not the sole verifier for high-risk claims. A fixture change requires its own rationale, source, owner review, and evidence.
 
-- QA & Verification receives the agreed acceptance criteria, implementation diff, source references, commands/results, and any claimed exception.
-- QA independently reviews expected behavior and evidence. For hardware expectations it loads the Hardware Skill; for RT it loads the RT Skill; for audio/export claims it uses the Verification Skill.
-- QA cannot silently edit expected results to make the implementation pass. Any fixture revision records rationale, provenance, and approval.
-- The Orchestrator runs or confirms only the checks actually available and reports each as **pass**, **fail**, **not run**, **blocked**, or **out of scope**.
-- Tests, ROMs, emulator/player comparisons, device runs, benchmarks, and physical hardware checks are different evidence classes. One does not imply another.
+Every check is reported as **pass**, **fail**, **not run**, **blocked**, or **out of scope**. A test ROM, emulator, audio device, benchmark, artifact parser, or physical console is a distinct evidence class; none implies another.
 
 ### Phase 7 — Human approval and delivery
 
-The Orchestrator asks for a decision before any task proceeds across an approval gate. Required human approval includes:
+The Orchestrator requests human decisions before work crosses approval gates. Examples include crate/API/dependency changes, a project format or compatibility commitment, performance/accuracy policy, GUI/APU candidate adoption, project configuration/Skills/AGENTS/spec/ADR changes, and driver licensing/production use.
 
-| Change / claim | Human checkpoint |
-|---|---|
-| Architecture, crate boundaries, public APIs, shared event/diagnostic contracts, or ADR status | Approve the proposed contract/ADR before implementation |
-| Product scope, hardware/driver compatibility profile, accuracy exceptions, or Strict Target guarantee | Approve the scope and evidence needed |
-| Project format, migration/compatibility, or released data semantics | Approve the migration/compatibility plan |
-| Significant dependency, APU/audio engine, GUI framework, native/FFI, toolchain, or licensing choice | Review technical, maintenance/platform, and license findings; approve before adoption |
-| FamiStudio adoption, production integration, or redistribution | All three cumulative gates: technical/architectural evaluation; legal/licensing review; explicit human approval after reviewing both |
-| Changes to `AGENTS.md`, Skills, specifications, ADRs, or OpenCode configuration | Explicitly authorize the governance/configuration change |
-| Commit/push, destructive Git action, data deletion, or irreversible external effect | Explicit authorization for that exact action |
-| Accuracy/performance/release claim | Approve only the bounded claim and evidence policy; hardware/device execution is not assumed |
+FamiStudio use remains blocked until all three cumulative gates pass: technical/architectural evaluation, legal/licensing review, and explicit human approval after those findings. A project document or ADR marked “Accepted” is not formal approval without the project’s required owner decision.
 
-Final report: outcome first; files actually changed; task IDs/owners; tests and exact commands with results; evidence/provenance; tests not run and reasons; known limitations; decisions still pending. Never say a test passed unless it was executed and passed.
+Delivery reports outcome first; exact changed paths; owners/reviewers; commands and results; evidence/provenance; not-run/blocked checks; known limitations; and decisions still pending. Never claim an unrun check passed.
 
-## 3. Failure, cancellation, and reassignment
+## 3. Cross-agent contract workflow
 
-- **Incomplete report/evidence:** return the task to the same agent with a precise missing item or classify blocked; do not infer success.
-- **Contradictory sources/contracts:** stop affected implementation; identify exact files/sections and ask the human. Do not choose an interpretation silently.
-- **Agent scope breach:** stop that task, inspect the diff, preserve unrelated/user changes, and ask before any rollback. Reassign only after ownership and existing edits are understood.
-- **Tool/test failure:** report raw outcome and distinguish an implementation defect from unavailable dependency/device/fixture. Do not rerun with changed assumptions to manufacture a pass.
-- **Cancellation:** stop issuing follow-ups; inspect any partial diff and preserve it unless the user authorizes cleanup. OpenCode session cancellation does not imply rollback of file changes.
-- **Conflicting edits:** pause all writers for affected paths, identify the latest accepted contract and owner, reconcile deliberately, then run downstream tests.
-- **Unclear acceptance:** do not ask QA to invent a threshold. Escalate for a product/technical owner decision.
+- **Hardware tables:** Hardware Research supplies cited facts and expected behavior; APU/Output owns the sole proposed `nes-hardware` code path; Hardware reviews semantic correctness; Domain consumes the shared public table interface in its Analyzer; QA independently checks tests. `docs/14` assigns this work to Hardware, so human approval and controlled alignment are prerequisites; neither assignment currently overrides the other.
+- **APU/Output:** APU/Output proposes the `nes-apu` side and implements the output adapter. Sequencing owns and proposes engine context/controller semantics and implements the engine side. Both review compatibility. Do not write an interface beyond the proposal in `docs/16`; details remain subject to human architectural approval.
+- **MIDI:** MIDI Specialist emits normalized timestamped messages; GUI owns source/channel/instrument route and preview/record choice; Domain owns canonical conversion/validation; Sequencing owns engine clock semantics. `docs/14` currently assigns app routing and event/timestamp mapping to MIDI; the proposed reassignment needs human approval and controlled alignment. Calibration and quantization remain undecided; stop at that boundary.
+- **Engine/Export:** Sequencing owns the one canonical compiler; Export reuses it and owns artifact encoding/driver mapping. Use shared frozen fixtures and parity policy; never clone compiler semantics in Export.
+- **GUI/Domain:** Domain owns canonical event and command meaning; GUI owns presentation, application orchestration, and view state only.
+- **Rust Architect:** reviews technical cross-component contracts and compliance. Each contract owner remains responsible for their subject semantics. The Orchestrator coordinates the review and human decision process. This advisory role differs from `docs/14`'s Software Architect ownership and merge rule; the proposed split remains unapproved until human decision and controlled alignment.
 
-## 4. Delegation and result limits
+For shared interfaces: the relevant owner drafts, affected owners review, Rust Architect reviews technical architecture, QA identifies evidence needs, and the human approves when a gate applies. Edits to the same contract/file are serial.
 
-Native OpenCode capabilities used:
+If affected owners cannot resolve a compatibility mismatch, the Orchestrator pauses dependent work and gathers the alternatives/impacts; the Rust Architect supplies technical findings; the Orchestrator asks the human to decide. Neither the Architect nor Orchestrator can unilaterally freeze a disputed contract.
 
-- Custom `primary`/`subagent` Markdown agent profiles.
-- Parent-controlled `subagent` invocation with agent ID, description, prompt; returned child session ID for follow-up.
-- Skill loading through the `skill` tool.
-- Ordered tool permissions and user-facing `question` prompts.
+## 4. Failure, cancellation, and escalation
 
-Not native guarantees:
+- Missing evidence: request the exact missing source, path, command output, or fixture; otherwise mark partial/blocked.
+- Contradictory sources/contracts: stop dependent changes; cite exact paths/sections and ask the human.
+- Scope breach: stop, inspect the diff, preserve all work, and ask before any rollback/reassignment.
+- Tool/test failure: preserve output and classify; do not change assumptions to manufacture a pass.
+- Cancellation: stop follow-ups; cancellation does not roll back child file changes.
+- Permission prompt unavailable or ambiguous: stop and report the required approval; do not substitute a broader command.
+- Worktree collision: pause writers, confirm real paths and owners, then resume serially or under verified isolation.
 
-- No automatic full-context inheritance, task-contract schema, ownership lock, merge queue, or correctness oracle.
-- No automatic per-child worktree assignment in the documented `subagent` invocation.
-- No authority for an agent to make the human's architectural or licensing decision.
+## 5. Native capability versus project procedure
 
-The task packet and status convention are project-level protocols, not an OpenCode scheduler or distributed transaction system.
+Native OpenCode V2 supports primary/subagent profiles, child sessions, model references, ordered permissions, Skills, and (client-dependent) questions. It also exposes worktree management and session movement. Subagent delegation supplies an agent ID, description, and prompt, not automatic full context or a worktree/directory assignment.
 
-## 5. Compact child completion format
+Task schemas, dependency DAGs, named ownership, review order, progress tracking, evidence policy, merge coordination, and human approval packets are **manual project conventions**, not native scheduler/file-lock/merge-queue features. Child idle is not completion; worktree management does not automatically isolate a child.
 
-Every specialist returns:
+## 6. Compact completion format
 
 ```text
 Task ID / status: complete | partial | blocked | failed
 Outcome:
 Files changed (or “none”):
-Contract/requirement references:
-Commands run and exact pass/fail result:
-Evidence (fixture/source/version/hash/measurement as applicable):
+Interfaces consumed/produced and status:
+Required reviews and findings:
+Commands run and exact results:
+Evidence/provenance:
 Not run / blocked / out-of-scope checks and why:
 Unexpected diffs or conflicts:
 Approval needed / unresolved question:
 ```
 
-For audio verification, also use the existing `chipcomposer-audio-verification` evidence template when the claim requires a reusable record. It does not set thresholds.
+For audio/APU/engine/RT/target claims, use the existing `chipcomposer-audio-verification` evidence template when useful. It records evidence; it does not set thresholds.

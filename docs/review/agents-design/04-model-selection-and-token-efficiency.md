@@ -1,92 +1,57 @@
 # ChipComposer — Model Selection and Token Efficiency
 
-**Status:** model policy proposal. Model IDs, availability, pricing, context limits, and provider capabilities are intentionally not fixed here.
+**Status:** capability-based model policy proposal. No model IDs, prices, quotas, context sizes, or availability guarantees are selected here.
 
-## 1. OpenCode capability constraints
+## 1. OpenCode constraints verified for the design
 
-OpenCode v2.4.3 and the current V2 docs support a `model` reference on an agent definition, including a catalog-supported variant such as `provider/model#variant`. If a subagent has no configured model, it inherits its parent session model. The native `subagent` invocation accepts an agent ID, description, and prompt; it has no documented per-call model override.
+OpenCode V2 agent definitions support a static per-agent `model` reference, optionally with a catalog-supported variant. A subagent without its own model inherits the parent session model. The documented native subagent invocation supplies agent ID, description, and prompt; it does not provide a per-call model override or task-aware model router. Variants are catalog-specific and must be checked when configuring.
 
-Consequences:
+No exact model or price is inferred from this environment. Model choice must be checked in the target project's `/models` or `opencode models` at implementation time. The current OpenCode agent docs do not make legacy `temperature`/`top_p` fields or request overlays a dependable per-agent control; do not use them as a selection strategy.
 
-- Agent-level model assignment is static until configuration changes. There is no native task-aware model router in the agent profile.
-- A model omitted from a subagent inherits the primary's model, which is simple but may use an unnecessarily strong model for routine work.
-- Use only IDs and variants shown by the current `/models` selector or `opencode models` for the target project. The installed model list is a point-in-time inventory, not a policy.
-- Current V2 agent configuration does **not** support per-agent `temperature`. The current agent docs warn that `request.body`/headers overlays are preserved but not sent by the session runner. Do not depend on either to set temperature.
-- Model variants/reasoning effort may be available only for some model/provider combinations. Verify the selected model's current catalog metadata; never guess a `#high`, `#low`, or reasoning option.
+## 2. Selection principles
 
-The machine inspected on 2026-12-03 reports OpenCode v2.4.3 and multiple currently enabled catalog entries under `opencode-go` and `opencode`. No prices, comparative quality guarantees, or permanent availability are inferred.
+Choose by **reasoning complexity, task size, context requirement, technical risk, invocation frequency, and independent-review need**:
 
-## 2. Workload tiers
+- Use a capable, context-suitable model for cross-layer design, ambiguous sources, API/concurrency/RT analysis, target ABI/parity, and independent high-risk review.
+- Use a less costly capable coding/reasoning option for bounded local implementation, straightforward UI work, and mechanical tasks when evidence is machine-checkable.
+- Match context to the exact relevant specifications and source set. A larger context window is not a reason to send every project document to every agent.
+- Let deterministic tests, source provenance, and independent parsers establish evidence; model confidence is not evidence.
+- Configure a static per-role model only when recurring workload and evaluation justify its maintenance. Otherwise inherit deliberately from the session model.
+- A ten-profile architecture is not a ten-session requirement. Delegate only when expertise, independence, or latency reduction exceeds context-copying and integration costs.
 
-| Workload | Capability needed | High-reasoning model justified? | Cost-efficient default |
-|---|---|---:|---|
-| Architecture/orchestration, contract graph, approval analysis | Long-context synthesis, status reasoning, conservative uncertainty handling, strong tool use | **Yes** for cross-layer changes, conflicts, and approval packets | Use the primary's stronger available model for analysis; keep prompts limited to relevant docs |
-| NES APU research, DMC timing, hardware claims | Technical source comparison, exact scoping, evidence/citation discipline | **Yes** for ambiguous/revision-sensitive claims; routine table lookups can use a capable lower tier plus source verification | Hardware specialist uses a strong reasoning tier when reconciling sources; tests/reference evidence decide claims |
-| Audio Core/RT implementation | Reliable Rust/tool use, ownership/concurrency reasoning, bounded-work reasoning | Medium/high for callback/resource lifetime or APU behavior; not necessarily for local mechanical changes | Standard capable coding model for scoped tasks; escalate if RT ownership or behavior is unclear |
-| Sequencer/compiler implementation | Strong cross-boundary semantics, timing, deterministic behavior, API discipline | **Often** for effects, timing, seek, and driver parity | Use a coding-capable model with enough context for the relevant domain/API; avoid loading all specs |
-| Music Domain implementation | Invariant/API reasoning, migration safety, Rust tests | Medium; high for format migration or transactional invariants | Lower-cost capable coding model for bounded entity/command changes |
-| GUI implementation | Rust GUI/tool competence, interaction interpretation, accessibility awareness | Usually not for routine layout; medium for keyboard/accessibility and view-model boundaries | Lower-cost coding model; validate with UI tests and manual native accessibility checks |
-| MIDI adapter | Queue/callback/cardinality, timestamp and lifecycle reasoning | Medium/high for clock mapping, queue ownership, disconnect/recovery | Lower-cost coding model for a stable interface; escalate timing policy decisions |
-| Export/driver mapping | ABI/format reasoning, provenance and loss policy, target parity | **Yes** for target runtime, manifests, strict compatibility, licensing gate analysis | Strong reasoning for mapping/evidence; low-cost model may implement a fully approved local encoder |
-| Routine refactor/docs | Local context, precise edits, following existing style | No | Lower-cost model or primary model if no separately configured profile |
-| Test execution / deterministic verification | Accurate command selection, raw evidence capture, correct status reporting | Model choice is secondary | Use tool execution and independent checks; model must never fabricate evidence |
-| Independent code review | Strong bug finding and contract reading; distinct from implementation authority | Medium/high for cross-boundary or safety-critical review | Use a different capable model/profile where convenient, but independence of evidence matters more than model identity |
+## 3. Role-level rationale (no IDs assigned)
 
-## 3. Role-level selection policy
+| Profile | Selection rationale |
+|---|---|
+| **ChipComposer Orchestrator** | Needs reliable planning, status/gate reasoning, concise packets, and conflict escalation. Use stronger reasoning for cross-layer tasks; routine progress summaries do not need the highest tier. It should retain summaries and decision state, not all specialist reasoning. |
+| **Rust Architect** | Explicitly merits strong Rust/API/concurrency reasoning for infrequent but high-consequence shared-contract, dependency, ownership, error, and RT architecture review. Invoke only at those boundaries; use an independent technical recommendation and evidence, not an autonomous approval. Routine local edits do not justify it. |
+| **Hardware Research Specialist** | Needs accurate source comparison, uncertainty handling, and revision scope. Use stronger reasoning for conflicting/revision-sensitive claims; simple lookups can use a capable lower tier if citations are checked directly. |
+| **NES APU/Output Specialist** | Needs coding competence for bounded implementation; stronger reasoning for cycle-level APU, DMC, output-interface, callback ownership, resource retirement, and device recovery. Separate the hardware oracle from the implementer. |
+| **Sequencing Specialist** | Needs coding capability for local engine tasks; stronger reasoning for canonical musical semantics, timing/seek, effect execution, shared interface design, and direct/export parity. |
+| **Music Domain Developer** | Needs sound invariant/API reasoning for commands and persistence; stronger reasoning for schema, transaction, migration, and unknown-data preservation changes. |
+| **GUI Developer** | An efficient coding model is sufficient for isolated views; stronger reasoning is useful for accessibility, keyboard/focus behavior, complex application wiring, and boundary changes. |
+| **MIDI Specialist** | Efficient coding capability for adapter lifecycle; stronger reasoning for queue cardinality, timestamp/clock relationships, and recovery. Do not use a model to decide unresolved calibration or quantization policy. |
+| **Export/Driver Specialist** | Strong reasoning is warranted for ABI, target data mapping, loss policy, provenance, parity, and licensing-gate analysis. A capable standard coding model can handle bounded approved encoders. |
+| **QA & Verification Specialist** | Select for careful specification/evidence review and tool-use reliability. For high-risk independent review, a distinct model may reduce shared assumptions if available, but a different model is not an oracle. Actual test output and provenance remain decisive. |
 
-The policy is capability-based, not an ID assignment:
+## 4. Escalation, de-escalation, and independence
 
-- **Orchestrator:** strongest available reasoning/coding profile appropriate to task complexity. Do not use the highest tier to reproduce routine status summaries.
-- **NES APU Specialist:** source-grounded reasoning and enough context to compare hardware research and audit dispositions. Escalate when references conflict or CPU revision scope is in question.
-- **Audio Core Developer:** Rust/tool competence by default; stronger reasoning profile for callback ownership, cycle-level APU semantics, DMC reader timing, or candidate-library evaluation.
-- **Sequencer/Engine Developer:** coding-capable default; stronger reasoning for canonical semantics, deterministic timing, effect descriptors, seek, or direct/export parity.
-- **Music Domain Developer:** coding-capable default; stronger reasoning for schema/transaction/migration changes.
-- **GUI Developer:** economical coding profile for local views; stronger reasoning where keyboard layout, accessibility, virtualized canvases, or a provisional GUI architecture choice is involved.
-- **MIDI Integration Developer:** coding profile for bounded adapter work; stronger reasoning for cross-clock timestamps, queue cardinality, hot-plug and recovery.
-- **Export/Driver Developer:** stronger reasoning for ABI, target data mapping, strict loss semantics, provenance, and FamiStudio gates; normal coding profile only after required approvals and stable interfaces.
-- **QA & Verification:** capable review model, preferably distinct from implementation where affordable; actual test output, primary references, and independent artifact parsers/emulators are the evidence.
+Escalate to a stronger reasoning profile and/or the human when contracts conflict, sources disagree, a change crosses a shared API, revision-sensitive hardware or DMC timing is claimed, RT ownership/allocation is unclear, a migration could lose data, or Strict Target/driver parity/license provenance is at stake. If the uncertainty is an owner decision, more model reasoning does not resolve it.
 
-Do not configure an exact model for each role until the owner checks the current project catalog and provider access. A role without an explicit model inherits the selected primary model, so a deliberate implementation-time choice is needed if cost separation matters.
+De-escalate for local deterministic work with narrow acceptance criteria. A formatting task, exact documentation edit, or test-command execution usually does not need a separate high-reasoning profile.
 
-## 4. Escalation and de-escalation
+OpenCode does not support a per-call model switch for an already launched child in the documented tool. A configured profile's model is static; an omitted child model inherits the parent session model. If a task needs another model, use a separately selected session/profile only through an authorized workflow; do not spawn duplicate “cheap/deep” agents by default. QA model diversity is optional and subordinate to evidence independence.
 
-Escalate to a stronger reasoning profile or human review when:
+## 5. Preventing Orchestrator context accumulation
 
-- the task crosses crate/API boundaries or changes shared semantics;
-- a hardware source, implementation, test ROM, and independent emulator disagree;
-- a claim concerns DMC fetch availability, DMA arbitration, CPU-visible behavior, or a specific revision;
-- the audio callback's allocation, destruction, queue capacity, or boundedness is unclear;
-- a serialized format/migration could lose unknown data;
-- Strict Target / driver/export parity or a licensing/provenance claim is at stake;
-- a subagent returns unsupported assumptions, missing evidence, or an unexplained broad change.
+1. Child sessions start with fresh context; provide the exact task contract and relevant files/sections instead of relying on parent history.
+2. The Orchestrator keeps a concise task ledger: owner, paths, dependencies, status, review findings, actual evidence, and decision needed.
+3. Ask each specialist for the compact completion format in `02-orchestration-protocol.md`. Follow up only for a missing requirement, source locator, path, or command result.
+4. Pass findings between specialists as concise, cited outputs; do not copy all transcripts, all Skills, all specs, or every specialist's analysis into one context.
+5. Route only the relevant reviewers. For example, a GUI layout task does not need Hardware or Export; a hardware fact lookup does not need every implementation specialist.
+6. Keep canonical facts in project specifications and Skill references. Skills and supporting references are loaded on demand, not pasted as duplicate prompt libraries.
+7. Use tools for reproducible checks. The Orchestrator reports only observed command output and does not infer a pass from a child summary.
 
-De-escalate when the work is deterministic and local (formatting, mechanical refactor, simple documentation edit, test command execution) and acceptance is machine-checkable. If a specialist cannot resolve a question, do not solve it by “thinking harder” alone; request the relevant human decision or objective evidence.
+## 6. Configuration-time maintenance
 
-Native limitations and compatible alternative:
-
-- Per-call model escalation of an already launched subagent is not exposed by the documented subagent call. The Orchestrator can stop/close that work, ask the user to select a stronger profile/session, or use a separately configured profile if one is later approved. Do not create parallel “cheap/deep” duplicate agents by default.
-- For consistent independent review, use a QA profile configured to a model available at implementation time, or have the user choose a different model for a separate review session. A different model is not a substitute for test evidence.
-
-## 5. Token and context policy
-
-1. **Keep `AGENTS.md` global and authoritative.** Avoid pasting it into every child prompt; include the governing file path and summarize the constraints that directly matter to the assignment.
-2. **Read by task scope.** Use `docs/README.md` to route; include exact specs and sections, not all nineteen numbered documents by default.
-3. **Load Skills on demand.** Send exact Skill IDs to the child task. Full bodies are loaded via OpenCode's Skill tool; references are read only when the Skill directs or the task needs them.
-4. **Don't duplicate reference knowledge.** Hardware tables remain in `docs/01`; canonical types/API contracts in `docs/07`, `docs/08`, `docs/16`; callback details in `docs/04`, `docs/06`, `docs/09`; test gates in `docs/12`; driver license/profile facts in `docs/11`, `docs/13`, `docs/17`, and `docs/15`.
-5. **Provide a concise handoff packet.** Include relevant source paths, current status/gates, permitted files, acceptance checks, and non-goals. Do not rely on implicit parent context.
-6. **Return structured evidence.** Prefer changed paths and commands/results over a long prose transcript. Preserve exact discrepancies and approval questions.
-7. **Use deterministic tools for deterministic questions.** `cargo fmt`, tests, diff checks, fixture hashes, independent parsers, and fixed ROM/reference invocations reduce model deliberation and establish reproducibility. Models cannot certify unrun tests.
-8. **Avoid redundant agents.** One specialist owns implementation; QA reviews independently. Parallelize read-only research when it reduces latency; do not ask several models to implement the same patch as a substitute for file ownership.
-9. **Bound follow-ups.** Ask for a missing requirement, source locator, test result, or path—not a full rewrite of prior work.
-
-These policies align with the existing Skills' on-demand model and the Skills token audit, which found that descriptions are discovered without loading every body and supporting references are not automatic.
-
-## 6. Model policy maintenance
-
-When agent definitions are eventually implemented:
-
-1. Inspect `opencode models` in the project environment and confirm tool support, context, reasoning variants, availability, and provider constraints.
-2. Select either static per-role models or inheritance intentionally; record the reason, not a price claim.
-3. Use a provider/model/variant only when the current catalog exposes it. Avoid provider-specific `request` settings until verified in actual requests.
-4. Recheck availability periodically and before moving/committing configuration. Update model selection independently of agent responsibility text.
-5. Do not commit credentials, provider secrets, global configuration, or pricing assumptions.
+Before adding any static model choice, inspect the current project catalog and provider/tool support; compare on representative tasks by quality, context fit, reliability, and frequency. Record the rationale, not a price claim. Recheck model/variant availability when the configuration is reviewed. Do not store credentials, assume quotas/prices, pin an unavailable variant, or use model settings as an authority gate.

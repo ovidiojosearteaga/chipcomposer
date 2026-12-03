@@ -1,125 +1,106 @@
 # ChipComposer — Permissions and Parallelism
 
-**Status:** design proposal only. Permissions here are a future least-privilege blueprint, not a change to the installed OpenCode configuration.
+**Status:** corrected policy design only. No project/global OpenCode configuration or agent definition is created or tested here.
 
-## 1. OpenCode permission model and limits
+## 1. OpenCode v2.4.3 permission evidence
 
-OpenCode V2 uses ordered permission rules with `action`, `resource`, and `effect` (`allow`, `ask`, `deny`). The **last matching rule wins**. Relevant actions include `read`, `edit`, `glob`, `grep`, `shell`, `subagent`, `skill`, `question`, `webfetch`, `websearch`, `external_directory`, and MCP server/tool actions. `edit` permissions govern edit/write/patch tools.
+The installed CLI reports `opencode v2.4.3`. On 2026-12-03, the v2.4.3 release-tagged agent/permission schemas and runtime sources were checked alongside the current official OpenCode V2 Permissions, Agents, Tools, and Policies documentation (the live docs are not version-tagged). The local CLI shows built-in profiles only; `debug config` shows a schema-only global config and no project config. No custom profile was installed or behavior-tested, so each future effective profile must still pass acceptance tests in its actual target client.
 
-Important limitations for ChipComposer:
+| Control | What OpenCode enforces | Limitation |
+|---|---|---|
+| `edit` | Matches target paths for `edit`, `write`, and `patch`; ordered rules, last matching rule wins. | Does not control shell side effects. It is not a filesystem sandbox. |
+| `shell` | Matches scanner-produced command text. Command-specific patterns are supported; compound commands may produce multiple checks. Ask/deny/allow can be set per resource. | Runs with host-user filesystem/process/network authority. The scanner and path inference are best-effort; scripts, interpreters, alternate tools, or an approved command can bypass edit-path intentions. |
+| `external_directory` | Checks external directories for direct read/edit/write/patch and checks shell working directory and directories inferred by its scanner. | Default is permissive unless overridden. Inference is best-effort and does not sandbox arbitrary shell operations or reliably prevent all external access. |
+| `read` | Matches a normalized internal path or canonical external path; external-directory check also applies. | Broad read grants expose all matching files; ask/deny on external directories is needed for paths outside location/worktree. |
+| `grep` | Resource is the requested regular expression. | It is **not the `path` argument**; a grep rule cannot enforce a search-path boundary. |
+| `glob` | Resource is the requested glob pattern. | It is not a general filesystem sandbox or a verified path-parameter boundary. Do not claim per-directory read isolation through `glob`/`grep` patterns. |
+| `subagent` | Resource is the requested child agent ID. The primary can be limited to named profiles; children can deny delegation. | A child uses its own configured rules, not a restrictive subset of the parent's permissions. |
+| `skill` | Resource is a Skill ID; allow/ask/deny affects advertisement/loading. | Allowing a Skill does not force the agent to load it. There is no native Skills-preload field. |
+| `question` / approval | `question` is a tool; an `ask` permission waits for a client decision. | Interactive UI behavior depends on the client. A permission prompt is not a sandbox and can be approved. |
+| Global/agent rules | Global rules and agent-specific rules combine; agent rules apply after global rules. OpenCode's base policy is broadly permissive unless overridden. | A parent cannot restrict a child by prompt or inherited effective permissions. Review all config sources and saved approvals. |
 
-- A child does not inherit the parent's effective permissions as a restrictive subset. Give each subagent its own rules.
-- File patterns can deny edits outside an agent's owned paths, but task-specific ownership is not dynamically encoded by the task contract.
-- `shell` executes with the host user's authority. Command scanning is best-effort; do not treat it as a sandbox or allow broad shell access.
-- A shell command can mutate files even when edit/write/patch permissions deny those paths. Keep shell at `ask` by default; avoid blanket shell allows.
-- External paths have an `external_directory` check. Ask/deny by default; allow only a reviewed source directory when needed.
-- Saved “allow always” patterns persist. Review their scope; do not use them to grant broad future writes.
+The local built-in profiles include broad permissions; the current global file is schema-only and no project policy narrows them. Therefore no role may rely on current defaults. The default custom-agent permission baseline must be explicitly restricted in a future, reviewed definition.
 
-## 2. Least-privilege matrix
+The installed CLI also documents `--auto` as auto-approving permissions that are not explicitly denied. Do not use `--auto` for a constrained profile task: an `ask` rule is not a meaningful approval checkpoint when the invocation auto-approves it. Explicit denies still need to be reviewed as part of the effective policy.
 
-`R` = read; `W` = write only in assigned paths and only under a task contract; `Ask` = request per operation; `D` = deny. A user can still explicitly authorize a task-specific exception.
+Code Mode (`execute`) does not turn nested tool calls into an unpermissioned path: current Tools documentation says nested built-in/MCP tools still enforce their own action rules. Denying `execute` removes Code Mode but may expose its tools directly, so deny the underlying `shell`, edit, or MCP actions as well when those actions must be blocked.
 
-| Role | Repository reads | Writes | Shell/build/test | Web research | Skills | Delegation / question |
-|---|---|---|---|---|---|---|
-| Orchestrator | R across relevant project docs/status; avoid secrets | D for implementation paths; `Ask` only for an explicitly authorized integration/document path | Ask; allow a small read-only Git inspection set only if desired | Ask/allow for task-relevant sources | Allow only the five project Skill IDs, loaded selectively | May launch named project subagents; may ask user |
-| NES APU Specialist | R for hardware specs, research, relevant code/fixtures | W only `nes-hardware/**` or an assigned trace fixture path; no default edits to specs, ADRs, Skills | Ask; read-only commands only without prompt; test execution asks | Allow/ask NESdev and relevant technical sources; no arbitrary download/execute | Hardware required; verification/architecture conditional | No child delegation; no direct user questions |
-| Audio Core Developer | R relevant hardware/API/RT docs, APU/output source/tests | W only `nes-apu/**`, `nes-audio-output/**`, assigned tests | Ask for build/tests/benchmarks; deny package-install and destructive shell patterns | Deny unless research task requires it | RT + hardware where relevant; verification/architecture as needed | No child delegation or direct question |
-| Sequencer/Engine Developer | R relevant domain/APU/API/engine contracts | W only `nes-engine/**`, assigned engine tests | Ask for tests/benchmarks; no manifest/dependency update | Deny unless authorized research | Conditional domain, hardware, RT, verification, architecture | No child delegation or direct question |
-| Music Domain Developer | R domain/project-format/API/requirements and relevant source | W only `nes-domain/**` and assigned domain tests | Ask for tests; package changes denied absent approval | Deny unless a specific source task | Domain required; architecture/hardware/verification conditional | No child delegation or direct question |
-| GUI Developer | R UX/domain/engine public interfaces and GUI source | W only `chipcomposer-gui/**`, assigned UI tests | Ask for tests/build; no native dependency changes without approval | Deny unless task needs UX/library research | None by default; domain/architecture/RT conditional | No child delegation or direct question |
-| MIDI Integration Developer | R MIDI/API/domain/RT/engine interface | W only `nes-midi/**` and assigned routing/tests | Ask for tests; no device discovery beyond task consent | Ask/deny by default; research only when requested | RT/domain/architecture/verification conditional | No child delegation or direct question |
-| Export/Driver Developer | R export/API/roadmap/ADR/driver research and relevant source | W only `nes-export/**`, assigned export tests/artifacts; `driver/**` only after all relevant gates | Ask; no dependency install, driver build/download, or artifact publication without approval | Ask for target-source/license research | Architecture + verification; domain/hardware conditional | No child delegation or direct question |
-| QA & Verification | R full task diff, tests, evidence, relevant docs | D for production source; W only explicit test/fixture/verification paths | Ask for tests/benchmarks/external tools | Ask/allow only if the task explicitly needs external oracle/source research | Verification required for audio claims; subject Skills conditional | No child delegation or direct question |
+### User approval and saved approvals
 
-The precise source patterns must be verified against actual future paths. A missing Cargo workspace means do not pre-authorize `Cargo.toml`, `Cargo.lock`, toolchain, CI, or crate paths as if they were current files.
+An `ask` result requires the connected client/user to decide. “Allow once” is temporary; “Allow always” saves a project-scoped approval pattern. Saved approvals and config precedence must be reviewed before use. Current documentation says an explicit configured `deny` is not overridden by a saved approval. If the client cannot present or resolve a prompt, stop and report the blocker.
 
-## 3. Protected operations and project-wide defaults
+A command-specific `shell` rule can narrow which commands are offered, and `external_directory` can require/deny access to named external directories. Neither makes shell execution safe by itself. Git commit/push/reset/clean/checkout are shell commands, not a separately enforced Git capability; deny shell or require per-command approval rather than claiming a complete Git sandbox.
 
-Recommended policy for future implementation:
+### Mandatory deny-first permission gate
 
-- **No commit or push:** deny `git commit*`, `git push*`, and release/tag publication. No agent commits unless the user explicitly authorizes a later task.
-- **No destructive Git by default:** deny `git reset*`, `git clean*`, `git checkout*`, and commands that discard/untrack work. Use non-interactive inspection commands; ask the user before recovery actions.
-- **No package mutation:** deny/ask for `cargo add`, `cargo update`, `cargo install`, `rustup`, and any package manager. Dependency additions require technical/platform/maintenance and license review plus human approval as project rules require.
-- **No broad shell approval:** use `ask` by default. Read-only inspection (`git status`, `git diff`, scoped `git log`) can be explicitly allowed after evaluating the actual command resource. Build/test commands execute code and remain approval-gated unless the owner chooses a narrower trusted policy.
-- **No external directory access by default:** deny or ask. Web sources are read-only; downloaded code, binaries, ROMs, and driver artifacts are never executed or integrated without explicit review.
-- **No MCP or plugin expansion:** none is configured in the inspected environment. Do not add an MCP server/plugin or grant its tools without explicit user authorization and a need analysis.
-- **No governance edits by default:** deny edits to `AGENTS.md`, `.opencode/skills/**`, `docs/**` specifications/ADRs, project OpenCode configuration, and lock/manifests, except a separately authorized task with a named path and review.
-- **No agent may change another agent's owned files.** If the boundary is insufficient, stop and obtain reassignment; do not broaden permissions silently.
-- **Third-party driver protection:** FamiStudio adoption/integration/redistribution stays blocked until technical/architectural evaluation, legal/licensing review, and explicit human approval all pass. Research does not imply permission to download, build, vendor, or distribute it.
+Operational write access is **forbidden** until all six stages below are complete for each profile. This is a project acceptance gate, not a native OpenCode workflow or automatic mode transition.
 
-## 4. Representative V2 rule shape
+1. **Restricted profile creation.** Create future profiles in a disposable/approved staging setup with direct edit/write/patch denied by default and shell denied by default. If a staging action genuinely requires a write, make that exact action subject to an explicit human approval; do not grant broad write or shell access. Deny or explicitly control any other enabled tool, MCP, or plugin action capable of mutation. Do not use `--auto` to stand in for approval.
+2. **Effective permission inspection.** Record the installed OpenCode version and active client; inspect the resolved profile's edit, shell, and other tool permissions; all active configuration and policy sources; rule order and permission inheritance; global/project rules and agent-specific overrides; child-specific permissions; saved approvals; Git-command treatment through shell; external-directory controls; and the actual approval behavior. OpenCode v2.4.3 agent permissions are evaluated for the selected agent: a child does not receive its parent's agent-specific rules as a restrictive subset. Common/global and agent-specific rules combine according to OpenCode's ordered-rule behavior. Distinguish tool enforcement from a prompt and from an operational convention.
+3. **Controlled permission tests.** Use only harmless sentinel files and commands in a disposable test project and a separate disposable external directory—not the real repository or user files. Verify intended allowed and denied direct edit/write/patch actions, shell denial/approval, whether shell can write where direct edit is denied, path matching, external-directory checks, and any enabled MCP/plugin/tool permissions. Check harmless `git status` behavior and that write-type Git operations are denied or require approval without executing a mutation; never run destructive Git operations. Exercise the target client's approval prompt with a harmless command and reject/allow only inside the disposable environment. Verify inheritance and agent-specific overrides, including that parent restrictions do not automatically constrain child profiles. Search permissions must be tested/documented as resource checks, not path isolation.
+4. **Evidence review.** Produce a validation report for every profile with the tested configuration, OpenCode version/client, effective permissions, test cases and observed results, known limitations, and unresolved security risks. QA & Verification independently reviews the evidence; the Orchestrator tracks each gate; Rust Architect reviews configuration consistency where relevant. These responsibilities do not make QA a product/release approver or the Architect an approver.
+5. **Explicit human approval.** Keep operational writes disabled until the human explicitly approves that profile's permission evidence. No report, passing test, Orchestrator status, or OpenCode behavior may automatically transition a profile to operational mode.
+6. **Incremental enablement.** Add only the minimum required write capability after approval; keep shell denied unless the approved task demonstrably requires a narrowly reviewed command. Reinspect and revalidate after every material configuration, tool, approval, client, or version change. On any failure or unexpected permission, immediately return the affected profile to the restricted configuration and repeat the gate; do not assume OpenCode performs an automatic rollback.
 
-The future profile should use current V2 permissions, not deprecated V1 `permission`, `tools`, or `bash` fields:
+OpenCode v2.4.3 provides tool permission controls, not an operating-system sandbox. Its shell scanner and inferred-directory checks cannot establish arbitrary process, filesystem, or network isolation. If a task needs hard path isolation, deny shell or use a separately managed OS/container/workspace boundary and verify that boundary independently. Never describe OpenCode permissions alone as filesystem isolation.
 
-```yaml
----
-description: Implements only assigned ChipComposer APU/output tasks
-mode: subagent
-permissions:
-  - action: edit
-    resource: "*"
-    effect: deny
-  - action: edit
-    resource: "crates/nes-apu/**"
-    effect: allow
-  - action: edit
-    resource: "crates/nes-audio-output/**"
-    effect: allow
-  - action: subagent
-    resource: "*"
-    effect: deny
-  - action: question
-    resource: "*"
-    effect: deny
-  - action: shell
-    resource: "*"
-    effect: ask
----
+## 2. Four distinct safeguard classes
 
-Follow the task contract. Stop when a change requires an unapproved shared API,
-dependency, architecture, accuracy profile, or driver decision.
-```
+1. **OpenCode-enforced controls:** direct tool permission rules; `edit` target-path restrictions; shell command rules; external-directory checks; child-ID and Skill-ID permissions. These constrain tool calls under the effective config, not OS authority.
+2. **User approval:** `ask` for build/test/device/external research or other commands that execute code or have side effects. Approval means the user authorized that operation; it does not prove it cannot affect another path.
+3. **Operational conventions:** one owner per task/path; exact task contracts; read-only reviewers; no commits/destructive commands; serialized shared-file writes; diff/status review; preserve user changes. Prompts and project procedure do not technically enforce these.
+4. **Residual risk:** a shell command approved or allowed runs as the host user and can use other programs to read/write paths, modify Git state, access network/processes, or perform effects outside `edit` rules. OpenCode permissions alone are not OS-level filesystem/process/network isolation.
 
-This is illustrative, not a ready-to-install agent. Later matching rules override earlier ones; project/global policy and saved approvals also affect effective permissions. Shell-deny rules should be designed carefully because a shell script is not equivalent to a file edit permission check.
+If hard per-path isolation is required, do not grant the profile shell access. Use an externally enforced OS/container/workspace boundary, or human-supervised commands. OpenCode's path rules alone are insufficient.
 
-## 5. Parallelism policy
+## 3. Proposed per-profile least privilege
 
-### Safe to run concurrently
+All rows are future targets, not tested configurations. The complete permissions of each profile must pass the deny-first gate above after all active policy sources and saved approvals are included. Begin with explicit denial, then add only required direct tool actions and exact approved paths. Do not grant blanket shell access.
 
-- Independent read-only research or specification reviews, each with a separate question and output.
-- QA review of a stable interface while a developer works in disjoint implementation paths, provided QA is read-only and does not rewrite expected fixtures.
-- Domain and APU spike work only after their shared inputs/contracts are approved and their paths are distinct, matching the roadmap's Phase 0/1/2 split.
-- GUI mock work against a frozen public/mock interface while headless implementation proceeds elsewhere.
-- Independent tests on stable interfaces if test commands do not change tracked shared files.
+| Profile | Direct edits | Shell | External directories | Other controls |
+|---|---|---|---|---|
+| ChipComposer Orchestrator | Deny by default | Deny by default; no implementation shell | Deny by default | Allow only relevant reads, named nine `subagent` IDs, and `question` if client supports it. |
+| Rust Architect | Deny by default; exact authorized proposal path only | Deny by default | Deny by default | Read relevant contracts; no child delegation or direct approval request. |
+| Hardware Research Specialist | Deny code/spec edits by default; task evidence path only if separately authorized | Deny for read-only research | Deny local external paths; web source access separately reviewed | Hardware Skill; web access only for evidence task. |
+| NES APU/Output Specialist | Allow only assigned `nes-hardware/**`, `nes-apu/**`, `nes-audio-output/**` and explicitly assigned test paths | Ask for each approved build/test/inspection command; no broad allow | Deny unless exact fixture/source directory is approved | No contract/spec/dependency edits without separate authorization. |
+| Sequencing Specialist | Allow only assigned `nes-engine/**` and engine tests | Ask for each approved command | Deny unless explicitly needed | No domain/APU/output ownership; no broad manifest write. |
+| Music Domain Developer | Allow only assigned `nes-domain/**` and domain tests | Ask for tests/approved commands | Deny unless explicitly needed | No GUI/APU/engine implementation writes. |
+| GUI Developer | Allow only assigned `chipcomposer-gui/**` and UI tests | Ask for tests/approved commands | Deny unless explicitly needed | No domain truth or core API writes. |
+| MIDI Specialist | Allow only assigned `nes-midi/**` and adapter tests | Ask for tests/approved commands | Deny unless explicit device fixture path is approved | No app routing/UI or domain truth writes. |
+| Export/Driver Specialist | Allow only assigned `nes-export/**`; `driver/**` only after required gates | Ask for build/test/target commands | Deny unless exact reviewed source/fixture directory is approved | No dependency install/download/publication or license approval. |
+| QA & Verification Specialist | Deny production edits; test/fixture paths only with explicit assignment | Ask for tests/verification commands | Deny unless exact external fixture/tool path is approved | Read implementation diff; no self-approval or golden changes to force pass. |
 
-### Must be serial by default
+The `edit` path allowlist protects only edit/write/patch calls. It does not restrict shell. Do not grant shell `allow` based on a claimed file-path boundary. If command-specific shell allowances are later considered, test exact scanner behavior on the installed version and review the command's full effects. For a profile that must not execute shell, use shell `deny`, not edit denial alone.
 
-- Multiple writers to the same file, shared API, hardware table, fixture schema, Cargo manifest/lockfile, ADR, specification, Skill, or root config.
-- Any task where implementation meaning depends on an unsettled contract or architecture choice.
-- Compiler/domain/driver changes that jointly determine strict semantics or output compatibility.
-- Conflict resolution, shared-file integration, or acceptance-threshold decisions.
-- Revisions to canonical golden traces/PCM and the code they verify.
+## 4. Read/search policy limitation
 
-### Worktree and shared-checkout limitation
+OpenCode's `grep` resource matches a regex, not the path parameter. `glob` permission matches a requested pattern but is not a verified path sandbox. Therefore the design does not claim that search tools are restricted to a particular directory. Either accept and document repository-wide search visibility for that role, deny `grep`/`glob` and use explicitly scoped `read` calls where practical, or use an externally enforced workspace boundary. Do not write path-looking `grep` rules and call them path isolation.
 
-OpenCode has native worktree management and session movement, but the documented `subagent` call itself has no worktree/directory parameter and does not promise automatic isolation. Therefore:
+## 5. File ownership and task permissions
 
-1. **Default:** one writer at a time in the shared project location; other parallel agents are read-only.
-2. Parallel writes are permitted only when paths are disjoint, contracts are frozen, path permissions are narrow, and the orchestrator verifies the actual session working directories are isolated or the disjoint writes cannot race.
-3. Do not assume merely creating a worktree routes a child into it. If isolation cannot be confirmed before the child acts, serialize the work.
-4. Integrate worktree results only after owner review, status/diff inspection, and downstream tests. Never use forced worktree removal to discard agent work without human approval.
+An implementation task contract must name: one primary owner; exact writable paths; forbidden paths; consumed/produced interfaces and status; reviewers; dependencies; commands/evidence; permission approvals; and parallelism/isolation decision. Future proposed path owners are in [01-agent-responsibility-matrix.md](01-agent-responsibility-matrix.md). The exact paths do not currently exist as a Cargo workspace and are not pre-authorized now.
 
-External schedulers, custom plugins, and orchestration services are not recommended for v1 of this design.
+- One agent owns each implementation path for a task. Ownership is a human/project convention, not a native OpenCode file lock.
+- Shared contracts, hardware tables, manifests/lockfiles, ADRs/specifications, common fixtures and golden traces have one drafter and are modified serially.
+- QA is read-only for production behavior and expected hardware results; separately assigned test-only edits do not make QA the sole verifier of those edits.
+- No role stages, commits, pushes, resets, cleans, checks out/discards, installs dependencies, or publishes artifacts by default. Shell approval does not mean these actions are intrinsically safe.
 
-## 6. Conflict prevention and recovery
+## 6. Parallelism and worktrees
 
-- Assign one accountable owner and one write area per task. Shared contracts have one drafter and named reviewers.
-- Freeze interfaces and mocks before parallel implementation; require versioned task inputs rather than relying on prompt memory.
-- Keep integration checkpoints at each dependency boundary; run headless domain/engine tests before GUI wiring and independent export checks after artifacts exist.
-- Before reassignment, inspect the current diff and status. Preserve all user and agent edits; never reset/clean/check out to make the tree look tidy.
-- If an agent touches forbidden files, stop its task, record the path and diff, and ask before reverting or moving anything.
-- For a test failure, preserve raw output and classify the cause. Do not change reference behavior or expected output simply to clear the failure.
+### Good candidates for concurrent read-only work
 
-## 7. Git policy
+Independent hardware-source research, separate specification reviews, review of a stable interface, and distinct evidence collection can proceed concurrently if each has a separate question/output and no shared edits. Research parallelism is not concurrent implementation.
 
-All agents may inspect Git state when allowed. No agent stages, commits, pushes, tags, or changes branches by default. The orchestrator reports an unstaged diff and current status; staging/commit is a separate user-directed action. Before final delivery, compare changed paths with the task contract and distinguish pre-existing changes from task output.
+### Implementation parallelism
+
+Allow concurrent implementation only when contracts and fixtures are frozen, exact write paths are disjoint, tasks are independently acceptable, and actual session locations/isolation are confirmed before any write. Otherwise serialize. Shared-file modifications are always serialized unless isolation and conflict prevention are verified.
+
+### Worktree limitation
+
+OpenCode documents worktree management and session movement, but native `subagent` invocation has no worktree/directory argument and does not automatically attach a child to an isolated worktree. Creating a worktree does not route a child there.
+
+Practical mitigation: use dedicated worktrees managed by the user or an external workflow; start the child in the correct worktree or impose a no-write barrier, move the session only under supervision, and confirm the child’s actual directory before authorizing writes. Session movement while a child may write can race. If location/isolation is not confirmed, allow at most one writer in the shared checkout. Never force-remove worktree changes without explicit approval.
+
+## 7. Conflict prevention and recovery
+
+Pause affected writers on an unexpected shared-path edit. Inspect repository status/diff and preserve all existing work. The path owner and affected contract reviewers reconcile the change; the Orchestrator coordinates but does not make technical decisions. Do not use reset/clean/checkout as conflict repair. Report exact scope breaches and ask before reverting or moving user/agent work.

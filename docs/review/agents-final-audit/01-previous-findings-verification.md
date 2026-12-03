@@ -1,0 +1,23 @@
+# Previous Audit Findings — Independent Verification
+
+**Basis:** the seven reports in `docs/review/agents-audit/`, checked against the corrected design reports, correction report, project sources, and present Skills. Statuses below describe whether the prior finding is resolved by the design and its gates; they do not imply human acceptance.
+
+| Prior finding | Status | Independent verification |
+|---|---|---|
+| **H-01 — Rust Architect removed / Orchestrator overloaded** | **PARTIALLY RESOLVED** | The Architect is restored as a dedicated subagent in all seven reports. `00` and `01` separate workflow ownership from technical Rust/API/concurrency review, and reserve final authority to the human. However, `docs/14-agent-work-breakdown.md` §1–2 and §8 assigns the Software Architect workspace, `docs/06`, `docs/16`, ADR, integration, and contract-breaking merge responsibilities. The new proposal moves workflow/integration to the Orchestrator and makes the Architect advisory, without explicitly recording or resolving this `docs/14` mismatch. |
+| **H-02 — edit denial confused with no-write / path-scoped search** | **PARTIALLY RESOLVED** | `03` and `05` correctly distinguish `edit` rules from shell effects; explain shell’s host-user authority, scanner/external-directory limitations, broad defaults, saved approvals, child-specific permissions, and `grep` matching the expression rather than its path. `06` has a future permission test scenario. However, it does not explicitly require a deny-only/no-write staging state and successful effective-policy validation **before operational write access is granted**. No custom profile behavior has been tested. |
+| **M-01 — hardware, Engine/Output, and MIDI ownership ambiguous** | **PARTIALLY RESOLVED** | The corrected proposal assigns all three boundaries and reviewers. It explicitly records the `docs/14` hardware-table owner conflict and blocks `nes-hardware` implementation pending human-controlled alignment. Engine/Output ownership and shared-interface review are clear. MIDI’s proposed GUI routing and Domain conversion boundaries are clear internally, but `docs/14` §1 and §3 still assign an app-routing adapter and event/timestamp mapping to the MIDI role; that conflict is not explicitly identified or gated. |
+| **M-02 — QA risks being treated as product/release approver** | **RESOLVED** | The matrix and protocol consistently limit QA to independent evidence, test, provenance, and discrepancy review. They deny QA authority to define requirements/thresholds, set hardware truth, approve licensing, or accept product/release claims. |
+| **L-01 — `AGENTS.md` §L says Skills were not found** | **NOT RESOLVED (explicitly deferred)** | The executive report and correction report accurately record that five Skills now exist and that `AGENTS.md` was not changed. This preserves the requested restriction, but the stale statement remains in the source and no human-approved risk acceptance is recorded. Keep its correction separate and authorized. |
+| **L-02 — manual orchestration described as native OpenCode behavior** | **RESOLVED** | The reports distinguish native sessions/tools from manual task contracts, ownership, dependency graphs, integration, and evidence conventions. They state that children have fresh context, use their own permissions, and are not automatically routed to worktrees. |
+
+## Related recommendations without a separate finding ID
+
+- **Skills:** corrected reports accurately distinguish Skill availability/permission from actual loading and instruct selective, task-specific loading. **Resolved.**
+- **Models/context:** capability-based allocation, static/inherited model limits, no task-aware per-call router, and concise child packets are stated without invented model/pricing claims. **Resolved as design guidance.**
+- **Project authority and QA evidence:** proposed contracts and ADRs remain proposals; existing human and technical gates are not treated as passed. **Resolved in the proposal**, subject to the source-role reconciliations above.
+- **Research/audit chronology:** the corrected design does not repeat the stale “detailed DMA article missing” claim. The current research reports still identify unresolved CPU-revision/RP2A07 questions. **No false resolution found.**
+
+## Disposition
+
+The prior audit’s principal technical corrections are substantially reflected, but H-01, H-02, and M-01 remain partial because the proposal’s authority alignment and pre-write security acceptance are incomplete. No finding is designated **ACCEPTED RISK**: the reports record deferrals, but this audit found no explicit human acceptance of those residual risks.

@@ -1,73 +1,77 @@
 # ChipComposer — Multi-Agent System: Executive Architecture
 
-**Status:** design proposal only. No agent definitions, project OpenCode configuration, Skills, specifications, ADRs, or application code are created or changed by this report.
+**Status:** corrected design proposal only. This revision changes documentation only; it creates no agent definitions, OpenCode configuration, Skills, specifications, ADRs, or application code. The design is not itself approval of project architecture or contracts.
 
-**Compatibility baseline inspected:** OpenCode v2.4.3, 2026-12-03.
+**Compatibility baseline inspected:** installed OpenCode v2.4.3; the v2.4.3 release-tagged source/schema and current official V2 documentation were checked 2026-12-03. No ChipComposer profile permissions were behavior-tested.
 
 ## Recommendation
 
-Adopt **nine project-local agents**: one primary ChipComposer Orchestrator and eight specialist subagents. Fold the proposed Rust Architect role into the Orchestrator's architecture/status gatekeeping instead of creating a second authority over the same coordination work. Retain separate APU, sequencer, domain, UI, MIDI, export, hardware-research, and verification roles because the project documents assign them materially different contracts and risks.
+Use **exactly ten agent profiles**: one primary ChipComposer Orchestrator and nine specialist subagents. Invoke only the specialists needed for a task; ten profiles do not mean ten concurrent sessions.
 
-| Agent | OpenCode mode | Main boundary |
+| Profile | Mode | Accountability |
 |---|---|---|
-| ChipComposer Orchestrator | `primary` | Request triage, task contracts, delegation, integration coordination, approval packets, and final report |
-| NES APU Specialist | `subagent` | NESdev-backed hardware facts, tables, scope, provenance, and uncertainty |
-| Audio Core Developer | `subagent` | `nes-apu` and `nes-audio-output`: APU/render implementation, callback, and device adapter |
-| Sequencer/Engine Developer | `subagent` | `nes-engine`: canonical compiler, musical execution, transport, offline processing, and snapshots |
-| Music Domain Developer | `subagent` | `nes-domain`: canonical project data, commands, validation, codec, and migrations |
-| GUI Developer | `subagent` | `chipcomposer-gui`: views, view models, interactions, accessibility, and application wiring |
-| MIDI Integration Developer | `subagent` | `nes-midi` adapter and approved routing integration; not canonical musical truth |
-| Export/Driver Developer | `subagent` | `nes-export`, export artifacts, driver mapping, ABI/provenance, and target verification hooks |
-| QA & Verification | `subagent` | Independent review, test evidence, discrepancy tracking, and acceptance reporting |
+| ChipComposer Orchestrator | `primary` | Task decomposition, delegation, task contracts, dependencies, file ownership, workflow/status, integration planning, conflict escalation, and requests for human approval. Not the technical authority for specialist decisions. |
+| Rust Architect | `subagent` | Rust architecture and cross-component contract analysis; technical recommendations and review evidence only. Human approval remains final. |
+| Hardware Research Specialist | `subagent` | Technical ownership of NES hardware behavior, source evidence, scope, revision qualifications, and expected hardware traces. No hardware-table implementation ownership. |
+| NES APU/Output Specialist | `subagent` | Implementation of approved `nes-hardware` compatibility tables and the `nes-apu`/`nes-audio-output` components, each behind reviewed contracts. |
+| Sequencing Specialist | `subagent` | `nes-engine`: canonical composition compiler, musical timing/effect execution, transport, playback orchestration, and offline processing. |
+| Music Domain Developer | `subagent` | `nes-domain`: canonical project/music data, commands, validation, codec, migrations, and domain-side event conversion. |
+| GUI Developer | `subagent` | `chipcomposer-gui`: views, view models, application settings/presentation, and application-level routing through published APIs. |
+| MIDI Specialist | `subagent` | `nes-midi`: MIDI protocol/device lifecycle, normalized event interpretation, timestamps/enqueue, and adapter tests. |
+| Export/Driver Specialist | `subagent` | `nes-export`, export artifacts, driver-profile content/ABI mapping, provenance, and target-artifact checks. |
+| QA & Verification Specialist | `subagent` | Independent verification planning/review, reproducibility, test/fixture provenance, and discrepancy reporting. Not product or release approver. |
 
-This is a role design, not approval of the proposed eight-crate workspace or a claim that those crates exist. The repository currently has no Cargo workspace, Rust source, or CI configuration. `docs/06-system-architecture.md`, `docs/14-agent-work-breakdown.md`, and the ADRs remain proposed/gated according to their own status language and `AGENTS.md`.
+These roles follow the **proposed** architecture in `docs/06-system-architecture.md`, `docs/14-agent-work-breakdown.md`, and `docs/16-api-contracts.md`. Those documents and their status labels remain controlling; this correction does not approve their proposed workspace, APIs, crates, dependencies, or gated choices.
 
-## Why this shape
+## Ownership reconciliation with project authority
 
-1. **One primary coordinator, not two architects.** OpenCode supports custom `mode: primary` agents and `default_agent`. The Orchestrator should be the default primary. It performs the Rust Architecture Skill's status-aware coordination and prepares human decision requests; it does not have authority to approve architecture or licenses. A separate Rust Architect subagent would duplicate task decomposition, contract review, and escalation without acquiring decision authority.
-2. **Keep the Audio Core and sequencer separate.** `docs/14` calls sequencing the integration point and warns against merging APU and musical semantics. The Audio Core Developer owns lower-level APU/render/device concerns; the Sequencer/Engine Developer owns `nes-engine` musical timing and compilation.
-3. **Retain MIDI and export lanes.** Both have distinct adapters/artifacts, contracts, phase gates, and recurring acceptance work. MIDI has device callbacks, timestamp policy, and bounded queues. Export has different artifact guarantees and the unresolved driver/conformance/licensing gate.
-4. **QA is independent, not an implementation approver.** Implementers provide test results; QA independently reviews evidence and may own narrowly assigned test/fixture changes. Neither QA nor an agent can turn a passing local test into project-owner approval.
-5. **Use Skills for reusable knowledge, agents for ownership.** Preserve all five existing Skills and load them on demand. Do not create GUI, MIDI, generic Rust, or per-crate Skills.
+The proposed role split does **not** silently supersede `docs/14-agent-work-breakdown.md`. Three source conflicts are now explicitly recorded: `docs/14` assigns `nes-hardware` table ownership to the Hardware Specialist; assigns architecture documents, integration, and contract-breaking merges to the Software Architect; and includes the app-routing adapter in MIDI ownership. This proposal instead separates hardware evidence from table implementation, Orchestrator workflow from Rust Architect technical review, and GUI routing from MIDI device/event integration. The full conflict matrix and proposed source-document wording are in [the final remediation report](../agents-corrections/01-final-findings-remediation.md).
 
-## Architectural invariants agents must preserve
+The recommended allocations are proposals only. Human approval of the role reassignment and subsequent controlled alignment of the identified `docs/14` sections are required before implementation. If the human does not approve a proposed reassignment, the ten-profile design must be revised to conform; `docs/14` is not overridden by this report.
 
-- Rust remains the primary implementation language. Any 6502 driver is a separate target artifact.
-- The NES Audio Core and NES Music Domain remain headless and GUI-independent. The GUI is a consumer, not the owner of musical rules or APU behavior.
-- Composer Mode and Strict Target remain distinct. Strict Target validates against a selected hardware and driver profile; it does not mean full CPU emulation or physical NES testing.
-- The five supported channels remain Pulse 1, Pulse 2, Triangle, Noise, and DMC. Expansion audio is out of v1 scope.
-- Hardware facts, emulation/render policy, driver limitations, and product policy remain separate claims.
-- APU-cycle-to-canonical-PCM rendering, source-WAV-to-DPCM conversion, and device-format adaptation stay in their documented layers.
-- No APU-only test is used to claim arbitrary game CPU/DMC timing safety. The recent DMC research says a fixed APU trace does not inherently require a 6502 instruction emulator; exact fetch-availability claims still require a declared model.
-- The pinned FamiStudio Sound Engine 4.5.4 is only a candidate. Adoption, production integration, or redistribution requires all three cumulative gates: technical/architectural evaluation, legal/licensing review, and explicit human approval.
-- Digital traces precede filtered PCM comparisons. Tests and measurements must be reported as passed, failed, not run, blocked, or out of scope.
+## Separation of workflow and technical architecture
 
-## OpenCode compatibility findings
+- **Orchestrator:** owns the workflow. It decomposes requests, assigns one owner per task and path, tracks dependencies/progress, packages context, coordinates integration, escalates conflicts, and presents approval requests to the human. It may identify that a technical review is needed, but must not substitute its own specialist judgment for that review.
+- **Rust Architect:** owns the quality of Rust-architecture analysis: crate/module and API boundaries, ownership/borrowing, concurrency/thread-safety, dependency and error architecture, and cross-component compliance. It supplies evidence, risks, and alternatives to the Orchestrator; it does not run the task graph, assign owners, coordinate sessions, approve a contract, or make an ADR decision.
+- **Handoff:** the Orchestrator sends a scoped review request when a task crosses a crate/API boundary, changes a shared contract/dependency, raises concurrency/RT/unsafe/FFI questions, or creates an architectural conflict. The Architect returns findings and a specific human decision needed. The Orchestrator manages follow-up and asks the human; the human is final authority.
 
-- Installed command reports **OpenCode v2.4.3**. The official V2 agent, Skills, permissions, model, tools, and config documentation was checked for this design.
-- Markdown agents in `.opencode/agents/<id>.md` are supported. Their frontmatter uses current agent fields; the Markdown body is the agent system prompt. Modes are `primary`, `subagent`, or `all`.
-- The native `subagent` tool starts a fresh child session with the supplied prompt; the parent receives reports when the child becomes idle and can follow up by session ID. It does not automatically pass the full parent conversation or provide a task-specific working-directory argument.
-- Child delegation is supported, but default nesting depth is one. Prohibit child delegation in agent permissions and retain the depth-one default; do not build a recursive agent tree.
-- Skills are discovered from `.opencode/skills/`; their descriptions are advertised and their bodies are loaded only through the Skill tool. The current five project Skills use the supported structure.
-- Per-agent model references are supported. There is no current per-agent temperature setting. The V2 docs state request body overlays are preserved but not sent by the current session runner; do not use `request.body.temperature` as if it worked.
-- No project-local `opencode.json(c)` or `.opencode/agents/` files are present. No MCP servers are configured. `opencode models` reports the current enabled catalog, which is an environment snapshot, not a durable model selection.
-- Built-in permissions are ordered allow/ask/deny rules, not a complete OS sandbox. Shell commands retain host authority, and file ownership in task prompts is not itself an OpenCode-enforced lock.
-- `AGENTS.md` §L says no local Skills or agents were found “at last inspection.” That snapshot is now stale for Skills: the five project Skills listed in this design exist and were inspected. No project agent definitions were found.
+## Corrected cross-agent boundaries
 
-## Benefits and tradeoffs
+1. **Hardware tables:** Hardware Research owns technical meaning, citations, revision scope, and expected behavior. The APU/Output Specialist is the sole proposed software owner of compatibility-table implementation under `nes-hardware`; it implements only approved, source-backed values. Hardware Research reviews semantic correctness, the Rust Architect reviews code/API architecture when relevant, and QA independently checks evidence/tests. `nes-domain` validation consumes the one canonical table contract through the `nes-hardware` public interface; it does not copy tables. This role split is a proposal that must be reconciled with `docs/14-agent-work-breakdown.md` before implementation.
+2. **APU/Output/Sequencing:** the APU/Output Specialist owns APU register/cycle/render behavior and output-device adaptation. The Sequencing Specialist owns musical timing and the engine-side playback context/controller contract. The Sequencing Specialist proposes the engine-side interface; it implements the engine side, while APU/Output implements the adapter side. Both review compatibility; the Rust Architect reviews shared-contract architecture; human approval is required before changing a proposed shared contract. `docs/16-api-contracts.md` remains a proposal, not an implemented or approved API.
+3. **MIDI:** MIDI Specialist owns OS protocol/device integration and conversion of wire messages to normalized timestamped MIDI events. GUI owns application-level source/channel/instrument routing, preview-versus-recording selection, settings UI, and presentation. Music Domain owns conversion/validation into canonical domain commands/events. Sequencing owns the engine clock/playback-position side of any timing contract. Timestamp calibration and quantization policy remain a design dependency; no specialist may invent it.
+4. **Other boundaries:** Domain owns musical truth; GUI projects it and calls published commands. Sequencing owns canonical compiler/effect execution; Export reuses it and owns artifact encoding/driver mapping. Hardware Research supplies facts, not implementation approval. Rust Architect reviews cross-component contracts; each contract's named owner drafts it; QA checks evidence, not requirements or acceptance thresholds.
 
-**Benefits:** clear ownership follows the proposed ChipComposer contracts; narrowly loaded Skills limit irrelevant context; a single orchestrator keeps task boundaries and approvals visible; research, implementation, and evidence are distinguishable; and the structure can be added incrementally.
+## Governing invariants
 
-**Tradeoffs:** nine profiles require maintenance; static agent permissions cannot dynamically encode each task's exact permitted file list; static subagent model settings do not provide a per-call model router; and native subagent calls do not automatically isolate parallel edits into worktrees. Default to sequential implementation, and parallelize writes only with explicit disjoint ownership and verified isolation.
+- The desktop application remains Rust-first; 6502 runtime code, if approved, is a separate target artifact.
+- NES Audio Core and NES Music Domain remain headless and GUI-independent. `nes-apu` does not import songs, GUI, filesystem, or device code.
+- Base APU scope remains Pulse 1, Pulse 2, Triangle, Noise, and DMC; expansion audio is outside v1.
+- Hardware behavior, emulation/render policy, driver limitations, product policy, and evidence are separate claims.
+- APU-cycle-to-PCM rendering, source-WAV-to-DPCM conversion, and device-format adaptation remain in their documented layers.
+- Export reuses the canonical engine compiler; it does not create a competing interpretation.
+- QA reports evidence status and discrepancies. It does not define requirements, hardware truth, acceptance thresholds, licensing, or final product/release acceptance.
+- FamiStudio Sound Engine 4.5.4 remains a candidate only. Technical/architectural evaluation, legal/licensing review, and explicit human approval are cumulative gates.
 
-## Decisions still requiring human review
+## OpenCode security and compatibility summary
 
-- Whether to approve the agent count and the Orchestrator/Rust-Architect consolidation.
-- Which model IDs/variants to configure after checking the actual catalog at implementation time.
-- Whether to set `default_agent` in a future `.opencode/opencode.jsonc`, given that existing sessions retain their selected agent.
-- Which future implementation directories and shell/test commands should be granted to each role once code and approved contracts exist.
-- The project's already-open architecture, technology, platform, accuracy, license, driver, and performance decisions remain open independently of this agent-system design.
+Installed OpenCode reports v2.4.3. Local inspection found only built-in agent profiles, no project `.opencode/agents/` or project config, a global schema-only config, and no configured MCP servers. The five existing project Skills are present under `.opencode/skills/`. The v2.4.3 tagged source/schema and CLI help confirm custom-agent permission rules, distinct direct-edit and shell controls, and `--auto` behavior; this is capability inspection, not a test of custom effective permissions.
+
+The V2 permission system is ordered and agent-specific rules can restrict direct tools, but the default base policy is permissive unless overridden. `edit` covers edit/write/patch; it does **not** prevent shell side effects. Shell commands run with host-user authority. Command matching/scanning and inferred external-directory checks are useful controls, not a filesystem sandbox. A `grep` permission matches the requested regular expression, not its `path`; it cannot enforce path-scoped search. The mandatory deny-first gate in [03](03-permissions-and-parallelism.md) requires restricted profile creation, effective-policy inspection, disposable tests, independent evidence review, explicit human approval, and incremental enablement before operational writes.
+
+Native child sessions start with fresh context and use their own permissions; the parent selects the child profile but does not pass its effective permissions as a restrictive subset. OpenCode does not automatically create/assign a per-child worktree, task graph, file lock, merge queue, or correctness oracle. See [05](05-opencode-implementation-blueprint.md) for verified and untested behavior.
+
+## Decisions and limitations still open
+
+- Human approval of this ten-profile design and its future implementation.
+- Human decision and controlled `docs/14-agent-work-breakdown.md` alignment for all three proposed ownership changes: hardware-table implementation, Orchestrator/Rust Architect split and contract integration, and GUI/MIDI application routing.
+- Completion of the mandatory deny-first permission stages and explicit human approval before any operational write access. No profile permission test has been run.
+- Human approval of architecture/API contracts in `docs/06`, `docs/16`, and applicable ADRs before implementation.
+- Engine/output contract details, timestamp calibration/quantization policy, model IDs, `default_agent`, and any future permissions/worktree policy.
+- Existing project decisions remain open independently: workspace approval, APU/GUI candidates, OS/device matrix, accuracy/performance policy, MIDI timing, project license, and driver/strict-export gates.
+
+`AGENTS.md` §L (“Skills and Specialized Agents”) has an outdated first bullet saying project-local Skills were not found “at last inspection.” Five Skills now exist; no project agent definitions were found. This task does not edit `AGENTS.md`; record a separate controlled correction before relying on that historical line.
 
 ## Sources inspected
 
-`AGENTS.md`; `docs/README.md`; `docs/06-system-architecture.md`; `docs/12-testing-strategy.md`; `docs/13-development-roadmap.md`; `docs/14-agent-work-breakdown.md`; `docs/15-risks-and-open-questions.md`; `docs/16-api-contracts.md`; `docs/17-architecture-decision-records.md`; `docs/18-rust-technology-stack.md`; all five current project Skills and their references; the current specification change log; relevant NESdev technical audit, DMC research/audit/correction, and Skills design/audit/correction reports; and the OpenCode V2 documentation.
+The seven original design reports and seven independent audit reports; `AGENTS.md`; all five existing Skills; `docs/06`, `docs/09`, `docs/12`–`docs/18`, `docs/README.md`, and the relevant MIDI requirements; local OpenCode v2.4.3 help/debug output; and official OpenCode V2 Agents, Permissions, Tools, Skills, Models, Config, and Policies documentation. No agent or configuration was created or tested.
