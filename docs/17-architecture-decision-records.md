@@ -1,0 +1,132 @@
+# Architecture Decision Records
+
+**Status:** consolidated proposed ADRs. `Accepted` means recommended by this blueprint for approval; `Provisional` requires the stated Phase 0 gate. Implementation must not treat a provisional selection as an audited fact.
+
+## ADR-001 — Rust is the application language
+
+- **Status:** Accepted / mandatory
+- **Context:** The product requires safe, performant native desktop and real-time audio code.
+- **Decision:** Implement domain, hardware rules, APU, sequencing, UI, MIDI/audio adapters, project format, export and verification harnesses in Rust.
+- **Alternatives:** C#/C++ application, web/JavaScript frontend, C++ audio core.
+- **Consequences:** Rust GUI/APU candidates need spikes; native dependencies are minimized. NES target machine code remains 6502 assembly/binary (ADR-015), not desktop application logic.
+
+## ADR-002 — Modular Rust workspace, not GUI-centric monolith
+
+- **Status:** Accepted
+- **Decision:** Use eight crates: `nes-hardware`, `nes-domain`, `nes-apu`, `nes-engine`, `nes-audio-output`, `nes-midi`, `nes-export`, `nes-studio-gui`.
+- **Rationale:** Separate factual hardware, document model, register emulation, musical scheduling and native I/O. Project codec stays with domain to avoid a crate whose only job is tightly coupled migrations.
+- **Dependency rule:** GUI is a leaf. APU/domain never depend on GUI. `nes-apu` does not import domain songs. Export reuses engine compiler.
+- **Consequences:** More contract discipline, but independent tests and agent ownership; no unnecessary IPC/microservices.
+
+## ADR-003 — Audio Core and domain before complete GUI
+
+- **Status:** Accepted
+- **Decision:** Validate headless domain round-trip and headless audio/reference rendering before functional completeness. GUI prototypes use `ProjectSession`/`PlaybackController` mocks.
+- **Rationale:** Reduces the risk of a polished editor attached to an inaccurate or non-exportable engine.
+- **Consequences:** Parallel UI work is allowed, but mandatory audio/domain gates cannot be waived for demos.
+
+## ADR-004 — egui/eframe with egui_dock
+
+- **Status:** Provisional until Phase 0 GUI spike
+- **Decision:** Use egui custom virtualized widgets for tracker/piano roll, egui_dock for workspace, AccessKit/`egui_kittest` for semantics.
+- **Alternatives:** Iced (good canvas/MVU, weaker checked docking/accessibility), Slint (retained/DSL but docking/physical-key/license friction), web frontend (rejected).
+- **Rationale:** Best combined custom drawing, docking, physical-key input, accessibility and permissive-license fit.
+- **Limits:** No assumption of native tear-off docks or automatic canvas accessibility; egui tier APIs can change.
+- **Exit criteria:** Dense rendering, physical-key/focus, non-US layouts, screen readers and layout persistence pass on reference OSes.
+
+## ADR-005 — CPAL for device output, separate from APU
+
+- **Status:** Accepted, isolated adapter
+- **Decision:** `nes-audio-output` uses CPAL; `nes-apu` renders without CPAL.
+- **Alternatives:** JACK (optional future), Rodio (unnecessary mixing facade), cubeb/SDL/native backends (extra dependency/maintenance).
+- **Consequences:** Handle variable callback sizes/formats and device loss. Buffer request is not total latency. No core CPAL dependency.
+
+## ADR-006 — Native Rust APU, reuse before rewrite
+
+- **Status:** Provisional candidate, accepted strategy
+- **Decision:** Prototype exact-pinned `tetanes-core` 1.0.0 behind application-owned `nes-apu` contract. Retain, minimally vendor permitted modules, or replace based on accuracy/RT gates.
+- **Alternatives:** Fresh Rust APU (fallback), GPL `rustynes-apu` (license decision), C/C++ FFI (not recommended).
+- **Rationale:** Avoid underestimating sweep/frame/DMC/DMA/mixer/resampler complexity while preserving Rust-native implementation.
+- **Risks:** TetaNES direct API is `unstable`; synthesis batching/instrumentation/allocation need audit.
+- **Exit criteria:** Versioned ROM/trace accuracy, DMC access, deterministic output, no steady-state allocation, callback deadline and required taps. Third-party types never leak.
+
+## ADR-007 — Immutable snapshots and bounded RT ownership transfer
+
+- **Status:** Accepted
+- **Decision:** UI owns mutable project; workers compile immutable `CompiledSong`; callback exclusively owns RT context. Fixed-size `rtrb` commands and latest-value atomics connect threads. Old snapshots return off-RT for destruction.
+- **Alternatives:** Global `Arc<Mutex<Project>>`, lock-free atomic Arc swap without reclamation policy, sample-ring playback thread.
+- **Rationale:** Prevents callback blocking and hidden deallocation; shared deterministic compiler for RT/offline.
+- **Consequences:** Snapshot compilation and retirement are explicit. Queue saturation/coalescing and allocation guard are mandatory.
+
+## ADR-008 — Canonical row events with channel-specific reusable patterns
+
+- **Status:** Accepted
+- **Decision:** Five independent pattern references per order row; channel patterns are monophonic. Piano-roll spans derive from note/cut/release/retrigger events.
+- **Alternatives:** Separate DAW note document, one five-channel pattern only, arbitrary polyphonic note container.
+- **Rationale:** Tracker precision and DAW usability share one model; independent pattern reuse matches established trackers; no fake channel polyphony.
+- **Consequences:** Overlap/chord assist requires explicit resolution; long-pattern/order-length rules need diagnostics.
+
+## ADR-009 — Versioned JSON + binary assets in ZIP
+
+- **Status:** Accepted
+- **Decision:** `.nesstudio` contains manifest/project JSON and hashed source/converted assets. TOML stores app settings; binary-only formats are not canonical.
+- **Alternatives:** Base64 JSON, directory-only, TOML project, postcard/rkyv.
+- **Rationale:** Readable versioned musical data plus efficient audio assets and single-file portability.
+- **Consequences:** ZIP security/resource validation, migrations and atomic whole-package saves required. Content hashes, not compressed bytes, define identity.
+
+## ADR-010 — Hardware and driver validation are separate layers
+
+- **Status:** Accepted
+- **Decision:** Stable diagnostic IDs identify Hardware, Driver, Export, Emulation, ProductPolicy or Integrity. Strict rejects unrepresentable targets; hardware-valid silence/quirks are warnings unless optional policy elevates them.
+- **Rationale:** Prevents false hardware claims and makes Composer experimentation safe.
+- **Consequences:** Every rule needs provenance/tests. DMC total memory and cycle cost are driver/layout concerns, not universal APU constants.
+
+## ADR-011 — Driver-neutral domain, provisional FamiStudio runtime
+
+- **Status:** Provisional until Phase 0 mapping/license gate
+- **Decision:** Keep domain driver-neutral. First strict target is an exact-pinned FamiStudio 6502 Sound Engine with a constrained, tested effect/tempo subset and generated feature flags/ABI manifest.
+- **Alternatives:** FamiTone2 restricted public-domain target, unclear-license official FamiTracker driver, WIP bhop, new project-owned 6502 driver.
+- **Rationale:** Mature NSF/native homebrew pipeline and permissive notices reduce target-runtime risk.
+- **Consequences:** Rust compiler maps to FamiStudio data/semantics; only mapped features are strict. Exact source/binary notices and version are distributed. A new driver is a separately approved project.
+
+## ADR-012 — Integer digital core and versioned output renderer
+
+- **Status:** Accepted
+- **Decision:** CPU-cycle scheduling and APU state are integer/deterministic. Nonlinear mixer uses versioned fixed-point/table evaluation; band limiting/resampling/filter presets are named separately from hardware behavior.
+- **Alternatives:** Per-sample floating hardware state, point-sampled output only, arbitrary emulator WAV as absolute reference.
+- **Consequences:** Canonical integer traces/PCM hashes and block-size invariance. Analog console/emulator comparisons use aligned metrics, not blind WAV equality.
+
+## ADR-013 — midir + midly, MIDI as input/interchange only
+
+- **Status:** Accepted
+- **Decision:** `midir` handles OS input; `midly` parses live messages and writes SMF. MIDI events never define APU capabilities.
+- **Alternatives:** `wmidi` typed codec (viable if SMF approach changes), scheduled output/JACK (future requirement).
+- **Consequences:** Timestamp calibration policy needs spike; simultaneous notes use channel-aware assignment; MIDI export has mandatory loss report.
+
+## ADR-014 — Base APU only for v1
+
+- **Status:** Accepted scope decision
+- **Decision:** Two pulse, triangle, noise and DMC; NTSC/PAL. No expansion enum pretending support is free.
+- **Rationale:** Expansion channels multiply domain/UI/emulation/driver/validation/export work and are not part of the original base APU requirement.
+- **Consequences:** NSF expansion flags zero. Future expansion requires major profile contracts and independent conformance.
+
+## ADR-015 — 6502 target code is a target artifact, not a desktop-language exception
+
+- **Status:** Accepted
+- **Decision:** NSF/game runtime is approved third-party or project-owned 6502 assembly/prebuilt machine code. Rust desktop tools generate/package data and wrappers.
+- **Rationale:** Native Rust desktop code cannot execute as the NES's 6502 runtime; claiming otherwise would conceal a required component.
+- **Consequences:** Driver source/binary hashes, licenses, ABI, build provenance and tests are mandatory. An assembler may be build tooling; ordinary NSF users need not install it.
+
+## ADR-016 — Independent emulators/players are external verification tools
+
+- **Status:** Accepted
+- **Decision:** MesenCE/NSFPlay/FCEUX/test ROMs provide versioned verification; no linked C++ APU production dependency.
+- **Rationale:** Preserves native Rust architecture, independent oracle value and clear GPL/native license boundaries.
+- **Consequences:** CI has optional pinned external-tool jobs; release records results. Digital trace comparison precedes filtered PCM comparison.
+
+## ADR-017 — One song compiler for direct playback and export
+
+- **Status:** Accepted, with driver conformance gate
+- **Decision:** `nes-engine` owns canonical domain→tick/effect semantics. Export uses that compiler/mapping; target 6502 driver is checked against strict fixtures.
+- **Alternatives:** Independent GUI preview and exporter interpretations (rejected), only execute 6502 for all interactive preview (deferred due latency/complexity).
+- **Consequences:** Direct preview is responsive, but production strict export requires driver parity. Omitted/extra operations or changed musical semantics are release-blocking. Only explicitly enumerated, ADR-approved cycle-timing tolerances with identical operation order and fixture-specific bounds may pass.

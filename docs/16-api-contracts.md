@@ -1,0 +1,587 @@
+# Public API and Data Contracts
+
+**Status:** proposed contracts for parallel implementation  
+**Language:** Rust. Snippets define responsibilities and semantics, not final code. Contract changes require updating this document and an ADR; parallel agents must not fork these interfaces locally.
+
+## 1. Contract principles
+
+- Core APIs are synchronous where deterministic and nonblocking at their declared layer; device/background orchestration lives in adapters/controllers.
+- IDs and channel/profile types come from the domain/hardware crates, not duplicated GUI enums.
+- Errors are typed and owned. No exception/panic protocol crosses threads or FFI.
+- Real-time entry points are explicitly marked and have allocation/complexity guarantees.
+- Offline functions receive all inputs explicitly; no global project, clock, or device singleton.
+- Semantic versions apply to public Rust APIs during development; project format and driver ABI versions are separate.
+
+## 2. Hardware contract (`nes-hardware`)
+
+```rust
+pub enum Region { Ntsc, Pal }
+pub enum Channel { Pulse1, Pulse2, Triangle, Noise, Dmc }
+
+pub struct CpuClockHz(pub u32);
+pub struct PulseTimer(pub u16);  // validated raw 11-bit storage where appropriate
+pub struct NoisePeriodIndex(pub u8);
+pub struct DmcRateIndex(pub u8);
+
+pub trait HardwareTables {
+    fn cpu_clock_hz(self, region: Region) -> CpuClockHz;
+    fn noise_period_cpu_cycles(self, region: Region, index: NoisePeriodIndex) -> u16;
+    fn dmc_period_cpu_cycles(self, region: Region, index: DmcRateIndex) -> u16;
+}
+```
+
+The actual API should expose associated constants/functions rather than an object-safe trait unless profiles require runtime extension. Tables have one canonical implementation and citations. Raw register value types allow documented silence/edge cases; domain validation decides whether they are musically acceptable.
+
+## 3. Domain commands and queries (`nes-domain`)
+
+```rust
+pub trait ProjectSession {
+    fn project(&self) -> &Project;
+    fn revision(&self) -> u64;
+    fn apply(&mut self, command: DomainCommand) -> Result<ChangeSet, DomainError>;
+    fn undo(&mut self) -> Result<ChangeSet, HistoryError>;
+    fn redo(&mut self) -> Result<ChangeSet, HistoryError>;
+}
+
+pub struct ChangeSet {
+    pub before_revision: u64,
+    pub after_revision: u64,
+    pub changed: Vec<EntityRef>,
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+pub fn validate_project(project: &Project, target: &DriverProfile) -> ValidationReport;
+
+pub trait DriverProvider: Send + Sync {
+    fn resolve(&self, driver: &DriverRef) -> Result<DriverProfile, DriverResolutionError>;
+}
+```
+
+### Transaction semantics
+
+- `ProjectSession` is constructed with an injected `DriverProvider`. Each transaction resolves `project.export.driver` to an exact `DriverProfile` (or fails closed if Strict and the driver is unavailable); no GUI registry lookup or `nes-domain → nes-export` dependency is introduced.
+- `apply` reads the single source of truth from `project.validation.mode`; callers cannot supply a conflicting mode. Structural/integrity errors always fail. Strict mode fails any error-severity hardware/driver violation; Composer mode may commit musically unsupported but structurally representable values. `DriverProfile` is a shared headless type defined in `nes-domain`; its versioned content is supplied by the selected driver registry.
+- Switching Composer→Strict is a domain command that first validates the entire project against the active target. Existing errors reject the switch and leave the project in Composer mode; switching Strict→Composer is allowed. A driver/profile change in Strict mode is likewise atomic and rejected if the new target has errors.
+- A failed strict transaction leaves project and history unchanged and returns diagnostics.
+- `ChangeSet` identifies all indirect changes (for example, reused pattern references are not separate entity mutations but affected song locations can be queried).
+- Undo/redo uses the same validation/integrity path and cannot produce dangling IDs.
+
+### Project persistence
+
+```rust
+pub trait ProjectStore {
+    fn load(&mut self, source: LoadSource) -> Result<LoadedProject, ProjectLoadError>;
+    fn save(&mut self, project: &Project, target: SaveTarget) -> Result<SaveReceipt, ProjectSaveError>;
+}
+
+pub struct LoadedProject {
+    pub project: Project,
+    pub migration: Option<MigrationReport>,
+    pub warnings: Vec<Diagnostic>,
+}
+```
+
+File-backed implementation runs on a background job. An in-memory implementation supports GUI/domain tests. Load is all-or-nothing and save is atomic as specified in [Project Format](08-project-format.md).
+
+### Instrument preset persistence
+
+```rust
+pub trait PresetStore {
+    fn load(&mut self, source: LoadSource) -> Result<PresetPackage, PresetError>;
+    fn save(&mut self, preset: &PresetPackage, target: SaveTarget) -> Result<SaveReceipt, PresetError>;
+}
+
+pub struct PresetPackage {
+    pub name: String,
+    pub tags: Vec<String>,
+    pub channel: Channel,
+    pub metadata: PresetMetadata,
+    pub parameters: InstrumentParameters,
+    pub sequences: InstrumentSequences,
+    pub sample_assets: Vec<PresetSampleAsset>,
+}
+
+pub enum PresetSampleAsset {
+    Embedded(DmcSample),
+    Unresolved(PresetSampleReference),
+}
+
+pub struct PresetSampleReference {
+    pub preset_local_id: SampleId,
+    pub name: String,
+    pub source_sha256: Option<[u8; 32]>,
+    pub converted_sha256: Option<[u8; 32]>,
+}
+
+pub struct PresetImportResult {
+    pub instrument: InstrumentId,
+    pub sample_id_map: Vec<(SampleId, SampleId)>, // preset-local → newly allocated project ID
+    pub warnings: Vec<Diagnostic>,
+}
+```
+
+Preset decode validates format/minimum-reader versions, name/tags/channel/metadata and asset hashes without mutating the open project. Import is one domain transaction that allocates new project-local instrument/sample IDs, remaps DMC references, and returns the ID map/unresolved-asset diagnostics. Self-contained DMC presets include source+converted assets. `Unresolved` records the preset-local ID and available content hashes explicitly; the user must map it to a verified existing sample or approve an imported replacement before commit. Every `DmcInstrument.sample` reference is remapped through the returned ID map, and an unresolved reference can never silently point at an unrelated project sample.
+
+## 4. APU register/cycle contract (`nes-apu`)
+
+```rust
+pub trait DmcMemory {
+    /// Nonblocking, allocation-free, exactly one byte. Called only with valid mapped addresses.
+    fn read_dmc(&mut self, cpu_address: u16) -> u8;
+}
+
+pub trait DmaObserver {
+    /// Notification/timing accounting; no blocking or arbitrary UI work in RT builds.
+    fn dmc_dma(&mut self, start_cycle: u64, stalled_cpu_cycles: u8);
+}
+
+pub struct ApuConfig {
+    pub region: Region,
+    pub output_sample_rate: u32,
+    pub rendering: RenderingMode,
+}
+
+pub struct Apu<M, D> {
+    memory: M,
+    dma: D,
+    // private channel/timing/mixer state
+}
+
+impl<M: DmcMemory, D: DmaObserver> Apu<M, D> {
+    pub fn new(config: ApuConfig, memory: M, dma: D) -> Self;
+    pub fn reset(&mut self, reset: ResetKind);
+    pub fn write_register(&mut self, cycle: u64, address: u16, value: u8);
+    pub fn read_register(&mut self, cycle: u64, address: u16) -> u8;
+    pub fn render_frames(&mut self, output: &mut [i16]);
+    pub fn digital_state(&self) -> ApuDigitalState;
+}
+```
+
+### APU semantics
+
+- `cycle` is monotonically increasing CPU-cycle time in the selected region. Out-of-order writes are programmer errors in debug/test and are not silently reordered.
+- The implementation advances state deterministically to each operation. Register behavior and write timing follow cited NESdev documentation and the declared accuracy profile.
+- `$4015` read side effects and all status behavior are implemented in the APU, not inferred by the sequencer.
+- `DmcMemory` returns from preloaded immutable memory in RT. File/device-backed implementations are forbidden in the callback adapter.
+- `render_frames` is allocation-free and bounded by output length plus pending DMC requests. It fills exactly the requested frames or returns a typed configuration error at initialization, never partial ambiguous output.
+- `ApuDigitalState` is a test/debug snapshot with a stable schema, not a GUI mutable state reference.
+- Output uses interleaved layout if multichannel monitoring is added. Base mixed hardware output is mono; per-channel stems are separate deterministic renders or explicitly documented taps, not fake stereo hardware.
+
+Canonical API PCM is signed 16-bit integer with versioned fixed scaling, matching offline rendering and golden hashes. `nes-audio-output` converts those integer frames to the CPAL device's format. Any additional floating-point tap is diagnostic/convenience output and is not the canonical regression interface.
+
+## 5. Compiled playback data (`nes-engine`)
+
+```rust
+pub struct CompilationRequest {
+    pub project_revision: u64,
+    pub song: SongId,
+    pub driver: DriverProfile, // resolved/injected exact target; hardware comes from project.hardware
+    pub options: CompileOptions,
+}
+
+pub struct CompiledSong {
+    pub identity: CompilationIdentity,
+    pub metadata: CompiledMetadata,
+    // private immutable timeline, effect programs, sample memory, seek checkpoints
+}
+
+pub struct CompilationIdentity {
+    pub project_revision: u64,
+    pub compiler_version: u32,
+    pub effect_registry_version: u32,
+    pub hardware_model: BaseApuModel,
+    pub driver: DriverRef,
+    pub content_hash: [u8; 32],
+}
+
+pub fn compile_song(
+    project: &Project,
+    request: CompilationRequest,
+    effects: &EffectExecutionRegistry,
+) -> Result<CompiledSong, CompileError>;
+```
+
+`CompiledSong` is immutable after publication. It owns or strongly references all memory needed for playback. It contains no GUI references, paths requiring runtime I/O, or unbounded callback commands. The application resolves the target through `DriverProvider` and supplies both that exact `DriverProfile` and the engine's versioned `EffectExecutionRegistry`; the compiler performs no hidden registry/GUI lookup. `content_hash` covers canonical musical input, `project.hardware`, exact driver profile, compiler/effect execution registry versions, and sample bytes.
+
+The compiler resolves note-to-timer conversion, groove/tick timing, effect programs, instrument semantics, loop targets, DMC placement, and seek checkpoints. Diagnostics returned with a successful Composer-mode compilation are part of `CompiledMetadata`; strict errors return no snapshot.
+
+## 6. Offline engine contract
+
+```rust
+pub struct RenderRequest {
+    pub sample_rate: u32,
+    pub start: SongPosition,
+    pub duration: RenderDuration,
+    pub loop_count: u32,
+    pub channels: ChannelRenderSelection,
+    pub rendering: RenderingMode,
+}
+
+pub enum RenderDuration {
+    Ticks(u64),
+    Frames(u64),
+    UntilSongEnd { tail_frames: u64 },
+}
+
+pub struct RenderResult {
+    pub pcm: Vec<i16>,
+    pub sample_rate: u32,
+    pub trace_hash: [u8; 32],
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+pub fn render_offline(
+    song: &CompiledSong,
+    request: &RenderRequest,
+) -> Result<RenderResult, RenderError>;
+```
+
+- Execution is single-threaded deterministic at the engine level, even if outer export jobs run concurrently.
+- `Frames` uses exact output-frame stopping; `UntilSongEnd` defines loop behavior and tail explicitly to avoid infinite songs.
+- Channel isolation is a render option and must not alter APU state/DMC DMA timing of the mixed run. Muted stem output is preferably produced by taps or independent renders with identical register timelines.
+- `pcm` allocation is allowed offline. Streaming `RenderSink` is added for large exports to avoid holding the entire song in memory.
+
+```rust
+pub trait RenderSink {
+    fn write_frames(&mut self, frames: &[i16]) -> Result<(), RenderSinkError>;
+}
+
+pub fn render_to_sink(
+    song: &CompiledSong,
+    request: &RenderRequest,
+    sink: &mut dyn RenderSink,
+) -> Result<RenderSummary, RenderError>;
+```
+
+The sink is never used in a real-time callback.
+
+## 7. Real-time controller contract
+
+The GUI depends on a mockable controller, not CPAL or concrete APU types.
+
+```rust
+pub trait EngineContextFactory {
+    /// Control/job thread only: performs all allocation and sample/buffer preparation.
+    fn prepare(
+        &self,
+        song: Box<CompiledSong>,
+        config: &RealtimePrepareConfig,
+    ) -> Result<PreparedRealtimeContext, PrepareError>;
+}
+
+pub struct PreparedRealtimeContext {
+    pub identity: CompilationIdentity,
+    pub context: Box<dyn EngineContext>,
+}
+
+pub struct ReplacementPermit { /* non-cloneable control-thread reservation token */ }
+
+pub trait PlaybackController: Send + Sync {
+    fn submit(&self, command: PlaybackCommand) -> Result<(), SubmitError>;
+    fn reserve_replacement(&self) -> Result<ReplacementPermit, ReserveError>;
+    fn replace_context(
+        &self,
+        replacement: PreparedRealtimeContext,
+        permit: ReplacementPermit,
+    ) -> Result<(), ReplaceError>;
+    fn cancel_replacement(&self, identity: &CompilationIdentity) -> CancelOutcome;
+    fn latest_state(&self) -> PlaybackUiState;
+    fn try_drain_events(&self, output: &mut Vec<EngineEvent>) -> EventDrain;
+}
+
+pub enum PlaybackCommand {
+    Play { scope: PlaybackScope },
+    Pause,
+    Stop,
+    Seek { position: SongPosition, policy: SeekPolicy },
+    SetLoop { enabled: bool },
+    PreviewNote { channel: Channel, note: PreviewNote, instrument: InstrumentId },
+    PreviewStop { channel: Channel },
+    SetMonitorGain { milli_db: i32 },
+    PanicSilence,
+}
+
+pub enum SeekPolicy {
+    ResetVoices,
+    ReconstructFromCheckpoint,
+}
+
+pub enum EngineEvent {
+    TransportChanged(TransportState),
+    Position(SongPosition),
+    Underrun { count: u32 },
+    QueueOverflow { dropped: u32 },
+    DeviceChanged(DeviceState),
+    EngineError(EngineErrorCode),
+    SnapshotInstalled(CompilationIdentity),
+    SnapshotRejected { identity: CompilationIdentity, kind: ReplaceErrorKind },
+    SnapshotCancelled(CompilationIdentity),
+}
+
+pub struct PrepareError {
+    pub kind: PrepareErrorKind,
+    pub rejected_song: Box<CompiledSong>, // preparation failure returns ownership off-RT
+}
+
+pub struct ReplaceError {
+    pub kind: ReplaceErrorKind,
+    pub replacement: PreparedRealtimeContext,
+    pub permit: ReplacementPermit, // caller may retry or cancel/drop both on control thread
+}
+
+pub enum CancelOutcome { CancellationRequested, AlreadyInstalled, NotPending }
+```
+
+### Submission and replacement guarantees
+
+- `submit` is nonblocking and does not allocate on the RT side. UI-side conversion to fixed-size command happens before enqueue.
+- Full queue returns `SubmitError::Full`; UI may coalesce redundant preview/position commands but must surface failed transport commands.
+- `EngineContextFactory::prepare` runs entirely off-RT and returns a fully allocated `PreparedRealtimeContext`; preparation failure returns the input song to the caller.
+- The control thread then calls `reserve_replacement`. If no retirement permit/queue capacity is available, it defers installation while retaining the prepared context; it never sends an unreserved replacement.
+- `replace_context` transfers context+permit. The callback installs at a bounded safe point and uses the reserved permit to return the old context for non-RT destruction. A synchronous rejection returns both context and permit so the caller may retry, or drop/cancel them on the control thread and release capacity there.
+- `cancel_replacement` marks a pending generation cancelled. `AlreadyInstalled` does not roll back playback. If a device closes or an accepted generation is cancelled/rejected before installation, the adapter returns context+permit through the non-RT reclaimer before emitting `SnapshotRejected`/`SnapshotCancelled`; events contain identity/error only, never an object to drop. Permits are released only on the control thread after their associated context/replacement is safely reclaimed.
+- `latest_state` reads coalesced atomics/latest-value storage, not a lock on APU state.
+- `try_drain_events` runs on UI/control thread and has a bounded output capacity in the concrete implementation.
+- `PanicSilence` has priority: it zeros host monitor output and suspends processing as defined in the Audio Engine specification. It does not claim to clear triangle/DMC DAC state or physically reset a device; the next Play follows the deterministic reset/resume policy.
+
+### Mock controller
+
+`MockPlaybackController` supports:
+
+- scriptable `PlaybackUiState` and event injection;
+- recording commands/replacement identities for assertions;
+- full-queue/device-error simulation;
+- deterministic manual `advance_row()` for GUI tests;
+- no threads/audio/MIDI dependencies.
+
+## 8. Headless engine processing and output adapter (`nes-engine`, `nes-audio-output`)
+
+Defined in `nes-engine` and used by both offline rendering and the device adapter:
+
+```rust
+pub trait EngineContext: Send {
+    /// Allocation-free, nonblocking, bounded by frames + fixed command budget.
+    fn process(&mut self, output: &mut [i16], commands: &mut impl CommandSource);
+}
+```
+
+Defined in `nes-audio-output`, which depends on `nes-engine`:
+
+```rust
+pub struct AudioOutputConfig {
+    pub device: Option<DeviceSelector>,
+    pub requested_sample_rate: Option<u32>,
+    pub requested_buffer_frames: Option<u32>,
+}
+
+pub struct AudioStreamHandle {
+    // non-RT ownership/control; concrete fields private
+}
+```
+
+Offline rendering calls `EngineContext` directly in `nes-engine`; it never imports the output crate. CPAL format conversion is isolated in `nes-audio-output`. The callback owns an `EngineContext`; no GUI type is captured. CPAL error callbacks communicate bounded static errors to the control thread. Stream construction/destruction and device discovery are not RT.
+
+## 9. MIDI contract (`nes-midi`)
+
+```rust
+pub struct TimestampedMidi {
+    pub source: MidiSourceId,
+    pub message: MidiMessage,
+    pub arrival: MidiTimestamp,
+}
+
+pub trait MidiInput {
+    fn list_inputs(&mut self) -> Result<Vec<MidiPortInfo>, MidiError>;
+    fn connect(&mut self, port: MidiSourceId, sink: MidiEventSink) -> Result<MidiConnection, MidiError>;
+}
+
+pub enum MidiMessage {
+    NoteOn { channel: u8, key: u8, velocity: u8 },
+    NoteOff { channel: u8, key: u8, velocity: u8 },
+    ControlChange { channel: u8, controller: u8, value: u8 },
+    PitchBend { channel: u8, value: i16 },
+}
+```
+
+Backend callback only timestamps/enqueues bounded data. Mapping to APU channel/instrument, quantization, recording, and validation are application/domain operations. Timestamps use a monotonic clock and an explicit calibration relationship to playback position; wall-clock time is not serialized as song timing.
+
+## 10. Export contract (`nes-export`)
+
+```rust
+pub struct ExportPlanRequest {
+    pub target: ExportTarget,
+    pub project_revision: u64,
+    pub driver: DriverRef,
+    pub resolved_driver: Option<DriverProfile>, // required for musical targets; optional for lossless persistence
+}
+
+pub struct PreparedExport {
+    pub request: ExportPlanRequest,
+    pub source_format: ExportSourceFormat,
+    pub loss_plan: LossPlan,
+    pub loss_plan_hash: [u8; 32], // hashes even an empty plan; emitted only for non-strict policy
+    // private frozen source/compiled payload; no mutable GUI references
+}
+
+pub struct LossPlan {
+    pub diagnostics: Vec<Diagnostic>,
+    pub changes: Vec<ExportLoss>, // exact source→output omissions/approximations for review
+}
+
+pub fn prepare_export(
+    project: &Project,
+    request: ExportPlanRequest,
+) -> Result<PreparedExport, ExportError>;
+
+pub struct ExportRequest {
+    pub prepared: PreparedExport,
+    pub policy: ExportPolicy,
+    pub destination: ExportDestination,
+}
+
+pub fn execute_export(request: ExportRequest) -> Result<ExportReceipt, ExportError>;
+
+pub enum ExportPolicy {
+    LosslessPersistence, // NativeProject/InstrumentPreset only; musical errors are preserved, integrity errors block
+    Strict,              // musical/render targets; every error blocks
+    AcknowledgedNonStrict(NonStrictAcknowledgement),
+}
+
+pub enum ExportPolicyKind { LosslessPersistence, Strict, AcknowledgedNonStrict }
+
+pub struct NonStrictAcknowledgement {
+    pub accepted_rules: Vec<RuleId>,
+    pub accepted_loss_plan_hash: [u8; 32],
+}
+
+pub enum ExportTarget {
+    NativeProject,
+    InstrumentPreset(PresetExportOptions),
+    Wav(RenderRequest),
+    Nsf(NsfExportOptions),
+    GameIntegration(GameExportOptions),
+    DmcData(DmcExportOptions),
+    Midi(MidiExportOptions),
+}
+
+pub enum ExportSourceFormat {
+    NesStudioProject { format_version: u32 },
+    NesStudioInstrumentPreset { format_version: u32 },
+}
+
+pub struct ExportManifest {
+    pub source_format: ExportSourceFormat,
+    pub application_version: String,
+    pub exporter_version: String,
+    pub compiler_version: u32,
+    pub driver: DriverRef,
+    pub policy: ExportPolicyKind,
+    pub loss_plan_hash: Option<[u8; 32]>, // Some only for AcknowledgedNonStrict
+    pub artifacts: Vec<ArtifactInfo>,
+    // target/timing/layout/validation/verification fields follow the common schema
+}
+
+pub struct ExportReceipt {
+    pub artifacts: Vec<ArtifactInfo>,
+    pub manifest: ExportManifest,
+    pub verification: VerificationReport,
+    pub warnings: Vec<Diagnostic>,
+    pub applied_losses: Vec<Diagnostic>,
+}
+
+pub trait ExportVerifier {
+    fn verify(
+        &mut self,
+        artifact: &ArtifactInfo,
+        target: &VerificationTarget,
+    ) -> Result<VerificationReport, VerifyError>;
+}
+
+pub enum VerificationTarget {
+    Nsf(NsfVerification),
+    GameIntegration(GameVerification), // clean toolchain, mapper/ABI, DMC lifetime and workload context
+    Wav(RenderVerification),
+    Dmc(DmcVerification),
+    Midi(MidiVerification),
+    NativeRoundTrip(NativeVerification),
+}
+```
+
+`prepare_export` receives an immutable project snapshot, not a live mutable GUI project. Native/preset preparation branches directly to integrity/asset validation and lossless serialization data; musical preparation requires `resolved_driver` and compiles through the injected engine/profile contracts. It returns either a non-waivable error or a frozen payload plus reviewable `LossPlan` and hash. Preparation and payload destruction occur off-RT.
+
+`execute_export` validates the target/policy combination, acknowledgement and fresh prepared identity before writing. LosslessPersistence is valid only for native/preset and preserves strict-incompatible musical values and validation preferences/suppressions; diagnostics are recomputed on load. Strict blocks every error in the prepared plan. AcknowledgedNonStrict accepts only musical Hardware/Driver diagnostics with `non_strict_loss: Some(...)` covered by `accepted_rules`, and `accepted_loss_plan_hash` must equal the prepared hash. Integrity/export/layout/encoding/asset/required-verification errors always block.
+
+Execution writes to staging, invokes target-appropriate independent verification (NSF, clean game build/runtime, WAV, DMC, MIDI, or native round-trip), records all applied losses, and only then publishes. Cancellation cleans staging and never reports success. The manifest stores `ExportPolicyKind` and a single `loss_plan_hash`: `Some(prepared.loss_plan_hash)` only for AcknowledgedNonStrict, otherwise `None`.
+
+### 10.1 Headless DPCM conversion contract
+
+Owned by `nes-export`; called by the GUI/sample workflow on a background job, never from the RT callback:
+
+```rust
+pub trait DpcmConverter {
+    fn convert(
+        &self,
+        source: &SourceAudioData,
+        settings: &DpcmConversionSettings,
+    ) -> Result<ConvertedDmc, DpcmError>;
+}
+
+pub enum SourceAudioData {
+    WavPcm { sample_rate: u32, channels: u16, frames_i32: Vec<i32> },
+    RawDmc { bytes: Vec<u8> },
+}
+
+pub struct ConvertedDmc {
+    pub region: Region, // must equal settings.region
+    pub bytes: Vec<u8>,
+    pub sha256: [u8; 32],
+    pub encoder_version: String,
+    pub warnings: Vec<Diagnostic>,
+}
+```
+
+The same source, region, settings and converter version produce identical bytes; the returned region must equal `settings.region`. WAV decoding/encoding via `hound` and file I/O stay outside this pure conversion boundary. Raw passthrough validates legal encoding without silently changing bytes. The Export/Driver Developer is accountable; Audio and QA review DSP/hardware conformance.
+
+## 11. Driver ABI contract (target runtime, versioned independently)
+
+Each supported `DriverProfile` SHALL publish:
+
+- driver ID/version and source/binary hashes/license;
+- supported hardware regions and refresh/custom-rate behavior;
+- init entry address/calling convention (including song/region registers), play entry, and other entry points;
+- load origin, fixed/banked memory map, NSF banking needs;
+- zero-page/RAM size and ranges, stack/interrupt assumptions, register preservation;
+- maximum execution cycles for INIT and PLAY under a documented worst-case fixture;
+- song/instrument/pattern/effect data encoding and limits;
+- DMC address/length/loop/rate/IRQ/banking rules and reserved memory;
+- seek/loop behavior and state reset semantics;
+- exported symbols, linker configuration requirements, and game integration example.
+
+The Rust compiler and 6502 driver share conformance fixtures, not Rust types across the binary boundary. A manifest maps domain/effect IDs to driver encodings. No assumption is made that another NES game uses this ABI.
+
+## 12. Position and timing contract
+
+- `SongPosition` identifies section/order/row; `TickPosition` adds groove/tick offset for smooth engine transitions.
+- UI `Position` events are informational and may be coalesced. Domain edits use explicit positions, not the last displayed playhead.
+- Standard timing uses region/driver refresh. APU frame IRQ and sequencer tick are distinct unless a specific driver uses and documents that mechanism.
+- Seek checkpoint stores all channel state needed by the declared policy. `ResetVoices` is deterministic but may differ from play-through; `ReconstructFromCheckpoint` must include frame counter, LFSR/noise state, DMC state, envelopes, sweeps, counters, and active effect programs or disclose the omitted accuracy.
+
+## 13. Compatibility matrix for mocks
+
+| Consumer | Required trait/fixture | Real implementation |
+|---|---|---|
+| GUI tracker/roll | `ProjectSession`, `PlaybackController` | Domain session + CPAL adapter |
+| Arrangement/validation | `validate_project`, diagnostic fixtures | Pure domain + driver registry |
+| Engine | `DmcMemory`, register trace fixture | In-memory sample/ROM map |
+| MIDI mapping | `MidiInput`, scripted timestamped messages | `midir` adapter |
+| Export UI | `ExportVerifier`, staged receipts | External player/emulator adapter |
+| Offline render | `CompiledSong`, golden song fixtures | Rust sequencer + APU |
+
+## 14. Contract acceptance tests
+
+1. A third-party-style test crate uses only public APIs to construct, compile, render, save, and reload a song.
+2. GUI tests run against mocks with no core implementation linked beyond domain types.
+3. APU tests run without domain/engine/GUI dependencies.
+4. The same compiled song produces a known trace hash through offline and manually stepped RT contexts.
+5. Queue saturation, snapshot retirement, and device errors meet their nonblocking semantics.
+6. Strict and Composer transactions demonstrate identical structural integrity but different acceptance of unsupported musical configurations.

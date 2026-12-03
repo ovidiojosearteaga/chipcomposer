@@ -1,0 +1,218 @@
+# Native Project and Preset Format
+
+**Status:** proposed  
+**Recommended extension:** `.nesstudio` for projects, `.nesinst` for instrument presets  
+**Primary technologies:** Rust, Serde, JSON, ZIP container, SHA-256 asset hashes; TOML only for application configuration.
+
+## 1. Requirements and decision
+
+The format must preserve the complete composition, imported source audio, deterministic DPCM conversion settings/results, hardware/driver choices, and forward-compatible extension data. It must be inspectable, diffable where practical, safe to load, and independently versioned from application releases.
+
+A **single ZIP package containing human-readable JSON and binary assets** is recommended over one giant JSON/base64 file or an opaque binary-only document.
+
+| Alternative | Advantages | Disadvantages | Decision |
+|---|---|---|---|
+| One JSON file, embedded base64 audio | Simple, readable, one file | ~33% audio expansion, huge diffs, expensive full-string parsing | Reject for projects |
+| Directory with `project.json` + assets | Easy inspection and incremental asset writes | Easy to move incompletely; less convenient for users | Support as optional authoring/debug form later |
+| Single ZIP with JSON + assets | Portable one file, readable metadata, binary-efficient assets | Requires path/security limits and atomic whole-package save | **Select** |
+| TOML document | Friendly hand editing | Nested event data cumbersome; no binary advantage | App settings only |
+| Postcard/bincode only | Compact/fast | Fragile schema evolution, poor inspection, weak human debugging | Optional internal caches, not source of truth |
+| `rkyv`/zero-copy archive | Fast memory-mapped access | Architecture/version/validation complexity, unsafe scrutiny | Not v1 project format |
+
+ZIP is a container, not a compatibility promise. No application code, executable driver, or arbitrary scripts are loaded from a project.
+
+## 2. Package layout
+
+```text
+example.nesstudio  (ZIP)
+├── manifest.json
+├── project.json
+├── assets/
+│   ├── samples/
+│   │   ├── <sample-id>/source<original-extension>  (normally .wav; raw .dmc is also permitted)
+│   │   ├── <sample-id>/ntsc.dmc        (region-specific converted variant)
+│   │   ├── <sample-id>/pal.dmc         (required only when that region is used/exported)
+│   │   └── <sample-id>/analysis.json   (optional derived cache)
+│   └── presets/                 (optional embedded shared preset metadata)
+└── checksums.sha256
+```
+
+- Paths are portable UTF-8 relative POSIX paths, independent of original absolute paths.
+- The source asset is preserved byte-for-byte (normally WAV; an imported raw `.dmc` uses its original extension/format metadata). Every required region-specific converted DMC variant is included so playback does not depend on encoder version changes or reuse the wrong region's rate conversion.
+- Analysis data is disposable and never required to reconstruct musical meaning.
+- All required assets are listed in `project.json` and covered by SHA-256. Archive-level checksums are not a substitute for content hashes.
+- Canonical archive determinism is desirable but secondary: reproducibility is defined by content and semantic hashes, not compressed ZIP bytes, timestamps, or compression-library versions.
+
+## 3. Manifest
+
+```json
+{
+  "format": "nes-studio-project",
+  "format_version": 1,
+  "minimum_reader_version": 1,
+  "created_by": "nes-studio 0.1.0",
+  "project_file": "project.json",
+  "extensions": []
+}
+```
+
+- `format` rejects unrelated ZIP/JSON files.
+- `format_version` is an integer schema generation. Breaking structural/semantic changes increment it.
+- `minimum_reader_version` is the oldest reader schema that can safely interpret the package. A reader with schema version `R` accepts only when `minimum_reader_version <= R`; otherwise it reports an upgrade requirement before parsing the musical document.
+- `created_by` is diagnostic metadata and never selects runtime semantics.
+- If `format_version > R` but `minimum_reader_version <= R`, the package may be read only through an explicitly declared compatible path using fields known to that reader. Unknown core fields still fail. The reader never silently drops data and resaves; saving writes the reader's current format only after an explicit migration/upgrade confirmation.
+
+## 4. `project.json`
+
+The top level contains `Project` from [Domain Model](07-domain-model.md), with stable names and explicit enum tags:
+
+```json
+{
+  "id": 1,
+  "metadata": { "title": "Example", "revision": 42 },
+  "hardware": { "model": "rp2a03", "accuracy": "documented_digital" },
+  "songs": [],
+  "patterns": [],
+  "instruments": [],
+  "samples": [],
+  "export": { "driver": { "id": "famistudio", "version": "<pinned-engine-source-revision>" } },
+  "validation": { "mode": "strict_hardware", "suppressions": [] },
+  "extensions": {},
+  "next_id": 100
+}
+```
+
+Illustrative tagged values:
+
+```json
+{ "channel": "pulse1", "note": { "value": { "type": "chromatic", "midi": 60 }, "articulation": "normal" } }
+{ "type": "noise", "period": 11 }
+{ "type": "driver_sequence" }
+```
+
+`hardware.region` is derived from `hardware.model` (`rp2a03` = NTSC, `rp2a07` = PAL) and is not serialized as a second potentially contradictory value.
+
+### Serde policy
+
+- Use `#[serde(tag = "type")]` or externally explicit tagged forms consistently; do not mix conventions arbitrarily.
+- Use string names for channels, regions, effect IDs, and enum variants.
+- Required structural fields have no defaults. Defaults are permitted only for optional fields explicitly known to the reader's supported schema.
+- Unknown core fields produce a load error. Forward-compatible third-party data belongs in `extensions`. Consequently, every new core field increments `format_version` and sets `minimum_reader_version` to at least the version that understands it; old readers reject it by version before unknown-field parsing.
+- Numeric range checks occur after deserialization through validated constructors. Serde accepting a `u8` does not make every value valid.
+- No floating-point values are required for canonical music timing. Display-only BPM can be derived; any future decimal uses a versioned string/fixed-point representation.
+
+## 5. Versioning and migration
+
+### Version classes
+
+1. **Breaking:** changed entity semantics, removed/renamed required fields, changed effect timing or sample encoding interpretation. Increment `format_version`, set `minimum_reader_version` to the introducing reader version, and provide a deterministic migration from older files where possible.
+2. **Additive core field:** even an optional field increments `format_version` and sets `minimum_reader_version` to the introducing reader version because unknown core fields are rejected. This prevents silent data loss. Additive namespaced `extensions` values may leave both versions unchanged when built-in playback semantics are unaffected. A package-only additive manifest field can leave `minimum_reader_version` older only through an explicit compatibility ADR and golden old-reader test.
+3. **Application-only:** UI/device/workspace changes do not change project format.
+
+### Migration pipeline
+
+```text
+bytes → ZIP/path/security checks → manifest/version check → parse old schema
+     → sequential migrate vN→vN+1 → validate current schema/references/assets
+     → return Project + migration report → user saves explicitly to upgrade
+```
+
+- Migrations are pure Rust functions with golden before/after fixtures.
+- Loading a migrated project does not overwrite the original until Save/Save As.
+- Each migration preserves IDs or writes an explicit ID map used by diagnostics.
+- Unsupported future versions produce a future-version error. Optional read-only lossy inspection is for diagnostics only and cannot be exported to any target or silently resaved until the source is migrated to a fully supported schema; schema/integrity errors block every export policy.
+- A failed migration leaves the current session untouched.
+
+## 6. Backward compatibility and extensions
+
+`extensions` is a map keyed by namespaced identifiers (for example `org.example.my_tool`). Values are JSON with a size/depth limit. NES Studio preserves extension values on load/save even when it does not interpret them, except when a user explicitly removes the extension or a documented destructive migration makes preservation impossible.
+
+Built-in behavior must not depend on an unknown extension. Strict export reports unsupported extensions only if they claim to affect playback through a declared capability. This prevents arbitrary metadata from blocking export unnecessarily.
+
+## 7. Asset integrity and conversion reproducibility
+
+`checksums.sha256` contains sorted relative paths and lowercase SHA-256 digests. The loader verifies required asset hashes before compiling or exporting. A missing/corrupt derived cache can be regenerated; missing source or converted sample bytes is an error unless the user explicitly chooses a documented reconversion recovery.
+
+DPCM output identity is:
+
+```text
+SHA-256(source bytes)
++ conversion.region (NTSC/PAL rate table)
++ normalized conversion settings
++ resampler implementation/version
++ DPCM encoder implementation/version
+→ expected converted byte hash
+```
+
+The package stores both the expected hash and actual converted bytes. If the current encoder differs, the old bytes remain authoritative for that project until the user reconverts. This avoids unexpected composition changes after application upgrades.
+
+## 8. Security and resource limits
+
+A project is untrusted input. Before extraction or allocation, validate:
+
+- total declared uncompressed size and per-entry limits;
+- entry count, JSON depth/string lengths, song/pattern/event counts;
+- compression ratio to mitigate ZIP bombs;
+- no absolute paths, `..`, drive prefixes, symlinks, backslash confusion, or duplicate/case-colliding paths;
+- asset paths exactly match normalized project references;
+- sample lengths and CPU placements fit hardware/driver limits;
+- no unexpected executable entries are run or installed.
+
+Limits are software resource protections and must be configurable only within safe ceilings. Stream assets to temporary storage when practical; do not trust ZIP declared sizes blindly.
+
+## 9. Save, autosave, and recovery
+
+1. Serialize and validate a complete candidate snapshot on a background thread.
+2. Write package to a temporary sibling path with stable relative asset names.
+3. Flush file data and close successfully; use OS-appropriate atomic replacement and directory flushing where supported.
+4. Preserve previous file as `.bak` according to user preference; failure leaves it intact.
+5. Update “saved revision” only after replacement succeeds.
+
+Autosave writes `<project>.recovery/<generation>.nesstudio` or a managed recovery directory, never the user's primary file. Recovery includes base project revision, timestamp, format version, and content hash. Save cancellation does not expose a partial target.
+
+Large source assets make every full-package save potentially expensive. Phase 1 should benchmark whole-package writes. If unacceptable, a future content-addressed package/update strategy may be introduced without changing logical JSON semantics; atomicity takes priority over incremental optimization.
+
+## 10. Instrument preset package (`.nesinst`)
+
+A preset contains:
+
+```text
+manifest.json       # format "nes-studio-instrument", format/minimum-reader versions
+instrument.json    # name, tags, channel, preset metadata, parameters + sequences
+assets/...          # required DMC source/converted data if self-contained
+checksums.sha256
+```
+
+A pulse/triangle/noise preset may be JSON-only inside its package. A DMC preset must either embed referenced sample assets or explicitly declare an unresolved external reference; strict import requires resolving it. Preset import allocates new project-local IDs while preserving names/tags and reports collisions.
+
+## 11. Application settings
+
+Application settings use a small versioned TOML file in the OS configuration directory:
+
+- theme, font/density, workspace layout, shortcuts;
+- recent projects with portable user-controlled paths;
+- preferred audio/MIDI device names and buffer settings;
+- export destination preferences.
+
+Device names are hints, not stable hardware IDs. Missing devices do not invalidate a project. Project musical/hardware settings never move into TOML application settings.
+
+## 12. Interchange formats are not native persistence
+
+- NSF contains compiled driver/music data, not editable arrangement/source assets.
+- MIDI omits most hardware semantics and is lossy.
+- Game-data binary is driver/version/layout-specific.
+- DMC `.dmc` contains sample bytes only.
+- WAV is rendered audio only.
+
+Only `.nesstudio` is guaranteed to reconstruct the full editable project without loss.
+
+## 13. Required format tests
+
+- Golden v1 package round-trip with every entity/effect/instrument kind.
+- Every migration fixture, including unknown future version and interrupted migration.
+- Asset corruption, missing asset, duplicate path, ZIP bomb, traversal, oversized counts.
+- Canonical equality after load/save/load and undo across save.
+- Source/converted audio byte identity and encoder-version upgrade behavior.
+- Atomic-save failure injection and recovery from a partially written temporary file.
+- Extension preservation and strict-export treatment.
+- Preset name/tags/channel/metadata round-trip, self-contained and unresolved DMC assets, and project-local instrument/sample ID remapping on import.

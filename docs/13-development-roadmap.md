@@ -1,0 +1,294 @@
+# Development Roadmap — Audio Core First
+
+**Status:** proposed sequencing and acceptance gates  
+**Rule:** shared contracts are approved before parallel implementation. GUI prototyping may use mocks, but no graphical milestone substitutes for audio/domain correctness.
+
+## 1. Dependency overview
+
+```mermaid
+flowchart TD
+    P0[Phase 0: Research, contracts, spikes] --> P1[Phase 1: Music Domain]
+    P0 --> P2[Phase 2: APU and Audio Core]
+    P0 --> P4A[GUI prototype against mocks]
+    P1 --> P3[Phase 3: Domain + Engine integration]
+    P2 --> P3
+    P1 --> P4[Phase 4: GUI foundation + tracker]
+    P3 --> P4
+    P4A --> P4
+    P3 --> P5[Phase 5: Instruments + piano roll + MIDI]
+    P4 --> P5
+    P1 --> P6[Phase 6: Hardware validation]
+    P3 --> P6
+    P5 --> P6
+    P1 --> P7[Phase 7: DMC workflow]
+    P2 --> P7
+    P5 --> P7
+    P3 --> P8[Phase 8: Export + game integration]
+    P6 --> P8
+    P7 --> P8
+    P8 --> P9[Phase 9: Production readiness]
+```
+
+Phase numbers denote integration order, not a prohibition on parallel research/prototypes. Export contract and driver mapping begin in Phase 0; full exporter implementation waits for stable domain/compiler semantics.
+
+## 2. Phase 0 — Research and architecture
+
+### Tasks
+
+- Approve this hardware/product/architecture blueprint and requirement IDs.
+- Resolve initial OS/hardware reference systems, project license and driver-license compatibility.
+- Pin compatible Rust dependency tier and workspace/API conventions.
+- Prototype egui virtualized tracker/roll, physical keyboard/focus, docking persistence and AccessKit semantics.
+- Prototype exact-pinned TetaNES APU behind `nes-apu` API; run initial ROM/trace/RT allocation/buffering evaluation.
+- Prove CPAL variable callbacks/formats/device recovery and MIDI timestamp policy.
+- Prove bounded `rtrb` commands and allocation-free snapshot replacement/reclamation.
+- Map a minimal domain fixture to the pinned FamiStudio sound engine; audit source/binary notices, ABI, assembler/build provenance and feature flags.
+- Define accuracy profile, reference ROM/emulator versions, standard/stress fixtures and performance baselines.
+- Freeze project format v1, effect registry contract, driver profile/ABI contract and mock interfaces.
+
+### Deliverable / exit gate
+
+Approved ADRs and public contracts; GUI and APU spike reports; initial strict driver selected with legal/technical approval; independently reproducible verification harness plan. If TetaNES or FamiStudio fails a gate, record alternative ADR before dependent implementation scales.
+
+## 3. Phase 1 — NES Music Domain
+
+### Tasks
+
+- Implement typed IDs/entities, songs/sections/orders, channel patterns/events/effects, instruments/samples and profiles.
+- Implement transactional domain commands, undo/redo, references and structural invariants.
+- Implement effect/driver capability registry schema and static validation rule engine.
+- Implement versioned JSON+ZIP native project/preset packages, assets/hashes, migrations and atomic persistence.
+- Build in-memory project store, canonical fixtures, mock project session and public consumer tests.
+- Implement timer/note conversion using `nes-hardware`, with NTSC/PAL tests.
+
+### Deliverable
+
+`nes-domain` and `nes-hardware` fully testable without GUI/audio/MIDI. Complete multi-song composition round-trips with instruments/effects/source/converted sample references and no hardware-specific loss.
+
+### Acceptance / Mandatory Milestone 1
+
+- Golden all-entity project round-trip and migrations pass.
+- Strict/Composer transaction behavior and undo/redo/property tests pass.
+- No dependency on `nes-apu`, engine, CPAL, midir or GUI.
+- Public API and JSON schema are frozen for Phase 3 consumers; changes require contract review.
+
+## 4. Phase 2 — NES Audio Core
+
+Work APU primitives and musical sequencing as separable increments.
+
+### 2A — APU primitive
+
+- Register map/status/frame counter and deterministic reset model.
+- Pulse units/duty/timers/envelope/length/sweep.
+- Triangle counters/timer/held DAC.
+- Noise LFSR/tables/modes.
+- DMC output/reader/loop/IRQ/rates/DMA observer and memory trait.
+- Nonlinear mixer, band-limit/resample/output integer conversion.
+- ROM/trace conformance harness and reference differential tests.
+
+### 2B — Headless sequencer/renderer
+
+- Independent tick/register-log scheduler and fixture format.
+- Transport/scopes/loops/seek policies.
+- Instrument/effect runtime against manually constructed timelines (domain integration finalized in Phase 3).
+- Immutable preallocated RT context, command/event queues and offline sink.
+- CPAL adapter/device negotiation and manual-step equivalence tests.
+- Representative composition corpus rendered without a GUI and compared to reference.
+
+### Deliverable
+
+Native Rust Audio Core independently executes register sequences and representative musical sequences, renders offline and through CPAL, and exposes transport/profile/instrument APIs. No GUI dependency.
+
+### Acceptance / Mandatory Milestone 2
+
+- All base channel/frame/mixer unit tests pass NTSC/PAL.
+- Chosen versioned ROM/trace scope passes or Phase 2 cannot exit with unresolved tracker-critical discrepancy.
+- Offline and manually stepped RT output identical across block partitions.
+- Steady-state callback allocation guard reports zero; initial latency/CPU/xrun baseline approved.
+- Representative composition render matches established reference under documented digital/filter comparison.
+
+## 5. Phase 3 — Audio Core and Domain integration
+
+### Tasks
+
+- Compile project songs into immutable tick/effect/instrument/sample timelines.
+- Connect note/instrument/volume/effect semantics, grooves, loops and seek checkpoints.
+- Implement snapshot identity/content hashes and generation-safe replacement.
+- Implement playback commands/events and real/mock `PlaybackController` parity.
+- Establish strict direct-engine vs target-driver fixture format and initial comparison.
+- Add headless public-API example that builds, validates, plays/renders, saves and reloads a song.
+
+### Deliverable / Mandatory Milestone 3
+
+Working composition engine accessible only through documented Rust APIs; GUI can use real or mock controller interchangeably. Domain revision→compiled snapshot→register trace is deterministic.
+
+### Acceptance
+
+- Public external-consumer test uses no private types.
+- Reused patterns/instruments/DMC and all initial strict effects compile correctly.
+- Snapshot replacement/retirement passes allocation/queue-saturation tests.
+- Direct/exported semantic gaps have explicit fixtures and owners; no hidden parity claim.
+
+## 6. Phase 4 — GUI foundation and tracker
+
+May start as a Phase 0 prototype using mocks; real integration occurs after Phase 3.
+
+### Tasks
+
+- eframe workspace/mode navigation, docking/layout persistence, menus/settings/status/job center.
+- Domain session selection/undo wiring and project new/open/save/recovery.
+- Section/order arrangement and independent channel pattern management.
+- Virtualized five-channel tracker, keyboard entry/navigation/selection/clipboard/effect editing.
+- Transport controls/scopes/position/channel headers/monitor meters and validation panel foundation.
+- Accessible semantic cell/current-selection model and keyboard shortcut router.
+
+### Deliverable / Mandatory Milestone 4
+
+Functional Rust desktop tracker controlling both mock and real engines through the same APIs.
+
+### Acceptance
+
+- Complete keyboard-only tracker workflow and native focus/stuck-note tests.
+- Standard/stress fixture UI responsiveness and virtualization targets pass.
+- Project/device failures and mock-export failure injection preserve the session; real exporter failure recovery is verified in Phase 8. No GUI hardware-rule duplication.
+
+## 7. Phase 5 — Instrument Editor, piano roll, and MIDI
+
+### Tasks
+
+- Channel-specific instrument editors/presets, sequence graphs and audition.
+- Pulse duty/envelope/sweep/length visualization; triangle counter/no-volume UI; noise tables; basic DMC instrument controls.
+- Piano-roll projection, derived durations/cuts, range overlays, selection/move/resize/quantize/transpose.
+- Explicit mono overlap resolution and chord-assignment preview.
+- `midir` discovery/connection/monitoring, bounded event mapping, live preview, recording/quantization and recovery.
+
+### Deliverable
+
+Complete primary composition workflow across tracker and piano roll with MIDI input.
+
+### Acceptance
+
+- Equivalent tracker/roll edits produce identical canonical events/traces.
+- No hidden polyphony/triangle volume/arbitrary noise pitch claims.
+- MIDI callback performs bounded timestamp/enqueue only; disconnect/focus paths produce no stuck notes.
+
+## 8. Phase 6 — Hardware validation
+
+Pure static rules begin alongside Phase 1; compiled/export rules integrate here.
+
+### Tasks
+
+- Complete the stable rule catalog/citations and hardware/driver/policy layers beyond the initial static rules and transaction mechanism delivered in Phase 1.
+- Extend the existing Strict transaction mechanism to the complete compiled/driver rule set, and complete Composer diagnostics/suppressions.
+- Incremental invalidation, navigation/remediation and analysis panel.
+- Compiled same-tick/seek/timing diagnostics and NTSC/PAL profiles.
+- DMC mixer/DMA informational analysis with measured-vs-estimated labels.
+
+### Deliverable / Mandatory Milestone 5
+
+Hardware-aware composition environment rejects unrepresentable strict edits and explains hardware-valid warnings without false claims.
+
+### Acceptance
+
+- Every rule has boundary/mode/citation tests.
+- Region/driver changes and reused-pattern edits invalidate correct caches.
+- Strict errors cannot be suppressed; policy elevation is clearly optional.
+
+## 9. Phase 7 — DMC sample management
+
+Domain asset support and APU DMC are prerequisites; UI workflow can prototype earlier.
+
+### Tasks
+
+- WAV/raw import, source preservation and deterministic conversion settings/versioning.
+- Resampling/downmix/trim/padding/initial delta and before/after preview.
+- DMC instrument mapping/rate/loop and sample library.
+- Fixed/banked memory map, address/length/wrap/vector/driver layout validation.
+- Raw DMC+metadata export and independent decode verification.
+
+### Deliverable
+
+Complete DMC composition and memory-management workflow.
+
+### Acceptance
+
+- Fixed inputs/settings/encoder version produce identical bytes.
+- Hardware 1/17/4081/alignment/wrap cases and driver layout limits pass.
+- Sample bank lifetime is represented correctly; preview does not claim game cycle safety.
+
+## 10. Phase 8 — Export and game integration
+
+Driver mapping/ABI begins Phase 0; full implementation requires stable Phases 3/6/7.
+
+### Tasks
+
+- Common staged asynchronous export pipeline, lossless-persistence/Strict/acknowledged-non-strict policies, loss plans, manifests/hashes/receipts/cancellation.
+- WAV master/stems and MIDI loss-report export.
+- FamiStudio driver-data compiler, feature flags and exact pinned binary/source provenance.
+- NSF1 wrapper/header/banking/metadata/region and independent NSFPlay+second-player verification.
+- Game data/source/linker/symbol/ABI/INTEGRATION manifest and clean example build.
+- No arbitrary ROM patcher. A demo ROM is post-v1 and requires a separate ADR/`DemoRom` export contract rather than being silently included in game integration.
+- Direct engine vs target driver conformance gate and exported artifact regression matrix.
+
+### Deliverable / Mandatory Milestone 6
+
+Independently verified export pipeline with explicit NSF/game distinctions.
+
+### Acceptance
+
+- Every NSF song/region/bank plays in independent tools; strict driver parity passes.
+- Game example clean-assembles/links/runs with emitted flags/layout and DMC lifetime.
+- MIDI loss report, DMC metadata, WAV hashes and manifests are complete.
+- Strict errors never publish a success artifact.
+
+## 11. Phase 9 — Production readiness
+
+### Tasks
+
+- Optimize against benchmarks without changing golden traces.
+- Complete native OS/device/accessibility/IME/localization-layout tests.
+- 10-minute stress xrun and 60-minute memory/device soak gates.
+- Full ROM/reference/hardware/audio comparisons and documented accuracy exceptions.
+- Cross-platform installers/signing/update decisions and third-party notices.
+- User manual, hardware/driver appendix, shortcut reference, integration SDK docs and troubleshooting.
+- Recovery/fuzz/security/export verification and release-candidate regression.
+
+### Deliverable
+
+Production-ready application meeting all mandatory gates in [Testing Strategy](12-testing-strategy.md).
+
+## 12. Parallel workstreams
+
+| Workstream | Can start after | Can overlap | Shared contract that must not be independently changed |
+|---|---|---|---|
+| Hardware facts/tests | Immediately | All phases | Hardware profile/types, trace fixture schema |
+| Domain/model/codec | Phase 0 schema approval | APU, GUI mock, validation | Domain entities/commands/project format |
+| APU primitive | Phase 0 candidate selection | Domain/GUI | APU register/cycle/DMC API |
+| Sequencer/compiler | Domain+APU API stubs approved | GUI/mock/export research | CompiledSong/effect/timing contracts |
+| GUI foundation | Mock APIs approved | Phases 1–3 | ProjectSession/PlaybackController |
+| Piano roll/instruments | Domain/mock editors approved | Phases 2–4 | Domain command/instrument/effect registry |
+| MIDI adapter | MIDI event contract approved | Phases 1–5 | TimestampedMidi/routing policy |
+| Static validation | Domain/hardware rule IDs approved | Phases 1–5 | Diagnostic/rule registry |
+| DMC converter | Asset/conversion schema approved | Phases 2–6 | DmcSample/conversion/hash contract |
+| Export research/driver mapping | Phase 0 | Phases 1–7 | DriverRef/ABI/effect mapping |
+| Exporter implementation | Phase 3+target validation stable | Phases 6–7 | ExportRequest/manifest/driver profile |
+| QA/reference harness | Immediately | All phases | Versioned fixtures/comparison policy |
+
+## 13. Integration cadence and change control
+
+1. Architect publishes versioned contract/fixture change and affected owners review it.
+2. Mocks and golden fixtures update in the same integration commit as the contract.
+3. Owners implement behind their crate boundary with no edits to another owner's public API.
+4. Headless integration tests run before GUI integration.
+5. Contract-breaking changes require an ADR, migration plan and explicit revalidation of dependent phases.
+6. Audio/export correctness fixes take priority over GUI feature work when a discrepancy is found.
+
+## 14. First development milestone
+
+After Phase 0 approval, the first implementation milestone is **Domain Walking Skeleton + APU Trace Skeleton in parallel**:
+
+- Domain creates/saves/reloads one song with five channel patterns and one instrument/channel.
+- APU renders a hand-written cycle-stamped pulse+triangle register trace headlessly and compares it to a reference.
+- Mock `PlaybackController` lets the GUI spike display/play the same fixture without real audio coupling.
+
+The first **integrated mandatory milestone** remains Milestone 1 (complete domain round-trip), followed by Milestone 2 (validated headless Audio Core), not a GUI demo.
