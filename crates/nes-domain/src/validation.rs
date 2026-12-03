@@ -1,0 +1,1087 @@
+//! Deterministic structural validation for the canonical project.
+//!
+//! This milestone validates document integrity and the invariants that do not
+//! require a resolved driver profile: references, channel compatibility, row and
+//! effect ordering, identifier allocation, timing shape, loop targets, sample
+//! metadata, and DMC length legality. Hardware/driver compatibility analysis is
+//! a later phase and is not silently implied here.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use nes_hardware::Channel;
+use serde::{Deserialize, Serialize};
+
+use crate::ids::{FieldId, InstrumentId, PatternId, PeriodIndex, SampleId, SectionId, SongId};
+use crate::instrument::{Instrument, InstrumentParameters, InstrumentSequences, LengthPolicy};
+use crate::pattern::{NoteValue, Pattern};
+use crate::project::{Project, WarningSuppression};
+use crate::sample::DmcSample;
+
+/// Stable diagnostic rule identifier.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct RuleId(pub String);
+
+impl RuleId {
+    /// Construct a rule identifier.
+    pub fn new(value: impl Into<String>) -> Self {
+        Self(value.into())
+    }
+}
+
+/// Diagnostic severity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Severity {
+    /// Informational.
+    Info,
+    /// Non-blocking concern.
+    Warning,
+    /// Blocking integrity or compatibility error.
+    Error,
+}
+
+/// Primary provenance layer for a diagnostic.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RuleLayer {
+    /// Document integrity.
+    Integrity,
+    /// APU/hardware behavior.
+    Hardware,
+    /// Target driver capability.
+    Driver,
+    /// Export/layout behavior.
+    Export,
+    /// Emulation/render adaptation.
+    Emulation,
+    /// Optional product policy.
+    ProductPolicy,
+}
+
+/// Analysis stage that produced a diagnostic.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AnalysisStage {
+    /// Schema and reference checking.
+    SchemaReference,
+    /// Static hardware rules.
+    StaticHardware,
+    /// Driver capability checks.
+    DriverCapability,
+    /// Compiled timeline checks.
+    CompiledTimeline,
+    /// Export layout checks.
+    ExportLayout,
+    /// Measured runtime checks.
+    MeasuredRuntime,
+}
+
+/// Location of a diagnostic in the project.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum ProjectLocation {
+    /// Song-level location.
+    Song {
+        /// Song identity.
+        song: SongId,
+    },
+    /// Section-level location.
+    Section {
+        /// Song identity.
+        song: SongId,
+        /// Section identity.
+        section: SectionId,
+    },
+    /// Order cell.
+    Cell {
+        /// Song identity.
+        song: SongId,
+        /// Section identity.
+        section: SectionId,
+        /// Order-row index.
+        order: u32,
+        /// Channel.
+        #[serde(with = "crate::serde_helpers::channel")]
+        channel: Channel,
+    },
+    /// Pattern use at an order cell.
+    PatternUse {
+        /// Song identity.
+        song: SongId,
+        /// Section identity.
+        section: SectionId,
+        /// Order-row index.
+        order: u32,
+        /// Channel.
+        #[serde(with = "crate::serde_helpers::channel")]
+        channel: Channel,
+        /// Pattern identity.
+        pattern: PatternId,
+    },
+    /// One pattern event field.
+    Event {
+        /// Pattern identity.
+        pattern: PatternId,
+        /// Row index.
+        row: crate::ids::RowIndex,
+        /// Field name.
+        field: FieldId,
+    },
+    /// Instrument-level location.
+    Instrument {
+        /// Instrument identity.
+        instrument: InstrumentId,
+    },
+    /// Sample-level location.
+    Sample {
+        /// Sample identity.
+        sample: SampleId,
+    },
+    /// Export configuration.
+    Export,
+}
+
+/// One deterministic diagnostic.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Diagnostic {
+    /// Stable rule identifier.
+    pub rule_id: RuleId,
+    /// Severity.
+    pub severity: Severity,
+    /// Primary provenance layer.
+    pub layer: RuleLayer,
+    /// Analysis stage.
+    pub stage: AnalysisStage,
+    /// Human-readable message.
+    pub message: String,
+    /// Optional project location.
+    pub location: Option<ProjectLocation>,
+}
+
+/// Result of a deterministic validation pass.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ValidationReport {
+    /// Diagnostics in deterministic traversal order.
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+impl ValidationReport {
+    /// Whether there are no error-severity diagnostics.
+    pub fn is_valid(&self) -> bool {
+        !self
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.severity == Severity::Error)
+    }
+
+    /// Number of error-severity diagnostics.
+    pub fn error_count(&self) -> usize {
+        self.diagnostics
+            .iter()
+            .filter(|diagnostic| diagnostic.severity == Severity::Error)
+            .count()
+    }
+
+    /// Error-severity diagnostics.
+    pub fn errors(&self) -> impl Iterator<Item = &Diagnostic> {
+        self.diagnostics
+            .iter()
+            .filter(|diagnostic| diagnostic.severity == Severity::Error)
+    }
+
+    /// Warning-severity diagnostics.
+    pub fn warnings(&self) -> impl Iterator<Item = &Diagnostic> {
+        self.diagnostics
+            .iter()
+            .filter(|diagnostic| diagnostic.severity == Severity::Warning)
+    }
+}
+
+/// Scope of a warning suppression.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum SuppressionScope {
+    /// One exact location.
+    ExactInstance {
+        /// Location.
+        location: ProjectLocation,
+    },
+    /// One channel.
+    Channel {
+        /// Channel.
+        #[serde(with = "crate::serde_helpers::channel")]
+        channel: Channel,
+    },
+    /// The whole rule.
+    Rule,
+    /// The whole project.
+    Project,
+}
+
+/// Maximum software rows per pattern/order row (a product limit, not APU fact).
+pub const MAX_PATTERN_ROWS: u32 = 1024;
+
+/// Maximum orders per song (a software resource limit).
+pub const MAX_ORDERS_PER_SONG: u32 = 65_536;
+
+/// Run deterministic structural validation.
+///
+/// Warnings do not make the report invalid. Strict Target acceptance is a later
+/// driver-aware transaction layer, not an alternative interpretation here.
+pub fn validate_integrity(project: &Project) -> ValidationReport {
+    let mut diagnostics = Vec::new();
+    let mut seen_ids = BTreeMap::<u32, &'static str>::new();
+    let mut max_id = project.id.0;
+
+    record_id(&mut diagnostics, &mut seen_ids, project.id.0, "project");
+
+    for song in &project.songs {
+        record_id(&mut diagnostics, &mut seen_ids, song.id.0, "song");
+        max_id = max_id.max(song.id.0);
+        for section in &song.sections {
+            record_id(&mut diagnostics, &mut seen_ids, section.id.0, "section");
+            max_id = max_id.max(section.id.0);
+        }
+    }
+    for pattern in &project.patterns {
+        record_id(&mut diagnostics, &mut seen_ids, pattern.id.0, "pattern");
+        max_id = max_id.max(pattern.id.0);
+    }
+    for instrument in &project.instruments {
+        record_id(
+            &mut diagnostics,
+            &mut seen_ids,
+            instrument.id.0,
+            "instrument",
+        );
+        max_id = max_id.max(instrument.id.0);
+    }
+    for sample in &project.samples {
+        record_id(&mut diagnostics, &mut seen_ids, sample.id.0, "sample");
+        max_id = max_id.max(sample.id.0);
+    }
+
+    if project.next_id == 0 || project.next_id <= max_id {
+        push(
+            &mut diagnostics,
+            "DOMAIN-ID-NEXT",
+            Severity::Error,
+            format!(
+                "next_id {} must be greater than every allocated id (maximum {})",
+                project.next_id, max_id
+            ),
+            None,
+        );
+    }
+
+    if project.songs.is_empty() {
+        push(
+            &mut diagnostics,
+            "DOMAIN-PROJECT-EMPTY",
+            Severity::Error,
+            "a project must contain at least one song",
+            None,
+        );
+    }
+
+    let patterns: BTreeMap<_, _> = project.patterns.iter().map(|p| (p.id, p)).collect();
+    let instruments: BTreeMap<_, _> = project
+        .instruments
+        .iter()
+        .map(|instrument| (instrument.id, instrument))
+        .collect();
+    let samples: BTreeMap<_, _> = project
+        .samples
+        .iter()
+        .map(|sample| (sample.id, sample))
+        .collect();
+
+    validate_patterns(&mut diagnostics, &patterns, &instruments);
+    validate_instruments(&mut diagnostics, project, &samples);
+    validate_samples(&mut diagnostics, project);
+    validate_songs(&mut diagnostics, project, &patterns);
+    validate_suppressions(&mut diagnostics, project);
+
+    ValidationReport { diagnostics }
+}
+
+fn record_id(
+    diagnostics: &mut Vec<Diagnostic>,
+    seen: &mut BTreeMap<u32, &'static str>,
+    id: u32,
+    kind: &'static str,
+) {
+    if let Some(previous) = seen.insert(id, kind) {
+        push(
+            diagnostics,
+            "DOMAIN-ID-DUPLICATE",
+            Severity::Error,
+            format!("duplicate project-local id {id} used by {previous} and {kind}"),
+            None,
+        );
+    }
+}
+
+fn validate_patterns(
+    diagnostics: &mut Vec<Diagnostic>,
+    patterns: &BTreeMap<crate::ids::PatternId, &Pattern>,
+    instruments: &BTreeMap<InstrumentId, &Instrument>,
+) {
+    for pattern in patterns.values() {
+        if pattern.row_count == 0 || pattern.row_count > MAX_PATTERN_ROWS {
+            push(
+                diagnostics,
+                "DOMAIN-PATTERN-LENGTH",
+                Severity::Error,
+                format!(
+                    "pattern length {} is outside the supported 1..={} range",
+                    pattern.row_count, MAX_PATTERN_ROWS
+                ),
+                Some(ProjectLocation::Event {
+                    pattern: pattern.id,
+                    row: crate::ids::RowIndex(0),
+                    field: FieldId::new("row_count"),
+                }),
+            );
+        }
+
+        let mut previous_row = None;
+        for row in &pattern.rows {
+            if row.row.0 >= pattern.row_count {
+                push(
+                    diagnostics,
+                    "DOMAIN-PATTERN-ROW-BOUNDS",
+                    Severity::Error,
+                    format!(
+                        "row {} is outside pattern length {}",
+                        row.row.0, pattern.row_count
+                    ),
+                    Some(ProjectLocation::Event {
+                        pattern: pattern.id,
+                        row: row.row,
+                        field: FieldId::new("row"),
+                    }),
+                );
+            }
+            if let Some(previous) = previous_row
+                && row.row.0 <= previous
+            {
+                push(
+                    diagnostics,
+                    "DOMAIN-PATTERN-ROW-ORDER",
+                    Severity::Error,
+                    "pattern rows must be strictly increasing and unique",
+                    Some(ProjectLocation::Event {
+                        pattern: pattern.id,
+                        row: row.row,
+                        field: FieldId::new("row"),
+                    }),
+                );
+            }
+            previous_row = Some(row.row.0);
+
+            if let Some(note) = &row.note {
+                validate_note(diagnostics, pattern, row.row, &note.value);
+            }
+
+            if let Some(instrument_id) = row.instrument {
+                match instruments.get(&instrument_id) {
+                    None => push(
+                        diagnostics,
+                        "DOMAIN-PATTERN-INSTRUMENT-MISSING",
+                        Severity::Error,
+                        format!("instrument {} does not exist", instrument_id.0),
+                        Some(ProjectLocation::Event {
+                            pattern: pattern.id,
+                            row: row.row,
+                            field: FieldId::new("instrument"),
+                        }),
+                    ),
+                    Some(instrument)
+                        if !instrument.parameters.supports_channel(pattern.channel) =>
+                    {
+                        push(
+                            diagnostics,
+                            "DOMAIN-PATTERN-INSTRUMENT-CHANNEL",
+                            Severity::Error,
+                            format!(
+                                "instrument {} is not valid on {}",
+                                instrument_id.0, pattern.channel
+                            ),
+                            Some(ProjectLocation::Instrument {
+                                instrument: instrument_id,
+                            }),
+                        );
+                    }
+                    Some(_) => {}
+                }
+            }
+
+            let mut previous_column = None;
+            for effect in &row.effects {
+                if let Some(previous) = previous_column
+                    && effect.column <= previous
+                {
+                    push(
+                        diagnostics,
+                        "DOMAIN-PATTERN-EFFECT-COLUMN",
+                        Severity::Error,
+                        "effect columns must be strictly increasing and unique",
+                        Some(ProjectLocation::Event {
+                            pattern: pattern.id,
+                            row: row.row,
+                            field: FieldId::new("effects"),
+                        }),
+                    );
+                }
+                previous_column = Some(effect.column);
+            }
+        }
+    }
+}
+
+fn validate_note(
+    diagnostics: &mut Vec<Diagnostic>,
+    pattern: &Pattern,
+    row: crate::ids::RowIndex,
+    value: &NoteValue,
+) {
+    let location = Some(ProjectLocation::Event {
+        pattern: pattern.id,
+        row,
+        field: FieldId::new("note"),
+    });
+    match value {
+        NoteValue::Chromatic { midi } => {
+            if !matches!(
+                pattern.channel,
+                Channel::Pulse1 | Channel::Pulse2 | Channel::Triangle
+            ) {
+                push(
+                    diagnostics,
+                    "DOMAIN-NOTE-CHANNEL",
+                    Severity::Error,
+                    "chromatic notes are valid only on pulse and triangle channels",
+                    location.clone(),
+                );
+            }
+            if midi.0 > 127 {
+                push(
+                    diagnostics,
+                    "DOMAIN-NOTE-RANGE",
+                    Severity::Error,
+                    format!("MIDI note {} is outside 0..=127", midi.0),
+                    location,
+                );
+            }
+        }
+        NoteValue::Noise { period } => {
+            if pattern.channel != Channel::Noise {
+                push(
+                    diagnostics,
+                    "DOMAIN-NOTE-CHANNEL",
+                    Severity::Error,
+                    "noise notes are valid only on the noise channel",
+                    location.clone(),
+                );
+            }
+            validate_period_index(diagnostics, *period, location);
+        }
+        NoteValue::Dmc { rate } => {
+            if pattern.channel != Channel::Dmc {
+                push(
+                    diagnostics,
+                    "DOMAIN-NOTE-CHANNEL",
+                    Severity::Error,
+                    "DMC notes are valid only on the DMC channel",
+                    location.clone(),
+                );
+            }
+            validate_period_index(diagnostics, *rate, location);
+        }
+        NoteValue::Cut | NoteValue::Release => {}
+    }
+}
+
+fn validate_period_index(
+    diagnostics: &mut Vec<Diagnostic>,
+    index: PeriodIndex,
+    location: Option<ProjectLocation>,
+) {
+    if index.0 > 15 {
+        push(
+            diagnostics,
+            "DOMAIN-PERIOD-RANGE",
+            Severity::Error,
+            format!("period index {} is outside 0..=15", index.0),
+            location,
+        );
+    }
+}
+
+fn validate_instruments(
+    diagnostics: &mut Vec<Diagnostic>,
+    project: &Project,
+    samples: &BTreeMap<SampleId, &DmcSample>,
+) {
+    for instrument in &project.instruments {
+        let location = Some(ProjectLocation::Instrument {
+            instrument: instrument.id,
+        });
+        match &instrument.parameters {
+            InstrumentParameters::Pulse { instrument: pulse } => {
+                if pulse.duty.0 > 3 {
+                    push(
+                        diagnostics,
+                        "DOMAIN-INSTRUMENT-DUTY",
+                        Severity::Error,
+                        format!("pulse duty {} is outside 0..=3", pulse.duty.0),
+                        location.clone(),
+                    );
+                }
+                match &pulse.volume_mode {
+                    crate::instrument::PulseVolumeMode::Constant { volume } => {
+                        validate_volume(
+                            diagnostics,
+                            *volume,
+                            "pulse constant volume",
+                            location.clone(),
+                        );
+                    }
+                    crate::instrument::PulseVolumeMode::HardwareEnvelope { settings } => {
+                        validate_envelope(diagnostics, settings.period, location.clone());
+                    }
+                    crate::instrument::PulseVolumeMode::DriverSequence => {}
+                }
+                if let Some(sweep) = &pulse.sweep {
+                    if sweep.period > 7 {
+                        push(
+                            diagnostics,
+                            "DOMAIN-INSTRUMENT-SWEEP",
+                            Severity::Error,
+                            "sweep period is outside 0..=7",
+                            location.clone(),
+                        );
+                    }
+                    if sweep.shift > 7 {
+                        push(
+                            diagnostics,
+                            "DOMAIN-INSTRUMENT-SWEEP",
+                            Severity::Error,
+                            "sweep shift is outside 0..=7",
+                            location.clone(),
+                        );
+                    }
+                }
+                validate_length(diagnostics, &pulse.length, location.clone());
+            }
+            InstrumentParameters::Triangle {
+                instrument: triangle,
+            } => {
+                if triangle.linear_counter > 127 {
+                    push(
+                        diagnostics,
+                        "DOMAIN-INSTRUMENT-TRIANGLE",
+                        Severity::Error,
+                        "triangle linear counter is outside 0..=127",
+                        location.clone(),
+                    );
+                }
+                validate_length(diagnostics, &triangle.length, location.clone());
+            }
+            InstrumentParameters::Noise { instrument: noise } => {
+                match &noise.volume_mode {
+                    crate::instrument::NoiseVolumeMode::Constant { volume } => {
+                        validate_volume(
+                            diagnostics,
+                            *volume,
+                            "noise constant volume",
+                            location.clone(),
+                        );
+                    }
+                    crate::instrument::NoiseVolumeMode::HardwareEnvelope { settings } => {
+                        validate_envelope(diagnostics, settings.period, location.clone());
+                    }
+                    crate::instrument::NoiseVolumeMode::DriverSequence => {}
+                }
+                validate_length(diagnostics, &noise.length, location.clone());
+            }
+            InstrumentParameters::Dmc { instrument: dmc } => {
+                if !samples.contains_key(&dmc.sample) {
+                    push(
+                        diagnostics,
+                        "DOMAIN-INSTRUMENT-SAMPLE-MISSING",
+                        Severity::Error,
+                        format!("DMC sample {} does not exist", dmc.sample.0),
+                        location.clone(),
+                    );
+                }
+                if let Some(output) = dmc.initial_output
+                    && output > 127
+                {
+                    push(
+                        diagnostics,
+                        "DOMAIN-INSTRUMENT-DMC-OUTPUT",
+                        Severity::Error,
+                        "DMC initial output is outside 0..=127",
+                        location.clone(),
+                    );
+                }
+            }
+        }
+        validate_sequences(diagnostics, &instrument.sequences, location);
+    }
+}
+
+fn validate_volume(
+    diagnostics: &mut Vec<Diagnostic>,
+    volume: u8,
+    label: &str,
+    location: Option<ProjectLocation>,
+) {
+    if volume > 15 {
+        push(
+            diagnostics,
+            "DOMAIN-INSTRUMENT-VOLUME",
+            Severity::Error,
+            format!("{label} is outside 0..=15"),
+            location,
+        );
+    }
+}
+
+fn validate_envelope(
+    diagnostics: &mut Vec<Diagnostic>,
+    period: u8,
+    location: Option<ProjectLocation>,
+) {
+    if period > 15 {
+        push(
+            diagnostics,
+            "DOMAIN-INSTRUMENT-ENVELOPE",
+            Severity::Error,
+            "envelope period is outside 0..=15",
+            location,
+        );
+    }
+}
+
+fn validate_length(
+    diagnostics: &mut Vec<Diagnostic>,
+    length: &LengthPolicy,
+    location: Option<ProjectLocation>,
+) {
+    if let Some(index) = length.index
+        && index > 31
+    {
+        push(
+            diagnostics,
+            "DOMAIN-INSTRUMENT-LENGTH",
+            Severity::Error,
+            "length index is outside 0..=31",
+            location,
+        );
+    }
+}
+
+fn validate_sequences(
+    diagnostics: &mut Vec<Diagnostic>,
+    sequences: &InstrumentSequences,
+    location: Option<ProjectLocation>,
+) {
+    validate_macro(diagnostics, &sequences.volume, location.clone());
+    validate_macro(diagnostics, &sequences.duty, location.clone());
+    validate_macro(diagnostics, &sequences.arpeggio, location.clone());
+    validate_macro(diagnostics, &sequences.pitch, location);
+}
+
+fn validate_macro<T>(
+    diagnostics: &mut Vec<Diagnostic>,
+    sequence: &Option<crate::instrument::MacroSequence<T>>,
+    location: Option<ProjectLocation>,
+) {
+    let Some(sequence) = sequence else {
+        return;
+    };
+    if sequence.speed_ticks == 0 {
+        push(
+            diagnostics,
+            "DOMAIN-INSTRUMENT-SEQUENCE",
+            Severity::Error,
+            "macro sequence speed must be greater than zero",
+            location.clone(),
+        );
+    }
+    for (label, point) in [
+        ("loop", sequence.loop_point),
+        ("release", sequence.release_point),
+    ] {
+        if let Some(point) = point
+            && point as usize >= sequence.steps.len()
+        {
+            push(
+                diagnostics,
+                "DOMAIN-INSTRUMENT-SEQUENCE",
+                Severity::Error,
+                format!("{label} point {point} is outside the macro sequence"),
+                location.clone(),
+            );
+        }
+    }
+}
+
+fn validate_samples(diagnostics: &mut Vec<Diagnostic>, project: &Project) {
+    for sample in &project.samples {
+        let location = Some(ProjectLocation::Sample { sample: sample.id });
+        if sample.source.path.is_empty() {
+            push(
+                diagnostics,
+                "DOMAIN-SAMPLE-PATH",
+                Severity::Error,
+                "sample source path must not be empty",
+                location.clone(),
+            );
+        }
+        if !is_sha256_hex(&sample.source.sha256) {
+            push(
+                diagnostics,
+                "DOMAIN-SAMPLE-HASH",
+                Severity::Error,
+                "sample source SHA-256 must be 64 hexadecimal characters",
+                location.clone(),
+            );
+        }
+        if sample.variants.is_empty() {
+            push(
+                diagnostics,
+                "DOMAIN-SAMPLE-VARIANT-MISSING",
+                Severity::Error,
+                "a DMC sample requires at least one converted variant",
+                location.clone(),
+            );
+        }
+
+        let mut regions = BTreeSet::new();
+        for variant in &sample.variants {
+            if !regions.insert(variant.conversion.region) {
+                push(
+                    diagnostics,
+                    "DOMAIN-SAMPLE-REGION-DUPLICATE",
+                    Severity::Error,
+                    "a DMC sample may have at most one variant per region",
+                    location.clone(),
+                );
+            }
+            if !is_sha256_hex(&variant.converted.sha256) {
+                push(
+                    diagnostics,
+                    "DOMAIN-SAMPLE-HASH",
+                    Severity::Error,
+                    "converted sample SHA-256 must be 64 hexadecimal characters",
+                    location.clone(),
+                );
+            }
+            if variant.converted.path.is_empty() {
+                push(
+                    diagnostics,
+                    "DOMAIN-SAMPLE-PATH",
+                    Severity::Error,
+                    "converted sample path must not be empty",
+                    location.clone(),
+                );
+            }
+            let byte_len = variant.converted.byte_len;
+            if !(1..=4081).contains(&byte_len) || (byte_len - 1) % 16 != 0 {
+                push(
+                    diagnostics,
+                    "DOMAIN-SAMPLE-LENGTH",
+                    Severity::Error,
+                    format!(
+                        "converted DMC length {byte_len} is not a legal 16L+1 value in 1..=4081"
+                    ),
+                    location.clone(),
+                );
+            }
+            if variant.conversion.target_rate_index.0 > 15 {
+                push(
+                    diagnostics,
+                    "DOMAIN-SAMPLE-RATE",
+                    Severity::Error,
+                    "DMC rate index is outside 0..=15",
+                    location.clone(),
+                );
+            }
+            if variant.conversion.initial_delta > 127 {
+                push(
+                    diagnostics,
+                    "DOMAIN-SAMPLE-DELTA",
+                    Severity::Error,
+                    "DMC initial delta is outside 0..=127",
+                    location.clone(),
+                );
+            }
+            for placement in &variant.placements {
+                let address = placement.cpu_address;
+                if !(0xC000..=0xFFC0).contains(&address) || (address - 0xC000) % 64 != 0 {
+                    push(
+                        diagnostics,
+                        "DOMAIN-SAMPLE-PLACEMENT",
+                        Severity::Error,
+                        format!(
+                            "DMC CPU address ${address:04X} must be 64-byte aligned in $C000..=$FFC0"
+                        ),
+                        location.clone(),
+                    );
+                }
+            }
+        }
+    }
+}
+
+fn validate_songs(
+    diagnostics: &mut Vec<Diagnostic>,
+    project: &Project,
+    patterns: &BTreeMap<PatternId, &Pattern>,
+) {
+    for song in &project.songs {
+        if song.timing.ticks_per_row.is_empty() {
+            push(
+                diagnostics,
+                "DOMAIN-TIMING-GROOVE-EMPTY",
+                Severity::Error,
+                "ticks_per_row must contain at least one groove entry",
+                Some(ProjectLocation::Song { song: song.id }),
+            );
+        }
+        if song.timing.ticks_per_row.contains(&0) {
+            push(
+                diagnostics,
+                "DOMAIN-TIMING-GROOVE-ZERO",
+                Severity::Error,
+                "ticks_per_row entries must be greater than zero",
+                Some(ProjectLocation::Song { song: song.id }),
+            );
+        }
+        if song.timing.rows_per_beat == 0 {
+            push(
+                diagnostics,
+                "DOMAIN-TIMING-ROWS-PER-BEAT",
+                Severity::Error,
+                "rows_per_beat must be greater than zero",
+                Some(ProjectLocation::Song { song: song.id }),
+            );
+        }
+        if song.sections.is_empty() {
+            push(
+                diagnostics,
+                "DOMAIN-SONG-SECTIONS-EMPTY",
+                Severity::Warning,
+                "song has no sections yet",
+                Some(ProjectLocation::Song { song: song.id }),
+            );
+        }
+
+        let mut total_orders = 0u32;
+        for section in &song.sections {
+            if section.orders.is_empty() {
+                push(
+                    diagnostics,
+                    "DOMAIN-SECTION-ORDERS-EMPTY",
+                    Severity::Warning,
+                    "section has no order rows yet",
+                    Some(ProjectLocation::Section {
+                        song: song.id,
+                        section: section.id,
+                    }),
+                );
+            }
+            for (order_index, order) in section.orders.iter().enumerate() {
+                total_orders = total_orders.saturating_add(1);
+                if order.row_count == 0 || order.row_count > MAX_PATTERN_ROWS {
+                    push(
+                        diagnostics,
+                        "DOMAIN-ORDER-LENGTH",
+                        Severity::Error,
+                        format!(
+                            "order row length {} is outside 1..={}",
+                            order.row_count, MAX_PATTERN_ROWS
+                        ),
+                        Some(ProjectLocation::Section {
+                            song: song.id,
+                            section: section.id,
+                        }),
+                    );
+                }
+                for (channel_index, cell) in order.cells.iter().enumerate() {
+                    let Some(pattern_id) = cell else {
+                        continue;
+                    };
+                    let Some(channel) = Channel::from_index(channel_index) else {
+                        continue;
+                    };
+                    let location = ProjectLocation::Cell {
+                        song: song.id,
+                        section: section.id,
+                        order: order_index as u32,
+                        channel,
+                    };
+                    match patterns.get(pattern_id) {
+                        None => push(
+                            diagnostics,
+                            "DOMAIN-ORDER-PATTERN-MISSING",
+                            Severity::Error,
+                            format!("pattern {} does not exist", pattern_id.0),
+                            Some(location),
+                        ),
+                        Some(pattern) if pattern.channel != channel => push(
+                            diagnostics,
+                            "DOMAIN-ORDER-PATTERN-CHANNEL",
+                            Severity::Error,
+                            format!(
+                                "pattern {} is for {} but is placed on {}",
+                                pattern_id.0, pattern.channel, channel
+                            ),
+                            Some(location),
+                        ),
+                        Some(pattern) if pattern.row_count > order.row_count => push(
+                            diagnostics,
+                            "DOMAIN-ORDER-PATTERN-TRUNCATED",
+                            Severity::Warning,
+                            format!(
+                                "pattern {} is longer than the {}-row order cell and will be truncated",
+                                pattern_id.0, order.row_count
+                            ),
+                            Some(location),
+                        ),
+                        Some(_) => {}
+                    }
+                }
+            }
+        }
+        if total_orders > MAX_ORDERS_PER_SONG {
+            push(
+                diagnostics,
+                "DOMAIN-SONG-ORDER-LIMIT",
+                Severity::Error,
+                format!("song has {total_orders} orders; maximum is {MAX_ORDERS_PER_SONG}"),
+                Some(ProjectLocation::Song { song: song.id }),
+            );
+        }
+
+        for loop_point in &song.loops {
+            validate_loop_point(diagnostics, song, loop_point);
+        }
+    }
+}
+
+fn validate_loop_point(
+    diagnostics: &mut Vec<Diagnostic>,
+    song: &crate::song::Song,
+    loop_point: &crate::song::LoopPoint,
+) {
+    let target = loop_point.target;
+    let location = Some(ProjectLocation::Song { song: song.id });
+    let Some(section) = song
+        .sections
+        .iter()
+        .find(|section| section.id == target.section)
+    else {
+        push(
+            diagnostics,
+            "DOMAIN-LOOP-SECTION-MISSING",
+            Severity::Error,
+            format!("loop target section {} does not exist", target.section.0),
+            location.clone(),
+        );
+        return;
+    };
+    let Some(order) = section.orders.get(target.order as usize) else {
+        push(
+            diagnostics,
+            "DOMAIN-LOOP-ORDER-MISSING",
+            Severity::Error,
+            format!("loop target order {} does not exist", target.order),
+            location.clone(),
+        );
+        return;
+    };
+    if target.row.0 >= order.row_count {
+        push(
+            diagnostics,
+            "DOMAIN-LOOP-ROW-MISSING",
+            Severity::Error,
+            format!(
+                "loop target row {} is outside the {}-row order",
+                target.row.0, order.row_count
+            ),
+            location.clone(),
+        );
+    }
+    match &loop_point.scope {
+        crate::song::LoopScope::Song => {}
+        crate::song::LoopScope::Section { section: scope } if *scope != target.section => {
+            push(
+                diagnostics,
+                "DOMAIN-LOOP-SCOPE",
+                Severity::Error,
+                "section loop target must be inside the declared section",
+                location,
+            );
+        }
+        crate::song::LoopScope::Order {
+            section: scope_section,
+            order: scope_order,
+        } if *scope_section != target.section || *scope_order != target.order => {
+            push(
+                diagnostics,
+                "DOMAIN-LOOP-SCOPE",
+                Severity::Error,
+                "order loop target must be inside the declared order",
+                location,
+            );
+        }
+        _ => {}
+    }
+}
+
+fn validate_suppressions(diagnostics: &mut Vec<Diagnostic>, project: &Project) {
+    for suppression in &project.validation.suppressions {
+        validate_suppression(diagnostics, suppression);
+    }
+}
+
+fn validate_suppression(diagnostics: &mut Vec<Diagnostic>, suppression: &WarningSuppression) {
+    if suppression.reason.trim().is_empty() {
+        push(
+            diagnostics,
+            "DOMAIN-SUPPRESSION-REASON",
+            Severity::Error,
+            "warning suppressions require a nonempty reason",
+            None,
+        );
+    }
+}
+
+fn is_sha256_hex(value: &str) -> bool {
+    value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+fn push(
+    diagnostics: &mut Vec<Diagnostic>,
+    rule_id: &str,
+    severity: Severity,
+    message: impl Into<String>,
+    location: Option<ProjectLocation>,
+) {
+    diagnostics.push(Diagnostic {
+        rule_id: RuleId::new(rule_id),
+        severity,
+        layer: RuleLayer::Integrity,
+        stage: AnalysisStage::SchemaReference,
+        message: message.into(),
+        location,
+    });
+}
