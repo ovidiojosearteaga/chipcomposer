@@ -21,10 +21,10 @@
 - **FR-SONG-001:** A project SHALL contain one or more songs so that multi-song NSF export is representable. A new project contains one song.
 - **FR-SONG-002:** A song SHALL contain an ordered list of named sections. Built-in labels include Intro, Verse, Chorus, Bridge, and Outro; users may rename, recolor, reorder, duplicate, insert, and delete sections.
 - **FR-SONG-003:** A section SHALL contain one or more order rows. Each order row references a channel pattern independently for each of the five channels, enabling per-channel pattern reuse.
-- **FR-SONG-004:** Pattern references SHALL be copy-on-edit by explicit user choice. “Duplicate pattern” creates independent content; editing an ordinary reused reference updates all uses and the UI makes that fact visible.
+- **FR-SONG-004:** Pattern references SHALL share content by default: editing a reused pattern updates all its uses and the UI makes that fact visible. “Duplicate pattern” creates independent content. A “duplicate before edit” action, if offered, SHALL be explicit and SHALL NOT silently perform copy-on-write.
 - **FR-SONG-005:** Each order row SHALL have a declared row count. Events beyond a referenced pattern's own length are empty; events beyond the order-row length are invalid rather than silently played.
-- **FR-SONG-006:** A song SHALL support a song loop target and section/order loop points. Loop targets must resolve to existing positions; playback must not create an unbounded UI event stream.
-- **FR-SONG-007:** Song timing SHALL use explicit ticks per row or a finite groove of ticks per row, rows per beat, and a refresh/timing profile. The UI SHALL derive nominal BPM and show when requested BPM is not exact.
+- **FR-SONG-006:** A song SHALL support a song loop target and section/order loop points. Each target must resolve inside its declared scope; at coincident boundaries, Order takes precedence over Section, which takes precedence over Song. Playback must not create an unbounded UI event stream.
+- **FR-SONG-007:** Song timing SHALL use explicit ticks per row or a finite groove of ticks per row, rows per beat, and a refresh/timing profile. Groove phase SHALL be indexed by the absolute song-row ordinal across section/order boundaries; seek and loop-back SHALL derive phase from the destination position. The UI SHALL derive nominal BPM and show when requested BPM is not exact.
 - **FR-SONG-008:** The UI SHALL support play, pause, stop, loop-pattern, loop-section, follow-playhead, previous/next order, and seek to order/row.
 - **FR-SONG-009:** The arrangement view SHALL show section blocks, order rows, five channel cells, reuse counts, loop markers, and validation badges.
 - **FR-SONG-010:** Section duplication SHALL offer “reuse referenced patterns” and “deep-copy patterns”; neither choice occurs ambiguously.
@@ -34,7 +34,8 @@
 1. Reusing one pattern in two sections and editing it changes both; duplicating it first changes only the requested reference.
 2. Seeking to any valid order/row produces the same following register timeline as playing to that position from a defined seek state, subject to documented channel-reconstruction rules.
 3. A groove such as `[6, 6, 4, 4]` repeats deterministically and displays its effective BPM separately from its tick pattern.
-4. Deleting a section either remaps affected loops using an explicit dialog or is rejected; no dangling reference is saved.
+4. The same arrangement position uses the same groove phase when reached by linear playback, seek, or a loop-back.
+5. Deleting a section either remaps affected loops using an explicit dialog or is rejected; no dangling reference is saved.
 
 **Open precision rule:** arbitrary seek cannot reconstruct every prior free-running LFSR/DMC state without simulating history. The seek contract in [API Contracts](16-api-contracts.md) defines deterministic reset/reconstruction behavior and exposes any audible difference.
 
@@ -62,7 +63,7 @@
 ### 3.3 Acceptance criteria
 
 - A 64-row pattern can be entered, selected, copied, resized, undone, and redone entirely by keyboard.
-- An invalid effect operand identifies its exact channel/row/column and does not reach the APU as an arbitrary accidental write in Strict Hardware mode.
+- An invalid effect operand identifies its exact channel/row/column and does not reach the APU as an arbitrary accidental write in Strict Target mode.
 - Scrolling uses visible-row virtualization; display cost is not proportional to total project rows.
 
 ## 4. Hardware-aware piano roll
@@ -136,8 +137,8 @@ The assistant is deterministic and non-generative in its first version. It sorts
 ## 7. Hardware Compatibility Analyzer
 
 - **FR-VAL-001:** Rules SHALL be pure, stable-ID, unit-tested functions wherever possible, with provenance links to [Hardware Research](01-hardware-research.md) or a driver contract.
-- **FR-VAL-002:** Composer mode SHALL permit explicitly marked strict-incompatible experiments while displaying errors/warnings; it SHALL NOT falsely mark the project strict-compatible. Export eligibility is governed separately by the enumerated waiver/loss policy.
-- **FR-VAL-003:** Strict Hardware mode SHALL reject edits that cannot be represented by the selected hardware and driver, or return them as transactional validation failures before commit.
+- **FR-VAL-002:** Composer mode SHALL permit explicitly marked target-incompatible experiments while displaying errors/warnings; it SHALL NOT falsely mark the project target-compatible. Export eligibility is governed separately by the enumerated waiver/loss policy.
+- **FR-VAL-003:** Strict Target mode SHALL reject edits that cannot be represented by the selected hardware and driver, or return them as transactional validation failures before commit. Diagnostics SHALL identify whether the constraint is Hardware, Driver, or another layer.
 - **FR-VAL-004:** Validation SHALL include invalid timer/range states, unsupported effect/instrument combinations, channel monophony, counter/length conflicts, DMC address/length/memory limits, unresolved references, timing support, and export-specific constraints.
 - **FR-VAL-005:** DMC analysis SHALL distinguish digital channel behavior, nonlinear mix interaction, DMA-induced driver timing risk, and actual measured/estimated driver cycle budgets.
 - **FR-VAL-006:** Users SHALL filter by severity/channel/section/rule, navigate to the source, inspect documentation, and suppress eligible warnings per project with a recorded reason. Hardware errors cannot be suppressed in strict export.

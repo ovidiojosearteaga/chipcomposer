@@ -1,8 +1,10 @@
 # Native Project and Preset Format
 
 **Status:** proposed  
-**Recommended extension:** `.nesstudio` for projects, `.nesinst` for instrument presets  
+**Recommended extension:** `.chipcomposer` for projects, `.chipinst` for instrument presets  
 **Primary technologies:** Rust, Serde, JSON, ZIP container, SHA-256 asset hashes; TOML only for application configuration.
+
+The earlier planning draft used `.nesstudio`/`.nesinst`, `nes-studio-*` package identifiers, and the `strict_hardware` mode value. Those names were never implemented or released; the pre-implementation format-v1 names are `.chipcomposer`/`.chipinst`, `chipcomposer-*`, and `strict_target`. If prototype data using the former draft names exists, it must be explicitly identified and migrated before format v1 is frozen; no shipped-file compatibility is implied.
 
 ## 1. Requirements and decision
 
@@ -24,7 +26,7 @@ ZIP is a container, not a compatibility promise. No application code, executable
 ## 2. Package layout
 
 ```text
-example.nesstudio  (ZIP)
+example.chipcomposer  (ZIP)
 ├── manifest.json
 ├── project.json
 ├── assets/
@@ -47,14 +49,16 @@ example.nesstudio  (ZIP)
 
 ```json
 {
-  "format": "nes-studio-project",
+  "format": "chipcomposer-project",
   "format_version": 1,
   "minimum_reader_version": 1,
-  "created_by": "nes-studio 0.1.0",
+  "created_by": "ChipComposer 0.1.0",
   "project_file": "project.json",
   "extensions": []
 }
 ```
+
+These are pre-release format-v1 identifiers. The superseded `nes-studio-project`/`.nesstudio` and `nes-studio-instrument`/`.nesinst` names in the earlier planning draft were never released; see the migration note above.
 
 - `format` rejects unrelated ZIP/JSON files.
 - `format_version` is an integer schema generation. Breaking structural/semantic changes increment it.
@@ -75,8 +79,8 @@ The top level contains `Project` from [Domain Model](07-domain-model.md), with s
   "patterns": [],
   "instruments": [],
   "samples": [],
-  "export": { "driver": { "id": "famistudio", "version": "<pinned-engine-source-revision>" } },
-  "validation": { "mode": "strict_hardware", "suppressions": [] },
+  "export": { "driver": { "id": "famistudio-sound-engine", "version": "4.5.4+07b8c22c6c84e568ee405301737056fd53998ca5" } },
+  "validation": { "mode": "strict_target", "suppressions": [] },
   "extensions": {},
   "next_id": 100
 }
@@ -125,7 +129,7 @@ bytes → ZIP/path/security checks → manifest/version check → parse old sche
 
 ## 6. Backward compatibility and extensions
 
-`extensions` is a map keyed by namespaced identifiers (for example `org.example.my_tool`). Values are JSON with a size/depth limit. NES Studio preserves extension values on load/save even when it does not interpret them, except when a user explicitly removes the extension or a documented destructive migration makes preservation impossible.
+`extensions` is a map keyed by namespaced identifiers (for example `org.example.my_tool`). Values are JSON with a size/depth limit. ChipComposer preserves extension values on load/save even when it does not interpret them, except when a user explicitly removes the extension or a documented destructive migration makes preservation impossible.
 
 Built-in behavior must not depend on an unknown extension. Strict export reports unsupported extensions only if they claim to affect playback through a declared capability. This prevents arbitrary metadata from blocking export unnecessarily.
 
@@ -168,16 +172,16 @@ Limits are software resource protections and must be configurable only within sa
 4. Preserve previous file as `.bak` according to user preference; failure leaves it intact.
 5. Update “saved revision” only after replacement succeeds.
 
-Autosave writes `<project>.recovery/<generation>.nesstudio` or a managed recovery directory, never the user's primary file. Recovery includes base project revision, timestamp, format version, and content hash. Save cancellation does not expose a partial target.
+Autosave writes `<project>.recovery/<generation>.chipcomposer` or a managed recovery directory, never the user's primary file. Recovery includes base project revision, timestamp, format version, and content hash. Save cancellation does not expose a partial target.
 
 Large source assets make every full-package save potentially expensive. Phase 1 should benchmark whole-package writes. If unacceptable, a future content-addressed package/update strategy may be introduced without changing logical JSON semantics; atomicity takes priority over incremental optimization.
 
-## 10. Instrument preset package (`.nesinst`)
+## 10. Instrument preset package (`.chipinst`)
 
 A preset contains:
 
 ```text
-manifest.json       # format "nes-studio-instrument", format/minimum-reader versions
+manifest.json       # format "chipcomposer-instrument", format/minimum-reader versions
 instrument.json    # name, tags, channel, preset metadata, parameters + sequences
 assets/...          # required DMC source/converted data if self-contained
 checksums.sha256
@@ -204,7 +208,7 @@ Device names are hints, not stable hardware IDs. Missing devices do not invalida
 - DMC `.dmc` contains sample bytes only.
 - WAV is rendered audio only.
 
-Only `.nesstudio` is guaranteed to reconstruct the full editable project without loss.
+Only `.chipcomposer` is guaranteed to reconstruct the full editable project without loss.
 
 ## 13. Required format tests
 

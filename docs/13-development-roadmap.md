@@ -36,19 +36,19 @@ Phase numbers denote integration order, not a prohibition on parallel research/p
 ### Tasks
 
 - Approve this hardware/product/architecture blueprint and requirement IDs.
-- Resolve initial OS/hardware reference systems, project license and driver-license compatibility.
+- Resolve initial OS/hardware reference systems, project license and exact FamiStudio engine source/binary notice compatibility. Human approval of distribution terms remains required.
 - Pin compatible Rust dependency tier and workspace/API conventions.
 - Prototype egui virtualized tracker/roll, physical keyboard/focus, docking persistence and AccessKit semantics.
 - Prototype exact-pinned TetaNES APU behind `nes-apu` API; run initial ROM/trace/RT allocation/buffering evaluation.
 - Prove CPAL variable callbacks/formats/device recovery and MIDI timestamp policy.
 - Prove bounded `rtrb` commands and allocation-free snapshot replacement/reclamation.
-- Map a minimal domain fixture to the pinned FamiStudio sound engine; audit source/binary notices, ABI, assembler/build provenance and feature flags.
+- Map a minimal domain fixture to FamiStudio Sound Engine 4.5.4, commit `07b8c22c6c84e568ee405301737056fd53998ca5`; audit source/binary notices, ABI, assembler/build provenance, feature flags, the 17-song/64-instrument default limits, C0–B7 range, and unsupported hardware-sweep semantics.
 - Define accuracy profile, reference ROM/emulator versions, standard/stress fixtures and performance baselines.
 - Freeze project format v1, effect registry contract, driver profile/ABI contract and mock interfaces.
 
 ### Deliverable / exit gate
 
-Approved ADRs and public contracts; GUI and APU spike reports; initial strict driver selected with legal/technical approval; independently reproducible verification harness plan. If TetaNES or FamiStudio fails a gate, record alternative ADR before dependent implementation scales.
+Approved ADRs and public contracts; GUI and APU spike reports; a pinned FamiStudio candidate profile and minimal independent parity fixture; project-owner licensing/notice decision; independently reproducible verification harness plan. The driver remains provisional and strict export blocked until both technical and human gates pass. If TetaNES or FamiStudio fails a gate, record an alternative ADR before dependent implementation scales.
 
 ## 3. Phase 1 — NES Music Domain
 
@@ -224,7 +224,7 @@ Driver mapping/ABI begins Phase 0; full implementation requires stable Phases 3/
 
 - Common staged asynchronous export pipeline, lossless-persistence/Strict/acknowledged-non-strict policies, loss plans, manifests/hashes/receipts/cancellation.
 - WAV master/stems and MIDI loss-report export.
-- FamiStudio driver-data compiler, feature flags and exact pinned binary/source provenance.
+- FamiStudio 4.5.4 driver-data compiler, feature flags and exact pinned binary/source provenance, after Phase 0 target gates pass.
 - NSF1 wrapper/header/banking/metadata/region and independent NSFPlay+second-player verification.
 - Game data/source/linker/symbol/ABI/INTEGRATION manifest and clean example build.
 - No arbitrary ROM patcher. A demo ROM is post-v1 and requires a separate ADR/`DemoRom` export contract rather than being silently included in game integration.

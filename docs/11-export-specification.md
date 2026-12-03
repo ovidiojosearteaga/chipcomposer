@@ -43,7 +43,7 @@ The manifest always contains source format identity (`NesStudioProject { format_
 
 ## 2. Native project export
 
-Native `.nesstudio` is the only lossless editable format. It uses `LosslessPersistence`: integrity errors block, but strict-incompatible Composer values are preserved rather than rejected or lowered. It follows [Project Format](08-project-format.md), including JSON schema, binary source/converted samples, version/migrations and atomic save. “Export project package” may include presets/manifests but must not strip source assets, hardware parameters, or validation preferences/suppressions; a separate manifest can capture the current diagnostic report.
+Native `.chipcomposer` is the only lossless editable format. It uses `LosslessPersistence`: integrity errors block, but Strict Target-incompatible Composer values are preserved rather than rejected or lowered. It follows [Project Format](08-project-format.md), including JSON schema, binary source/converted samples, version/migrations and atomic save. “Export project package” may include presets/manifests but must not strip source assets, hardware parameters, or validation preferences/suppressions; a separate manifest can capture the current diagnostic report.
 
 ## 3. WAV/audio export
 
@@ -68,7 +68,7 @@ Primary references: [NESdev NSF](https://www.nesdev.org/wiki/NSF), [NSF v1.61 sp
 
 ### 4.1 NSF is executable, not just note data
 
-An NSF contains a 128-byte header plus 6502 machine code/music/DMC data. A player maps it, calls `INIT`, then periodically calls `PLAY`. Therefore NES Studio must package an approved target driver/wrapper and compiled data. Serializing domain JSON into an NSF container is not sufficient.
+An NSF contains a 128-byte header plus 6502 machine code/music/DMC data. A player maps it, calls `INIT`, then periodically calls `PLAY`. Therefore ChipComposer must package an approved target driver/wrapper and compiled data. Serializing domain JSON into an NSF container is not sufficient.
 
 ### 4.2 Conservative NSF1 header requirements
 
@@ -122,17 +122,20 @@ optional: song.driver-map.json / symbols for diagnostics
 
 ### 5.1 Provisional initial driver
 
-Use the **FamiStudio Sound Engine**, exact pinned revision, as the first strict target after a Phase 0 mapping gate:
+The provisional first target is the **FamiStudio Sound Engine release 4.5.4**, pinned to repository commit `07b8c22c6c84e568ee405301737056fd53998ca5` (`BleuBleu/FamiStudio`, tag `4.5.4`). This is a source candidate, not an accepted production dependency. The pin makes the investigation reproducible; it does not waive the Phase 0 semantic-conformance or human licensing gate.
 
-- mature NSF/ROM and homebrew usage;
-- base APU plus music/SFX, region and DMC banking support;
-- CA65/CC65, NESASM, ASM6, SDAS and C binding ecosystem;
-- compile-time features can be tailored to RAM/ROM/cycles;
-- MIT repository and specific permissive engine source notice.
+The upstream documentation describes these relevant capabilities/limits:
 
-References: [official engine documentation](https://famistudio.org/doc/soundengine), [source](https://github.com/BleuBleu/FamiStudio/blob/master/SoundEngine/famistudio_ca65.s), [root license](https://github.com/BleuBleu/FamiStudio/blob/master/LICENSE).
+- Base APU channels, with DPCM support enabled through configuration; NTSC/PAL and DPCM-bank support are feature/configuration choices.
+- The default export limits are 17 songs and 64 instruments; optional extended-instrument support raises the instrument limit to 256. The documented pitch range is C0–B7. These are driver limits, not APU limits.
+- FamiTracker and FamiStudio tempo modes are mutually exclusive within one engine build/configuration. The driver update is called once per frame; target timing and tempo mapping must be verified, not inferred from the APU frame counter.
+- Optional features require matching engine build flags. Missing flags can cause BRK/undefined behavior.
+- Hardware sweep is not supported by FamiStudio’s documented import feature set. ChipComposer Strict Target must reject/warn on hardware-sweep-only semantics unless a source-level mapping test proves a faithful representation; do not silently approximate it as equivalent.
+- The upstream sound-engine source header states: “Copying and distribution of this file, with or without modification, are permitted in any medium without royalty provided the copyright notice and this notice are preserved in all source code copies.” This is a separate grant/notice, distinct from the repository’s top-level MIT `LICENSE`. Preserve the exact notice for distributed source; have a human review whether the planned source/binary packaging complies and approve the notice plan.
 
-NES Studio implements its own Rust domain→driver-data compiler. Initially expose only the effect/tempo/instrument subset whose semantics are mapped and tested. Driver ID/version and required feature flags are part of compilation identity. The engine's native ABI is not NSF's INIT ABI; a wrapper adapts them.
+References: [official engine documentation](https://famistudio.org/doc/soundengine/), [official export documentation](https://famistudio.org/doc/export/), [pinned engine source](https://github.com/BleuBleu/FamiStudio/blob/07b8c22c6c84e568ee405301737056fd53998ca5/SoundEngine/famistudio_ca65.s), [repository license](https://github.com/BleuBleu/FamiStudio/blob/07b8c22c6c84e568ee405301737056fd53998ca5/LICENSE), [FamiStudio import documentation (hardware sweep limitations)](https://famistudio.org/doc/import/).
+
+ChipComposer’s Rust exporter must generate the driver’s native song-data representation and required feature configuration from its own domain. No stable external, driver-neutral binary data ABI is assumed. The first implementation gate must produce one minimal base-APU song, build/package the pinned driver with explicit configuration, execute it in an independent player, and compare the documented strict subset against the direct engine. Until that fixture passes and a capability profile is approved, the driver remains provisional and strict NSF/game export is not production-ready. Driver ID, commit, configuration hash, required feature flags, and binary hash are part of compilation/export identity. The engine’s native initialization ABI is not NSF’s INIT ABI; the wrapper adapts them.
 
 ### 5.2 Alternatives and constraints
 
@@ -146,6 +149,16 @@ NES Studio implements its own Rust domain→driver-data compiler. Initially expo
 FamiTracker/0CC GPL source is not copied into a permissive runtime by default. The exact vendored driver revision, binary build provenance, notices and license inventory accompany distributed artifacts. A CA65 or other assembler is build tooling; NSF export can use verified prebuilt driver/wrapper objects so composers do not need assembler installation. Game-source export states its toolchain requirement.
 
 ### 5.3 Required driver profile
+
+The initial FamiStudio candidate profile SHALL explicitly record at least:
+
+- driver ID `famistudio-sound-engine`, source tag/commit above, assembler version, binary hash, and per-file license/notice provenance;
+- base-APU-only configuration for v1; PAL/NTSC selection, DPCM configuration, and the exact supported tempo mode;
+- 17-song/64-instrument defaults and explicit feature-gated extensions; C0–B7 note range;
+- driver feature flags derived from the compiled song; unsupported hardware sweep and unmapped raw-register semantics as Strict Target failures;
+- supported effect/macro semantics, data encoding, init/play/update ABI, DPCM layout/banking, and resource/cycle limits.
+
+These are initial candidate capabilities, not immutable guarantees: the mapping spike and source review must confirm the pinned revision before a profile is marked approved.
 
 Every driver profile declares:
 
@@ -167,7 +180,7 @@ No universal NES driver assumption is permitted.
 
 A real game additionally needs iNES/NES 2.0/mapper layout, reset/NMI/IRQ vectors, console/game loop, native driver ABI, currently mapped song/sample data, and CPU/RAM budgets. Renaming NSF to `.nes` or copying `$5FF8` banking into a game is invalid.
 
-NES Studio exports inputs for a developer-controlled build, not an arbitrary ROM patch:
+ChipComposer exports inputs for a developer-controlled build, not an arbitrary ROM patch:
 
 ```text
 game-export/
@@ -248,7 +261,7 @@ The pre-export loss report includes:
 - tempo/groove/custom refresh approximations and 16-MIDI-channel limit;
 - velocity/volume mapping choices.
 
-MIDI cannot round-trip a NES Studio composition. Native project remains source of truth.
+MIDI cannot round-trip a ChipComposer composition. Native project remains source of truth.
 
 ## 9. Independent verification
 

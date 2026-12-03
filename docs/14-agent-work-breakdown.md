@@ -9,12 +9,12 @@
 |---|---|---|---|
 | Software Architect | Workspace, `docs/06`, `docs/16`, ADRs, integration | Dependency direction, public APIs, effect/driver registry contracts, version/change control | Contract diffs, ADRs, consumer tests, integration reviews |
 | NES Hardware Specialist | `nes-hardware`, `docs/01`, hardware rule metadata | NESdev research, region/tables/registers/timing, provenance and uncertainties, ROM corpus | Cited constants/tests, trace fixtures, accuracy exception register |
-| Audio Engine Developer | `nes-apu`, `nes-audio-output` | APU adaptation/implementation, mixer/resampler, DMC reader/DMA, CPAL stream, RT safety | Headless APU/render tests, RT allocation/deadline reports |
+| Audio Engine Developer | `nes-apu`, `nes-audio-output` | APU adaptation/implementation, mixer and APU-cycle-to-PCM renderer, DMC reader/DMA, CPAL stream, RT safety | Headless APU/render tests, RT allocation/deadline reports |
 | Music Domain Developer | `nes-domain` | Entities/commands/undo, project/preset codec/migrations, static validation, fixtures | Public domain API, canonical packages, property/round-trip tests |
 | Sequencer/Engine Developer | `nes-engine` | Domain compiler, effects/macros/timing/transport/seek, snapshots, headless `EngineContext`, mock/real controllers, offline renderer | CompiledSong fixtures, register timelines, mock engine, integration tests |
-| Desktop UI Developer | `nes-studio-gui` | egui workspace, tracker/roll/arrangement/instruments/sample/analysis/export views, accessibility | Virtualized accessible UI, keyboard workflows, mock-driven tests |
+| Desktop UI Developer | `chipcomposer-gui` | egui workspace, tracker/roll/arrangement/instruments/sample/analysis/export views, accessibility | Virtualized accessible UI, keyboard workflows, mock-driven tests |
 | MIDI Integration Developer | `nes-midi` and app routing adapter | Discovery/connect/hotplug, timestamp/enqueue, mapping/monitor/recording/quantization support | MIDI mock, timestamp policy, lifecycle/latency tests |
-| Export/Driver Developer | `nes-export`, `driver/` packaging | Accountable for headless WAV/resampling/DPCM conversion plus Rust driver-data compiler, NSF/WAV/MIDI/DMC/game exports, driver ABI/feature flags, manifests | Deterministic converter fixtures, pinned driver provenance, clean-build example, independent verification reports |
+| Export/Driver Developer | `nes-export`, `driver/` packaging | Accountable for WAV file encoding and source-WAV-to-DPCM resampling/conversion plus Rust driver-data compiler, NSF/WAV/MIDI/DMC/game exports, driver ABI/feature flags, manifests; profile candidate is FamiStudio Sound Engine 4.5.4 at commit `07b8c22c6c84e568ee405301737056fd53998ca5` | Deterministic converter fixtures, pinned driver provenance/notice inventory, clean-build example, independent verification reports |
 | QA / Audio Validation Engineer | `verification`, CI/performance tests | ROM/reference/PCM comparisons, RT guard/soak, export matrix, platform/device/accessibility validation | Versioned corpus, release gates, discrepancy triage |
 
 The sequencer role is separated from the brief's general audio role because it is the main integration point; one person/agent may hold both roles only if workload allows without merging APU and musical semantics.
@@ -29,7 +29,7 @@ nes-engine         Sequencer/Engine Developer
 nes-audio-output   Audio Engine Developer
 nes-midi           MIDI Developer
 nes-export         Export/Driver Developer
-nes-studio-gui     Desktop UI Developer
+chipcomposer-gui   Desktop UI Developer
 driver/            Export/Driver Developer (target assembly only)
 verification/      QA Engineer (fixture provenance jointly reviewed by Hardware)
 docs/contracts     Software Architect (domain experts review their sections)
@@ -80,7 +80,7 @@ Small cross-cutting edits use an explicit change request and owner review. Gener
 3. Audio Developer: APU candidate behind approved register/cycle API.
 4. UI Developer: virtualized tracker/roll/docking/accessibility against mocks.
 5. MIDI Developer: device/mock adapter and timestamp experiments.
-6. Export Developer: FamiStudio mapping/ABI/license/prebuilt provenance proof, not a competing domain schema.
+6. Export Developer: FamiStudio 4.5.4 mapping/ABI/license-notice/prebuilt provenance proof, not a competing domain schema or approved production dependency until its gate passes.
 7. Engine Developer: scheduler/effect runtime against hand-written trace fixtures until domain/APU APIs merge.
 
 No two agents should implement timer tables, effect semantics, project schema or driver feature detection independently.
@@ -161,7 +161,7 @@ An agent receiving an ambiguous shared contract stops at its boundary and reques
 ## 8. Conflict prevention rules
 
 1. Only Architect merges contract-breaking changes, with an ADR and all affected owner reviews.
-2. Domain events do not acquire GUI fields; GUI view models stay in `nes-studio-gui`.
+2. Domain events do not acquire GUI fields; GUI view models stay in `chipcomposer-gui`.
 3. APU does not import domain notes/instruments; engine performs translation.
 4. GUI and exporter call the same compiler/validator; neither reimplements effect behavior.
 5. Hardware constants live in `nes-hardware`; driver constants in versioned driver profiles.

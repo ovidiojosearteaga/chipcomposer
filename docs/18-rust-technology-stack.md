@@ -17,7 +17,7 @@
 | RT communication | `rtrb` SPSC + atomics/latest-value slots | Bounded wait-free RT queues | Exactly one producer/consumer per queue; no contained-type drops in RT |
 | Background jobs | `crossbeam-channel` bounded channels | Compile/export/I/O workers | Not used as an RT guarantee |
 | Serialization | Serde + `serde_json`, `toml` | Project JSON and settings TOML | Versioned schemas/migrations; canonical map ordering |
-| Package/assets | `zip`, `sha2` | `.nesstudio` container and SHA-256 asset integrity | Path/bomb/resource validation mandatory |
+| Package/assets | `zip`, `sha2` | `.chipcomposer` container and SHA-256 asset integrity | Path/bomb/resource validation mandatory |
 | WAV | `hound` | WAV import/export integer/float PCM | Small Rust library; finalize errors checked |
 | Errors | `thiserror`; `anyhow` only at executable boundary | Typed recoverable errors | No user-input panics |
 | Tests | `cargo test`, `proptest`, `egui_kittest` | Unit/integration/property/UI semantics | Hardware ROMs/traces are versioned fixtures |
@@ -104,7 +104,7 @@ Rules:
 - **postcard:** optional short-lived internal binary data only; non-self-describing schema makes it unsuitable as sole long-term project format.
 - **rkyv:** not v1; zero-copy archives add schema/validation/unsafe scrutiny without measured need.
 - **thiserror:** narrow crate errors; `anyhow` may add context at the executable boundary without replacing typed public errors.
-- **hound:** PCM WAV input/output. Versioned resampling/DPCM conversion remains NES Studio code or a separately justified Rust DSP dependency.
+- **hound:** PCM WAV input/output. APU-cycle-to-PCM rendering is owned by `nes-apu`/`nes-engine`; versioned source-WAV-to-DPCM resampling/conversion is owned by ChipComposer's `nes-export` crate.
 
 ## 7. Testing tools
 
@@ -136,7 +136,7 @@ Reference [MesenCE](https://github.com/nesdev-org/MesenCE) is C++/GPL-3.0 and re
 
 ## 9. Target 6502 and external tooling boundary
 
-NSF/game artifacts need 6502 machine code. This is target runtime, not desktop application implementation. The provisional initial runtime is the [FamiStudio sound engine](https://famistudio.org/doc/soundengine), with exact source revision/notices and a constrained NES Studio driver profile. A CA65/other assembler may be build tooling if required; generated export does not require an assembler on a composer's machine when verified prebuilt binaries are packaged. Game-source export documents the assembler requirement.
+NSF/game artifacts need 6502 machine code. This is target runtime, not desktop application implementation. The provisional initial runtime is the [FamiStudio Sound Engine release 4.5.4](https://github.com/BleuBleu/FamiStudio/tree/07b8c22c6c84e568ee405301737056fd53998ca5), with a constrained ChipComposer driver profile and explicit source notice review. A CA65/other assembler may be build tooling if required; generated export does not require an assembler on a composer's machine when verified prebuilt binaries are packaged. Game-source export documents the assembler requirement. The candidate pin does not imply legal approval or strict-profile acceptance.
 
 No C++ core, C# application, JavaScript frontend, or C++ APU FFI is recommended. External emulators/players execute as independent verification tools with explicit licenses.
 
@@ -148,7 +148,7 @@ No C++ core, C# application, JavaScript frontend, or C++ APU FFI is recommended.
 |---|---|---|
 | CPAL → OS audio backends (WASAPI/CoreAudio/ALSA and optional JACK/PipeWire/ASIO paths) | Cross-platform low-latency device discovery and callback output cannot be implemented portably without OS audio APIs. | Isolated in `nes-audio-output`; no backend pointer/handle enters domain/APU/GUI contracts. Stream callbacks cannot unwind across the backend; owned Rust state has clear lifetime. Prefer maintained safe wrappers, audit backend build/link requirements, and avoid optional native backends unless needed. |
 | `midir` → OS MIDI backends (CoreMIDI/ALSA/WinMM or WinRT/JACK as selected) | MIDI device discovery and timestamped input are OS services; a portable pure-Rust userspace replacement is not technically available. | Isolated in `nes-midi`; backend callbacks only copy/timestamp bounded bytes and never call project/GUI/APU code. Connection/thread affinity and callback lifetime are owned by the adapter. |
-| eframe/winit/wgpu/epaint → OS windowing, GPU and platform libraries | Native desktop windows, input, accessibility and accelerated rendering require platform frameworks/drivers. | Isolated below `nes-studio-gui`; no native window/GPU handles cross domain or audio APIs. Software rendering/fallback and each OS backend are tested. Unsafe third-party internals are dependency-reviewed rather than rewritten in the application. |
+| eframe/winit/wgpu/epaint → OS windowing, GPU and platform libraries | Native desktop windows, input, accessibility and accelerated rendering require platform frameworks/drivers. | Isolated below `chipcomposer-gui`; no native window/GPU handles cross domain or audio APIs. Software rendering/fallback and each OS backend are tested. Unsafe third-party internals are dependency-reviewed rather than rewritten in the application. |
 | CA65 or another assembler, if selected | Produces required 6502 target machine code from approved assembly; it is not a desktop runtime library. | External build-time process with pinned version and reproducible binary hashes. No FFI and no assembler requirement for ordinary NSF export when verified prebuilt target artifacts are packaged. Game-source export documents its toolchain. |
 | MesenCE/NSFPlay/FCEUX/Nintendulator and test-ROM toolchains | Independent verification has more value when the reference is not linked into or implemented by the product under test. | External development/test processes only, with separate licenses/provenance. No C++ objects, FFI, emulator code or GPL reference code enter the Rust application. |
 | Future native codec/DSP library | None approved: WAV/DPCM/rendering needs are covered by Rust code and `hound`. | A new native dependency requires measured benefit, ADR, safe ownership/thread/unwind boundary, license review and a Rust alternative comparison. Default is rejection. |
@@ -165,4 +165,4 @@ All original core crates default to `#![forbid(unsafe_code)]`. Safe wrappers do 
 6. CPAL variable callbacks/formats/device loss are handled; MIDI timestamp policy is measured.
 7. Snapshot replacement/reclamation is allocation-free in RT under queue saturation.
 8. Project-format ZIP security and atomic-save prototypes pass; full codec and sequential migration acceptance is a Phase 1 gate.
-9. FamiStudio engine compiler mapping, exact license notices, memory/ABI and prebuilt-binary provenance are approved.
+9. FamiStudio Sound Engine 4.5.4 at commit `07b8c22c6c84e568ee405301737056fd53998ca5` passes compiler mapping, memory/ABI, feature-flag, and parity gates; exact source/binary notices are inventoried and the project owner approves distribution terms.

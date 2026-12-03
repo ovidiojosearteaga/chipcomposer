@@ -5,11 +5,11 @@
 
 ## 1. Architectural overview
 
-NES Studio is a modular monolith delivered as one desktop application. Headless Rust libraries own hardware, music, sequencing, emulation, and export. Native I/O adapters isolate operating-system audio/MIDI APIs. There is no browser frontend, network service, plugin IPC, or microservice boundary.
+ChipComposer is a modular monolith delivered as one desktop application. Headless Rust libraries own hardware, music, sequencing, emulation, and export. Native I/O adapters isolate operating-system audio/MIDI APIs. There is no browser frontend, network service, plugin IPC, or microservice boundary.
 
 ```mermaid
 flowchart TB
-    subgraph GUI["NES Studio GUI (Rust)"]
+    subgraph GUI["ChipComposer GUI (Rust)"]
         VIEWS[Tracker / Piano roll / Arrangement / Inspectors]
         CTRL[Application controller<br/>commands, undo, selection, jobs]
         VIEWS --> CTRL
@@ -53,25 +53,25 @@ flowchart TB
 
 - **NES Music Domain:** `nes-domain`, supported by `nes-hardware` and its native project codec. Owns musical information and pure validation.
 - **NES Audio Core:** `nes-engine` plus `nes-apu`; `nes-audio-output` is an optional adapter for real-time device output. It sequences and renders without a GUI.
-- **NES Studio GUI:** `nes-studio-gui`, consuming domain/engine APIs and platform adapters. It does not own APU behavior or duplicate validation.
+- **ChipComposer GUI:** `chipcomposer-gui`, consuming domain/engine APIs and platform adapters. It does not own APU behavior or duplicate validation.
 
 ## 2. Workspace and crate responsibilities
 
 The suggested nine tiny crates from the initial brief are consolidated into eight crates with meaningful dependency/platform boundaries. Project serialization remains in the domain because its version/migration logic is inseparable from domain evolution; hardware facts receive a small foundational crate because APU, domain validation, and export all need the same constants.
 
 ```text
-nes-studio/
+chipcomposer/
 ├── Cargo.toml                 # workspace, shared dependencies/profiles
 ├── rust-toolchain.toml
 ├── crates/
 │   ├── nes-hardware/          # regions, clocks, register/timer tables, rule provenance types
 │   ├── nes-domain/            # project model, commands, validation, project/preset codec
-│   ├── nes-apu/               # register-level APU, DMC reader/DMA hooks, mixer, resampler
+│   ├── nes-apu/               # register-level APU, DMC reader/DMA hooks, mixer, APU-cycle-to-PCM renderer
 │   ├── nes-engine/            # domain→timeline compiler, sequencer, transport, offline render
 │   ├── nes-audio-output/      # CPAL adapter, RT handoff and device recovery
 │   ├── nes-midi/              # midir adapter, bounded event capture, mapping types
 │   ├── nes-export/            # WAV/manifest/NSF/game-data/DMC/MIDI exporters
-│   └── nes-studio-gui/        # eframe/egui application and executable
+│   └── chipcomposer-gui/      # eframe/egui application and executable
 ├── driver/                    # target 6502 runtime source/binary and ABI docs; not desktop Rust
 ├── docs/
 └── verification/              # provenance-controlled ROMs/traces/audio fixtures, as licensing permits
@@ -81,12 +81,12 @@ nes-studio/
 |---|---|---|
 | `nes-hardware` | NTSC/PAL constants, period tables, register/value types, hardware rule IDs, profile primitives | GUI, audio devices, Serde project documents, sequencer policy |
 | `nes-domain` | Entities/IDs, edit commands, instrument/effect structural data, shared driver-profile types, project format/migrations, static validation | APU implementation, effect execution algorithms, CPAL, MIDI, GUI |
-| `nes-apu` | APU state, cycle stepping, DMC memory trait, DMA notifications, nonlinear mixer, deterministic output | Domain patterns/songs, GUI, filesystem, device streams |
+| `nes-apu` | APU state, cycle stepping, DMC memory trait, DMA notifications, nonlinear mixer, deterministic mono PCM rendering and band-limiting | Domain patterns/songs, GUI, filesystem, device streams, WAV file I/O, source-WAV-to-DPCM conversion |
 | `nes-engine` | Effect/tick semantics, playback compiler/snapshot, transport, live commands, headless `EngineContext`, offline rendering, engine diagnostics | GUI, OS audio/MIDI, native project UI |
 | `nes-audio-output` | Adapts `nes-engine::EngineContext` to CPAL; stream configuration, RT queue ownership, non-RT snapshot destruction, underrun/device reporting | Domain editing, GUI widgets, offline-renderer ownership |
 | `nes-midi` | Device discovery, callback timestamping/enqueue, input mapping | APU registers, GUI widgets, project serialization |
-| `nes-export` | Headless WAV/resampling/DPCM conversion, export target encoders/layout/manifests, driver packaging, verification adapters | GUI, real-time callback, audio device output |
-| `nes-studio-gui` | Views/view models, selection, undo UI, jobs, workspace, application wiring | Hardware tables, direct register emulation, exporter file layout internals |
+| `nes-export` | Headless WAV file encoding, manifest/NSF/game-data/DMC/MIDI exporters, source-WAV-to-DPCM resampling/conversion, target encoders/layout, driver packaging, verification adapters | GUI, APU-cycle-to-PCM rendering, real-time callback, audio device output |
+| `chipcomposer-gui` | Views/view models, selection, undo UI, jobs, workspace, application wiring | Hardware tables, direct register emulation, exporter file layout internals |
 
 ### Workspace dependency direction
 
@@ -99,7 +99,7 @@ flowchart LR
     O[nes-audio-output]
     M[nes-midi]
     X[nes-export]
-    G[nes-studio-gui]
+    G[chipcomposer-gui]
 
     H --> D
     H --> A
@@ -117,7 +117,7 @@ flowchart LR
     X --> G
 ```
 
-The arrows mean “is depended on by” (for example, `nes-domain` depends on `nes-hardware`). No path leads from a core crate to the GUI. `nes-studio-gui` should normally use `nes-hardware` types re-exported by domain/engine rather than adding another direct dependency. `nes-export` uses the engine's canonical playback compiler so direct render and export share effect/timing semantics.
+The arrows mean “is depended on by” (for example, `nes-domain` depends on `nes-hardware`). No path leads from a core crate to the GUI. `chipcomposer-gui` should normally use `nes-hardware` types re-exported by domain/engine rather than adding another direct dependency. `nes-export` uses the engine's canonical playback compiler so direct render and export share effect/timing semantics.
 
 ## 3. Layer boundaries
 
@@ -199,6 +199,8 @@ A naive `Arc::swap` is not sufficient: dropping the last reference in the callba
 
 Small transport/note commands are fixed-size and contain no paths, strings, vectors, or file handles. Large changes always use prepared snapshot replacement.
 
+On device loss or a negotiated rate/channel change, the control thread pauses at the last acknowledged song position and stops the old stream. Device-specific output conversion is rebuilt off-RT. Resume uses `ResetVoices` at that position unless the active APU provides a complete supported checkpoint; exact oscillator/DMC continuation is not presumed. This is a declared recovery policy, not a document edit or a hidden APU reset.
+
 ## 5. Audio callback contract
 
 The callback MAY:
@@ -241,13 +243,13 @@ Project revision
   → cycle-stamped $4000–$4017 operations
   → APU channel units + frame counter + DMC reader
   → nonlinear mixer
-  → deterministic band-limit/resample/output conversion
-  → CPAL buffer or offline WAV
+  → deterministic APU-cycle-to-mono-PCM rendering/band-limit
+  → CPAL adapter format/channel mapping or offline WAV file encoding
 ```
 
 ### UI event flow
 
-The engine emits bounded `TransportChanged`, `Position`, `VoiceActivity`, `MeterBlock`, `Underrun`, `DeviceChanged`, and `EngineError` events. Position/meters use latest-value atomics or replaceable slots; important errors use a bounded queue with overflow counters. UI polling does not affect engine time.
+The engine emits bounded `TransportChanged`, `Position`, `VoiceActivity`, `MeterBlock`, `Underrun`, `DeviceChanged`, and `EngineError` events. Position/meters use latest-value atomics or replaceable slots; important errors use a bounded queue with overflow counters. UI polling does not affect engine time. The engine's canonical audio blocks are mono signed-16-bit frames; the output adapter alone handles negotiated device channels and sample format.
 
 ## 7. Effects and driver capability registry
 

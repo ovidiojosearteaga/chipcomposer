@@ -5,14 +5,14 @@
 
 ## 1. Summary comparison
 
-| Product | Primary workflow | Verified native/runtime technology | Notable exports | Primary lesson for NES Studio |
+| Product | Primary workflow | Verified native/runtime technology | Notable exports | Primary lesson for ChipComposer |
 |---|---|---|---|---|
 | FamiTracker | Frames/orders + channel patterns + hexadecimal effects | Windows MFC/C++; 6502 CA65 driver; GPL-2.0 source | FTM, NSF, WAV, NES/PRG, BIN, ASM, DMC, text | Precise tracker control and unusually complete low-level export |
 | 0CC-FamiTracker | FamiTracker plus advanced editing/effects/grooves/multichip | Windows MFC C++17; 6502 driver; GPL-2.0 | NSF/NSFe, WAV, NES/PRG/BIN/ASM, text/CSV/JSON | Preview/export parity and advanced editing |
-| FamiStudio | Named patterns + sequencer + graphical piano roll | C#/.NET 8, native support libraries; MIT repository; permissive 6502 engine | NSF/NSFe, WAV/MP3/OGG, ROM/FDS, game assembly, VGM, MIDI, DMC | Best game-integration pipeline and approachable editing |
+| FamiStudio | Named patterns + sequencer + graphical piano roll | C#/.NET 8, native support libraries; MIT application repository; separately noticed permissive 6502 engine source | NSF/NSFe, WAV/MP3/OGG, ROM/FDS, game assembly, VGM, MIDI, DMC | Best game-integration pipeline and approachable editing |
 | DefleMask | Multi-system tracker + independent channel pattern matrix | Current core source/language not publicly verified; embedded emulator cores | DMF, NSF, WAV, VGM, ROM/other system formats | Dense cross-target workflow and flexible channel ordering |
 
-NES Studio should not clone any one product. Its opportunity is a native-Rust, cross-platform environment combining exact tracker semantics, a hardware-honest piano roll, declarative validation, deterministic verification, and a first-class game-developer manifest.
+ChipComposer should not clone any one product. Its opportunity is a native-Rust, cross-platform environment combining exact tracker semantics, a hardware-honest piano roll, declarative validation, deterministic verification, and a first-class game-developer manifest.
 
 ## 2. FamiTracker
 
@@ -82,7 +82,7 @@ Official references: [site](https://famistudio.org/), [manual basics](https://fa
 
 The FamiStudio Sound Engine is a modified FamiTone2 descendant used by NSF/ROM export and homebrew games. It supports CA65/CC65, NESASM, ASM6, SDAS and C bindings; music/SFX APIs, PAL/NTSC, DPCM banking and configurable features. Export logs identify `FAMISTUDIO_USE_XXX` flags. Data used with required features disabled can BRK or behave undefined. The standard game engine allows at most one expansion; a separate multi-expansion variant serves NSF.
 
-Sources: [DPCM](https://famistudio.org/doc/dpcm), [configuration](https://famistudio.org/doc/config), [CLI](https://famistudio.org/doc/cmdline), [SoundEngine source](https://github.com/BleuBleu/FamiStudio/tree/master/SoundEngine), [license](https://raw.githubusercontent.com/BleuBleu/FamiStudio/master/LICENSE).
+Sources: [DPCM](https://famistudio.org/doc/dpcm), [configuration](https://famistudio.org/doc/config), [CLI](https://famistudio.org/doc/cmdline), [pinned 4.5.4 SoundEngine source](https://github.com/BleuBleu/FamiStudio/tree/07b8c22c6c84e568ee405301737056fd53998ca5/SoundEngine), [repository license](https://github.com/BleuBleu/FamiStudio/blob/07b8c22c6c84e568ee405301737056fd53998ca5/LICENSE).
 
 ### Assessment
 
@@ -113,11 +113,11 @@ Official references: [site](https://www.deflemask.com/), [manual](https://www.de
 **Limitations/opportunities:** shared UI can obscure target-specific resource constraints; game integration is less uniform/documented; closed core limits architectural/license evaluation; Legacy must not be confused with current product.
 
 **Adopt:** independent channel orders, clone-on-write, live editing, per-channel visualization and clear per-target export matrix.  
-**Improve:** make game integration and capability diagnostics as explicit as composition rather than treating “ROM exported” as integration. Collaboration is out of NES Studio v1 scope.
+**Improve:** make game integration and capability diagnostics as explicit as composition rather than treating “ROM exported” as integration. Collaboration is out of ChipComposer v1 scope.
 
 ## 6. Feature adoption matrix
 
-| Capability | Adopt? | NES Studio interpretation |
+| Capability | Adopt? | ChipComposer interpretation |
 |---|---|---|
 | Independent channel pattern orders | Yes | Five typed pattern references per order row; reuse visible |
 | Hexadecimal effect columns | Yes | Versioned effect registry with exact timing and driver support |
@@ -144,10 +144,10 @@ Official references: [site](https://www.deflemask.com/), [manual](https://www.de
 6. **Contextual learning:** warnings explain hardware vs driver vs product policy and navigate to exact edit locations.
 7. **Modern native Rust implementation:** memory-safe core, independent headless crates and isolated OS integration rather than a legacy UI-centric design.
 
-## 8. Licensing implications for NES Studio
+## 8. Licensing implications for ChipComposer
 
-- Do not copy GPL-2.0 FamiTracker/0CC code or driver into a permissively intended NES Studio without an explicit project-license decision and compliance analysis. Behavioral research and independent implementation from hardware documentation are different from source reuse.
-- FamiStudio's MIT application and permissively noticed assembly engine are candidates for evaluation, but every file's exact notice and third-party components must be inventoried. Adopting its engine also means adopting its data/ABI/feature model or writing a compiler to it.
+- Do not copy GPL-2.0 FamiTracker/0CC code or driver into a permissively intended ChipComposer without an explicit project-license decision and compliance analysis. Behavioral research and independent implementation from hardware documentation are different from source reuse.
+- FamiStudio's application repository is MIT-licensed; its sound-engine source has a distinct permissive notice. Every distributed file and third-party component must be inventoried and the target notice plan reviewed. Adopting its engine also means adopting its data/ABI/feature model or writing a compiler to it.
 - DefleMask is useful for workflow research only; no assumption of source availability or reuse rights is made.
 - Emulator/player references require separate licenses and should remain test-only unless approved for distribution.
 - The project's own license and whether a GPL driver is acceptable are human decisions recorded in [Risks and Open Questions](15-risks-and-open-questions.md).

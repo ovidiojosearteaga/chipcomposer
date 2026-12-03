@@ -160,13 +160,13 @@ pub enum LoopScope {
 - A project contains at least one song; a song at least one section; a section at least one order row in a valid nonempty composition.
 - `row_count` and pattern lengths have explicit configured upper bounds to prevent resource exhaustion. The initial recommended maximum is 1024 rows/order and 65,536 orders/song, subject to performance/resource tests; these are software limits, not APU facts.
 - Every pattern reference resolves and matches the cell's channel.
-- An event at or beyond its pattern `row_count` is invalid. A referenced pattern longer than the order row produces a truncation diagnostic; Strict mode rejects rather than silently clipping. A shorter pattern contributes no further events after its final row, but an already active note continues until a later cut/retrigger/driver termination rather than being implicitly silenced.
-- There is at most one loop per `LoopScope`, and every scope/target resolves to an existing order/row. Completing that scope jumps to its target in the canonical compiler. Export drivers with only order-level loops reject section/row-level loop targets or compile them explicitly if supported. Deleting/reordering sections or orders must remap all scopes/targets transactionally or be rejected with the affected loop diagnostics; dangling loops are never saved.
+- An event at or beyond its pattern `row_count` is invalid. A referenced pattern longer than the order row produces a truncation diagnostic; Strict Target rejects rather than silently clipping. A shorter pattern contributes no further events after its final row, but an already active note continues until a later cut/retrigger/driver termination rather than being implicitly silenced.
+- There is at most one loop per `LoopScope`; each target resolves to a position inside its declared scope (song, section, or order). At a loop boundary, the most specific applicable scope takes precedence: order, then section, then song. A target loop repeats until disabled or the playback scope changes. Export drivers that cannot represent a nested scope reject it rather than silently changing the loop. Deleting/reordering sections or orders must remap all scopes/targets transactionally or be rejected with affected loop diagnostics; dangling loops are never saved.
 - Empty channel cells contribute no new pattern events; they do not implicitly cut a sounding note or reset channels unless the driver contract explicitly says so.
 
 ### Timing semantics
 
-One tick is one invocation of the engine/driver music update. `ticks_per_row` is a repeating groove, indexed by absolute pattern/order row according to the canonical compiler. With `R` rows per beat, constant `S` ticks/row, and refresh `F` Hz:
+One tick is one invocation of the engine/driver music update. `ticks_per_row` is a repeating groove indexed by the **absolute song-row ordinal**: the sum of `row_count` values from the beginning of the song to the current row, including section/order boundaries. Its phase is derived from the arrangement position, not wall time or callback count. Starting the song begins at ordinal zero; seeking or looping to a position uses that position's canonical ordinal, so the same arrangement position has the same groove phase. With `R` rows per beat, constant `S` ticks/row, and refresh `F` Hz:
 
 ```text
 nominal BPM = 60 × F / (S × R)
@@ -413,7 +413,7 @@ pub struct ExportConfiguration {
     pub midi: MidiExportOptions,
 }
 
-pub enum CompositionMode { Composer, StrictHardware }
+pub enum CompositionMode { Composer, StrictTarget }
 
 pub struct ValidationPreferences {
     pub mode: CompositionMode, // single source read by ProjectSession::apply and validate_project
@@ -503,7 +503,7 @@ pub enum ProjectLocation {
 }
 ```
 
-Strict mode validation occurs **before commit** and rejects errors as one transaction. Composer mode commits representable domain data with diagnostics. Export then follows the explicit `LosslessPersistence`, `Strict`, or `AcknowledgedNonStrict` state machine; native persistence preserves strict-incompatible values, while musical targets apply their validation/waiver rules. Structural schema violations (bad references, wrong pattern channel, impossible enum constraints) are always rejected because they are document integrity, not creative experimentation.
+Strict Target validation occurs **before commit** and rejects errors as one transaction. Composer mode commits representable domain data with diagnostics. Export then follows the explicit `LosslessPersistence`, `Strict`, or `AcknowledgedNonStrict` state machine; native persistence preserves target-incompatible values, while musical targets apply their validation/waiver rules. Structural schema violations (bad references, wrong pattern channel, impossible enum constraints) are always rejected because they are document integrity, not creative experimentation.
 
 ## 12. Domain commands and history
 

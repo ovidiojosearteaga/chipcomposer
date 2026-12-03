@@ -11,7 +11,7 @@
 | Property | Round-trips, undo, event streams, layout, queue invariants | `proptest`, persisted regression seeds |
 | Component integration | Domain→compile→APU; project codec; MIDI mapping; export staging | Rust `tests/`, in-memory mocks/temp dirs |
 | Digital hardware conformance | Register/cycle operations→state/DAC/status | NESdev-derived traces, versioned NES test ROMs |
-| Reference differential | Same trace/input through NES Studio and independent implementation | MesenCE/other pinned emulator as external oracle |
+| Reference differential | Same trace/input through ChipComposer and independent implementation | MesenCE/other pinned emulator as external oracle |
 | Audio regression | Mixer/resampler/PCM and block-size independence | Golden integer traces/PCM hashes and measured tolerances |
 | Export verification | NSF execution, clean game assembly/link, MIDI/DMC decode | NSFPlay + second emulator/player, clean toolchain |
 | GUI/platform | Editing, keyboard/focus/accessibility/device recovery | `egui_kittest`, native OS/device rigs |
@@ -23,7 +23,7 @@ Core correctness never depends solely on a screenshot, listening test, or WAV ha
 
 ### 2.1 Hardware/timer conversion
 
-- Exact NTSC/PAL clock constants and integer/rational conversion policy.
+- Exact NTSC/PAL rational clock constants and CPU-cycle-to-output-frame phase accumulation over long renders; no per-crate clock rounding.
 - Pulse `f=CPU/(16(t+1))`: `t=0,7,8,2047`; below/above representable pitch; rounding at half values; region differences.
 - Triangle `f=CPU/(32(t+1))`: `t=0,1,2047`; no low-timer mute.
 - All 16 noise and DMC period values for both regions; index bounds.
@@ -65,7 +65,7 @@ Core correctness never depends solely on a screenshot, listening test, or WAV ha
 ### 2.3 Global/mixer
 
 - Every NTSC/PAL frame-counter event in 4/5-step; delayed `$4017` effect and immediate mode-1 clocks.
-- `$4015` status/read/write IRQ behavior and same-moment frame race.
+- `$4015` status/read/write IRQ behavior, bit-5 CPU open-bus input, and same-moment frame race.
 - Mixer zero groups, individual/max channels, pulse interaction, DMC attenuation of triangle/noise.
 - Fixed-point table/reference values within documented integer quantization error.
 - Resampler initialization, fractional cycle phase, DC/filter preset version and output conversion clipping.
@@ -73,7 +73,7 @@ Core correctness never depends solely on a screenshot, listening test, or WAV ha
 ### 2.4 Domain/sequencer
 
 - Section/order traversal, independent per-channel pattern reuse and shorter/longer pattern behavior.
-- Groove indexing, nominal BPM derivation, loops, finite render duration.
+- Absolute song-row groove indexing across sections/orders, seek, loop-back, nested-loop precedence, nominal BPM derivation, and finite render duration.
 - Note-cut/release/retrigger derivation for piano-roll spans; mono overlap resolution.
 - Effect registry operand/applicability/order/persistence/cancel semantics.
 - Instrument hardware vs macro modes and driver support.
@@ -97,7 +97,7 @@ Use constrained generators and persist minimized failures:
 3. Any generated pattern resize/paste never creates duplicate/out-of-order rows or dangling references.
 4. Timer conversion never wraps; representable results remain 11-bit and region formulas agree within rounding policy.
 5. Sweep target arithmetic matches a wide-integer oracle for all relevant `t/S/negate/channel` combinations.
-6. Arbitrary legal register streams never panic and advance monotonically/boundedly.
+6. Arbitrary legal register streams never panic and advance monotonically/boundedly; out-of-order external operations return the declared typed timeline error, while same-cycle operations preserve input order.
 7. Offline output is invariant under output block partitionings.
 8. DMC address/length encode/decode round-trips legal values and rejects all others; layout segments never overlap illegally.
 9. Queue saturation obeys drop/coalesce policy without blocking/losing priority panic/transport semantics.
@@ -127,7 +127,7 @@ For each fixture record:
 - expected channel state/DAC/status at specified cycles;
 - reference emulator version/configuration and known documentation conflicts.
 
-Compare exact integers/state transitions before host filtering. A reference disagreement is resolved using NESdev/test-ROM/hardware evidence, not by blindly changing NES Studio to match one emulator.
+Compare exact integers/state transitions before host filtering. A reference disagreement is resolved using NESdev/test-ROM/hardware evidence, not by blindly changing ChipComposer to match one emulator.
 
 ### 4.3 PCM/audio comparison
 
@@ -145,10 +145,13 @@ Do not demand bit-identical WAV from implementations with different band limitin
 - Pattern reuse: one edit changes all uses; deep copy changes one.
 - All strict effects/instruments/grooves/loops and DMC playback through direct engine.
 - Offline vs manually stepped RT context at block sizes 1, 17, 256, 512 and irregular sequences.
+- Canonical mono-frame output matches across offline and RT contexts; the CPAL adapter handles variable host slices, negotiated channel count/sample format, and mono interleaving without allocations.
 - Pause/stop/seek/loop across counter/LFSR/DMC boundaries.
+- Audio-device loss/rate/channel reconfiguration pauses at the last acknowledged position, rebuilds output state off-RT, and resumes under the specified ResetVoices policy unless full checkpoints are supported.
 - Live note preview and snapshot replacement while playing.
 - DMC reader memory lifetime and missing/invalid data rejected before callback.
 - Direct Rust sequencer vs exported 6502 driver register traces for the strict feature corpus. Omitted/extra operations or changed musical semantics are always release blockers. Only explicitly enumerated, ADR-approved cycle-timing tolerances with identical operations/order and fixture-specific bounds may pass.
+- FamiStudio 4.5.4 candidate profile is tested against its exact source commit/configuration hash: default and extended song/instrument bounds, note range, one tempo mode per build, DPCM flags/bank callback, and rejection of unmapped hardware sweep.
 
 ## 6. Project and export integration tests
 
@@ -172,6 +175,7 @@ Do not demand bit-identical WAV from implementations with different band limitin
 - [NSFPlay](https://github.com/bbbradsmith/nsfplay) renders every song/region/loop/bank/DMC path; cross-check a second emulator/player.
 - Compare exported-driver traces/audio with direct engine under matched conditions.
 - Hardware/flash-cart player test for final hardware claim.
+- Candidate driver fixture records source commit `07b8c22c6c84e568ee405301737056fd53998ca5`, assembler/tool version, configuration flags, binary hash, license notice, and the exact supported strict subset.
 
 ### Game integration
 
@@ -236,7 +240,7 @@ Expected steady-state count is zero. Third-party APU/backend allocations must be
 - Performance, RT allocation, deadline and soak tests.
 - Hardware/flash-cart/audio recording comparisons for declared hardware accuracy.
 
-External tools are pinned and optional for ordinary contributor builds; release artifacts record their exact results. GPL reference tools remain external and are not linked into NES Studio.
+External tools are pinned and optional for ordinary contributor builds; release artifacts record their exact results. GPL reference tools remain external and are not linked into ChipComposer.
 
 ## 10. Mandatory production-ready gate
 

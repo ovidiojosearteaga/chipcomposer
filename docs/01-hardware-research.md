@@ -30,7 +30,7 @@ Sources: [Cycle reference chart — Clock rates](https://www.nesdev.org/wiki/Cyc
 | 5-step frame sequence | 37,282 CPU cycles | 41,566 CPU cycles |
 | Approx. 4-step quarter/half/sequence rates | 240/120/60 Hz | 200/100/50 Hz |
 
-These clocks are **Derived/Documented definitions**, not an assumption that every clone has identical timing. Dendy and other variants require a separate future profile.
+These clocks are **Derived/Documented nominal ratios**, not an assumption that every clone has identical timing. The nominal NTSC CPU rate is `19,687,500 / 11` Hz; the nominal PAL CPU rate is `53,203,425 / 32` Hz. Implementations should retain these rational rates for CPU-cycle-to-output-frame conversion rather than rounding each region to an integer. Measured oscillator variation and clone differences are separate tolerances, not changes to the nominal ratio. Dendy and other variants require a separate future profile.
 
 ## 2. Register map and global control
 
@@ -79,7 +79,7 @@ Frequency rounding/clamping is **product policy**. Changing the reload value doe
 
 ### 3.2 Exact duty sequences
 
-| `D` | Digital sequence after phase reset | Name in NES Studio |
+| `D` | Digital sequence after phase reset | Name in ChipComposer |
 |---|---|---|
 | 0 | `0 1 0 0 0 0 0 0` | 12.5% |
 | 1 | `0 1 1 0 0 0 0 0` | 25% |
@@ -304,6 +304,8 @@ Read `IF-D NT21`:
 
 A read clears frame IRQ, not DMC IRQ. If frame IRQ is set at the same moment as the read, it returns 1 and remains set. Any `$4015` write clears DMC IRQ but does not provide frame-IRQ-clear behavior. `$4015` is disconnected from the external cartridge bus; open-bus handling needs a defined CPU bus context for full emulation.
 
+The public APU contract therefore accepts the CPU's pre-read open-bus byte for `$4015`; bit 5 is returned from that bus value. An APU-only profile that does not supply CPU bus context must explicitly mark bit 5 as approximate rather than claiming complete status-read bus behavior.
+
 ## 10. Frame counter
 
 Source: [APU Frame Counter](https://www.nesdev.org/wiki/APU_Frame_Counter).
@@ -349,7 +351,7 @@ Inputs: pulse/triangle/noise `0…15`, DMC `0…127`. A group whose inputs are a
 - `$4011` can therefore affect triangle/noise loudness without sample playback.
 - NESdev's lookup/linear implementations are emulator approximations; adjusted lookup constants must not be confused with the primary formulas.
 
-NESdev describes approximately 90 Hz high-pass and 14 kHz low-pass first-order filtering for an NES RCA path, plus higher-frequency filtering; Famicom/RF paths differ. These are external analog paths, not APU registers. NES Studio must version and label its selected digital band-limit/filter model and must not call one emulator's PCM the sole analog hardware truth.
+NESdev describes approximately 90 Hz high-pass and 14 kHz low-pass first-order filtering for an NES RCA path, plus higher-frequency filtering; Famicom/RF paths differ. These are external analog paths, not APU registers. ChipComposer must version and label its selected digital band-limit/filter model and must not call one emulator's PCM the sole analog hardware truth.
 
 ## 12. Power/reset and unresolved behavior
 
@@ -359,7 +361,7 @@ Sources: [CPU power-up state — APU](https://www.nesdev.org/wiki/CPU_power_up_s
 - Many registers are zero at tested power-on, but several reset/internal states are uncertain or unchanged.
 - Triangle has no software phase reset; power-on phase is not portable.
 - DMA get/put alignment has two power-on phases.
-- **Documentation conflict:** `APU Noise` says LFSR is loaded with 1 at power-up and unaffected by reset; `CPU power-up state` lists power-up LFSR as 0 and reset uncertain/unchanged. Deterministic NES Studio tests must explicitly establish the model state and label it, not claim a universal physical initial noise phase.
+- **Documentation conflict:** `APU Noise` says LFSR is loaded with 1 at power-up and unaffected by reset; `CPU power-up state` lists power-up LFSR as 0 and reset uncertain/unchanged. Deterministic ChipComposer tests must explicitly establish the model state and label it, not claim a universal physical initial noise phase.
 - Early frame-counter behavior and DMC internal states can be revision-dependent.
 
 The product's deterministic reset is an **emulation/product policy** used for repeatable rendering. NSF/game drivers must still initialize APU state robustly on hardware.

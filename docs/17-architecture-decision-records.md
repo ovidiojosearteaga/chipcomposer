@@ -13,7 +13,7 @@
 ## ADR-002 — Modular Rust workspace, not GUI-centric monolith
 
 - **Status:** Accepted
-- **Decision:** Use eight crates: `nes-hardware`, `nes-domain`, `nes-apu`, `nes-engine`, `nes-audio-output`, `nes-midi`, `nes-export`, `nes-studio-gui`.
+- **Decision:** Use eight crates: `nes-hardware`, `nes-domain`, `nes-apu`, `nes-engine`, `nes-audio-output`, `nes-midi`, `nes-export`, `chipcomposer-gui`.
 - **Rationale:** Separate factual hardware, document model, register emulation, musical scheduling and native I/O. Project codec stays with domain to avoid a crate whose only job is tightly coupled migrations.
 - **Dependency rule:** GUI is a leaf. APU/domain never depend on GUI. `nes-apu` does not import domain songs. Export reuses engine compiler.
 - **Consequences:** More contract discipline, but independent tests and agent ownership; no unnecessary IPC/microservices.
@@ -69,7 +69,7 @@
 ## ADR-009 — Versioned JSON + binary assets in ZIP
 
 - **Status:** Accepted
-- **Decision:** `.nesstudio` contains manifest/project JSON and hashed source/converted assets. TOML stores app settings; binary-only formats are not canonical.
+- **Decision:** `.chipcomposer` contains manifest/project JSON and hashed source/converted assets. TOML stores app settings; binary-only formats are not canonical.
 - **Alternatives:** Base64 JSON, directory-only, TOML project, postcard/rkyv.
 - **Rationale:** Readable versioned musical data plus efficient audio assets and single-file portability.
 - **Consequences:** ZIP security/resource validation, migrations and atomic whole-package saves required. Content hashes, not compressed bytes, define identity.
@@ -77,22 +77,25 @@
 ## ADR-010 — Hardware and driver validation are separate layers
 
 - **Status:** Accepted
-- **Decision:** Stable diagnostic IDs identify Hardware, Driver, Export, Emulation, ProductPolicy or Integrity. Strict rejects unrepresentable targets; hardware-valid silence/quirks are warnings unless optional policy elevates them.
+- **Decision:** Stable diagnostic IDs identify Hardware, Driver, Export, Emulation, ProductPolicy or Integrity. Strict Target rejects unrepresentable values for the selected hardware+driver; hardware-valid silence/quirks are warnings unless optional policy elevates them.
 - **Rationale:** Prevents false hardware claims and makes Composer experimentation safe.
 - **Consequences:** Every rule needs provenance/tests. DMC total memory and cycle cost are driver/layout concerns, not universal APU constants.
 
-## ADR-011 — Driver-neutral domain, provisional FamiStudio runtime
+## ADR-011 — Driver-neutral domain, provisional pinned FamiStudio runtime
 
-- **Status:** Provisional until Phase 0 mapping/license gate
-- **Decision:** Keep domain driver-neutral. First strict target is an exact-pinned FamiStudio 6502 Sound Engine with a constrained, tested effect/tempo subset and generated feature flags/ABI manifest.
+- **Status:** Provisional. Candidate pin recorded; Phase 0 semantic mapping and human license/notice approval remain open.
+- **Decision:** Keep domain driver-neutral. Investigate FamiStudio Sound Engine release 4.5.4 at repository commit `07b8c22c6c84e568ee405301737056fd53998ca5` as the first target. No strict production profile is approved until the Phase 0 mapping/conformance gate and project-owner licensing review pass.
 - **Alternatives:** FamiTone2 restricted public-domain target, unclear-license official FamiTracker driver, WIP bhop, new project-owned 6502 driver.
 - **Rationale:** Mature NSF/native homebrew pipeline and permissive notices reduce target-runtime risk.
+- **Known candidate constraints:** default 17 songs, 64 instruments, C0–B7; optional feature flags change some limits. Tempo modes are mutually exclusive per driver configuration. FamiStudio’s documented import feature set excludes hardware sweep, so raw hardware-sweep semantics are not Strict Target-compatible without a proven mapping. Missing required engine flags can cause BRK/undefined behavior.
+- **License note:** the repository has a top-level MIT license, while the selected sound-engine source carries its own permissive notice. Preserve the exact source notice and obtain human approval for source/binary distribution; this ADR does not make a legal determination.
 - **Consequences:** Rust compiler maps to FamiStudio data/semantics; only mapped features are strict. Exact source/binary notices and version are distributed. A new driver is a separately approved project.
+- **Exit criteria:** minimal base-APU composition compiled from ChipComposer domain data, built with explicit feature flags and pinned source, independently executed, and compared to the direct-engine strict corpus; approved capability profile; human license/notice decision.
 
 ## ADR-012 — Integer digital core and versioned output renderer
 
 - **Status:** Accepted
-- **Decision:** CPU-cycle scheduling and APU state are integer/deterministic. Nonlinear mixer uses versioned fixed-point/table evaluation; band limiting/resampling/filter presets are named separately from hardware behavior.
+- **Decision:** CPU-cycle scheduling and APU state are integer/deterministic. Region CPU clocks are exact rational rates consumed by a shared integer phase accumulator. Nonlinear mixer uses versioned fixed-point/table evaluation; band limiting/resampling/filter presets are named separately from hardware behavior.
 - **Alternatives:** Per-sample floating hardware state, point-sampled output only, arbitrary emulator WAV as absolute reference.
 - **Consequences:** Canonical integer traces/PCM hashes and block-size invariance. Analog console/emulator comparisons use aligned metrics, not blind WAV equality.
 

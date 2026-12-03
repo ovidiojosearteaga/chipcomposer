@@ -9,15 +9,15 @@
 ### Composer Mode
 
 - Structurally valid but target-unsupported musical values may be stored and edited.
-- Validation displays contextual diagnostics and strict compatibility status is false until errors are resolved.
+- Validation displays contextual diagnostics and Strict Target compatibility status is false until errors are resolved.
 - Playback compiles only a defined safe approximation or silence for unsupported values and names that result; it never writes accidental wrapped register values.
 - Acknowledged non-strict export can waive only diagnostics with `non_strict_loss: Some(...)`; the user accepts the exact rule set and loss-plan hash. Integrity/export/layout/output-validity errors always block. Unsupported values are lowered only by the declared silence/omit/approximation behavior and listed in the manifest, never emitted as accidental register values.
 
-### Strict Hardware Mode
+### Strict Target Mode
 
 - A domain transaction is validated before commit. Error-severity violations for the active hardware+driver target reject the entire transaction and leave undo history unchanged. `project.validation.mode` is the only mode source used by editing and validation APIs.
 - Switching Composer→Strict first validates the whole project and is rejected if existing errors remain; the project stays in Composer mode. Strict→Composer is allowed. Strict driver/profile changes are also atomic and rejected if the new target has errors.
-- Hardware-valid but silent/click-prone configurations remain allowed with warnings. “Strict” means representable by the selected target, not “always aesthetically safe.”
+- Hardware-valid but silent/click-prone configurations remain allowed with warnings. “Strict Target” means representable by the selected hardware profile and driver, not “always aesthetically safe.” A driver limitation is labeled Driver, never Hardware.
 - Structural integrity errors are rejected in both modes.
 - Export repeats full validation against frozen project/driver/target; edit-time success is not a cache-based bypass.
 
@@ -169,7 +169,7 @@ Exact IDs/limits come from the selected versioned driver profile.
 |---|---|
 | `DRV-EFFECT` | Effect/operand unsupported or conflicting on channel/tick |
 | `DRV-TEMPO` | Custom NSF rate, groove, tempo change or rows/beat unsupported |
-| `DRV-INSTRUMENT` | Macro combination, sequence length/speed, arpeggio/sweep configuration unsupported |
+| `DRV-INSTRUMENT` | Macro combination, sequence length/speed, arpeggio, or hardware-sweep configuration unsupported by the selected driver |
 | `DRV-LIMIT` | Songs/orders/patterns/instruments/samples exceed compiler/runtime limits |
 | `DRV-SEEK` | Row-level seek/loop cannot reproduce requested state |
 | `DRV-DMC-MEMORY` | Samples exceed driver's fixed/banked layout or alignment constraints |

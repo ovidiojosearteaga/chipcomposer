@@ -23,10 +23,11 @@ No arbitrary “gaming PC” assumption is used. If a target cannot be met on ag
 | NFR-AUD-002 | Provide a low-latency preset targeting a 256-frame callback at 48 kHz (5.33 ms buffer duration) and a conservative preset near 512–1024 frames. | Provisional: actual end-to-end latency includes device/API and cannot be inferred solely from buffer size. |
 | NFR-AUD-003 | Measure note-command-to-first-nonzero-output latency separately from device-reported latency; publish median, p95, and p99 for each supported backend. | Gate: prevents misleading latency claims. |
 | NFR-AUD-004 | The audio callback SHALL perform no filesystem/network/GUI calls, blocking locks, waits, logging, or unbounded loops; it SHALL NOT allocate or deallocate after stream initialization and warm-up. | Gate: RT safety and glitch prevention. |
-| NFR-AUD-005 | Preallocate command/event queues, sequence state, mixer/resampler buffers, sample memory references, and DMC reader storage for the active snapshot. | Gate: bounded callback work. |
+| NFR-AUD-005 | Preallocate command/event queues, sequence state, mixer/resampler buffers, sample memory references, DMC reader storage, and any mono-to-device scratch for the active snapshot. The engine's canonical output is mono `i16`, one value per frame; the output adapter handles negotiated channel interleaving and sample format. | Gate: bounded callback work and explicit units. |
 | NFR-AUD-006 | Complete a representative 10-minute stress-fixture playback with zero application-caused underruns on reference systems and record any device underrun separately. | Gate after baseline approval. |
 | NFR-AUD-007 | A full queue SHALL trigger a defined coalescing/drop policy and diagnostic; it SHALL NOT block the producer or callback. Meter/position events are coalesced before transport/error events. | Gate. |
-| NFR-AUD-008 | Offline and real-time paths SHALL share APU/sequencer state transitions; differences are limited to output scheduling/device adaptation and documented resampling configuration. | Gate. |
+| NFR-AUD-008 | Offline and real-time paths SHALL share APU/sequencer state transitions and canonical mono PCM semantics; differences are limited to output scheduling/device format adaptation and explicitly selected renderer configuration. | Gate. |
+| NFR-AUD-009 | The callback SHALL derive frames from the actual host slice and negotiated channel count. Requested CPAL buffer size is advisory; variable callback sizes SHALL be handled without allocation, deallocation, blocking, or assumptions that exceed the supplied slice. | Gate: host callback sizes are not guaranteed to match a request. |
 
 **Why 256 frames:** it is a common, measurable low-latency starting point, not a promise of universal round-trip latency. Users on unstable devices can select larger buffers. The application reports buffer frames and measured latency rather than displaying “5 ms” as total latency.
 
@@ -66,6 +67,7 @@ No arbitrary “gaming PC” assumption is used. If a target cannot be met on ag
 - **NFR-REL-003:** Recovery data has its own version and checksum. Corrupt recovery data does not prevent a new project from opening.
 - **NFR-REL-004:** Background jobs have ownership tokens so results from an old project/device cannot mutate a newly opened project.
 - **NFR-REL-005:** Audio/MIDI disconnect and reconnect are tested while playing, recording, idle, and exporting.
+- **NFR-REL-008:** Audio-device loss or negotiated rate/channel change pauses at the last acknowledged song position, rebuilds device-specific output state off-RT, and resumes with deterministic `ResetVoices` unless a complete checkpoint is explicitly supported. The UI and diagnostics SHALL not claim exact APU-state continuation when using reset-voices recovery.
 - **NFR-REL-006:** Export writes to a staging location and publishes artifacts only after required validation and writing succeed.
 - **NFR-REL-007:** Diagnostics never include credentials, arbitrary network data, or unnecessary personal paths in shared reports; paths can be redacted.
 

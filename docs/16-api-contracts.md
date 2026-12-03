@@ -18,19 +18,23 @@
 pub enum Region { Ntsc, Pal }
 pub enum Channel { Pulse1, Pulse2, Triangle, Noise, Dmc }
 
-pub struct CpuClockHz(pub u32);
+/// Nominal CPU cycles per second, represented exactly as numerator / denominator.
+pub struct CpuClockRate {
+    pub numerator_hz: u64,
+    pub denominator: u32,
+}
 pub struct PulseTimer(pub u16);  // validated raw 11-bit storage where appropriate
 pub struct NoisePeriodIndex(pub u8);
 pub struct DmcRateIndex(pub u8);
 
 pub trait HardwareTables {
-    fn cpu_clock_hz(self, region: Region) -> CpuClockHz;
+    fn cpu_clock_rate(self, region: Region) -> CpuClockRate;
     fn noise_period_cpu_cycles(self, region: Region, index: NoisePeriodIndex) -> u16;
     fn dmc_period_cpu_cycles(self, region: Region, index: DmcRateIndex) -> u16;
 }
 ```
 
-The actual API should expose associated constants/functions rather than an object-safe trait unless profiles require runtime extension. Tables have one canonical implementation and citations. Raw register value types allow documented silence/edge cases; domain validation decides whether they are musically acceptable.
+The actual API should expose associated constants/functions rather than an object-safe trait unless profiles require runtime extension. Nominal values are `19_687_500 / 11` Hz for NTSC and `53_203_425 / 32` Hz for PAL, as derived from the documented master clocks and CPU dividers. Cycle-to-output-frame conversion uses an integer rational phase accumulator; it must not round the region clock independently in each crate. Measured oscillator variation is an accuracy tolerance, not a reason to change the nominal constants. Tables have one canonical implementation and citations. Raw register value types allow documented silence/edge cases; domain validation decides whether they are musically acceptable.
 
 ## 3. Domain commands and queries (`nes-domain`)
 
@@ -59,10 +63,10 @@ pub trait DriverProvider: Send + Sync {
 
 ### Transaction semantics
 
-- `ProjectSession` is constructed with an injected `DriverProvider`. Each transaction resolves `project.export.driver` to an exact `DriverProfile` (or fails closed if Strict and the driver is unavailable); no GUI registry lookup or `nes-domain → nes-export` dependency is introduced.
-- `apply` reads the single source of truth from `project.validation.mode`; callers cannot supply a conflicting mode. Structural/integrity errors always fail. Strict mode fails any error-severity hardware/driver violation; Composer mode may commit musically unsupported but structurally representable values. `DriverProfile` is a shared headless type defined in `nes-domain`; its versioned content is supplied by the selected driver registry.
-- Switching Composer→Strict is a domain command that first validates the entire project against the active target. Existing errors reject the switch and leave the project in Composer mode; switching Strict→Composer is allowed. A driver/profile change in Strict mode is likewise atomic and rejected if the new target has errors.
-- A failed strict transaction leaves project and history unchanged and returns diagnostics.
+- `ProjectSession` is constructed with an injected `DriverProvider`. Each transaction resolves `project.export.driver` to an exact `DriverProfile` (or fails closed if Strict Target and the driver is unavailable); no GUI registry lookup or `nes-domain → nes-export` dependency is introduced.
+- `apply` reads the single source of truth from `project.validation.mode`; callers cannot supply a conflicting mode. Structural/integrity errors always fail. Strict Target fails any error-severity hardware/driver violation; diagnostics retain the primary layer so a driver restriction is never presented as an APU fact. Composer mode may commit musically unsupported but structurally representable values. `DriverProfile` is a shared headless type defined in `nes-domain`; its versioned content is supplied by the selected driver registry.
+- Switching Composer→Strict Target is a domain command that first validates the entire project against the active target. Existing errors reject the switch and leave the project in Composer mode; switching Strict Target→Composer is allowed. A driver/profile change in Strict Target mode is likewise atomic and rejected if the new target has errors.
+- A failed Strict Target transaction leaves project and history unchanged and returns diagnostics.
 - `ChangeSet` identifies all indirect changes (for example, reused pattern references are not separate entity mutations but affected song locations can be queried).
 - Undo/redo uses the same validation/integrity path and cannot produce dangling IDs.
 
@@ -141,6 +145,10 @@ pub struct ApuConfig {
     pub rendering: RenderingMode,
 }
 
+pub enum ApuTimelineError {
+    NonMonotonicCycle { last_cycle: u64, requested_cycle: u64 },
+}
+
 pub struct Apu<M, D> {
     memory: M,
     dma: D,
@@ -150,24 +158,28 @@ pub struct Apu<M, D> {
 impl<M: DmcMemory, D: DmaObserver> Apu<M, D> {
     pub fn new(config: ApuConfig, memory: M, dma: D) -> Self;
     pub fn reset(&mut self, reset: ResetKind);
-    pub fn write_register(&mut self, cycle: u64, address: u16, value: u8);
-    pub fn read_register(&mut self, cycle: u64, address: u16) -> u8;
-    pub fn render_frames(&mut self, output: &mut [i16]);
+    pub fn write_register(
+        &mut self, cycle: u64, address: u16, value: u8,
+    ) -> Result<(), ApuTimelineError>;
+    pub fn read_register(
+        &mut self, cycle: u64, address: u16, cpu_open_bus: u8,
+    ) -> Result<u8, ApuTimelineError>;
+    pub fn render_mono_frames(&mut self, output: &mut [i16]);
     pub fn digital_state(&self) -> ApuDigitalState;
 }
 ```
 
 ### APU semantics
 
-- `cycle` is monotonically increasing CPU-cycle time in the selected region. Out-of-order writes are programmer errors in debug/test and are not silently reordered.
+- `cycle` is monotonically nondecreasing CPU-cycle time in the selected region. Same-cycle operations preserve caller order. A timestamp lower than the last processed cycle returns `ApuTimelineError::NonMonotonicCycle`; the APU never silently reorders or wraps time. External traces are validated before playback. The real-time engine only submits compiler-validated timelines.
 - The implementation advances state deterministically to each operation. Register behavior and write timing follow cited NESdev documentation and the declared accuracy profile.
-- `$4015` read side effects and all status behavior are implemented in the APU, not inferred by the sequencer.
+- `$4015` read side effects and status bits are implemented in the APU, not inferred by the sequencer. The caller supplies the pre-read CPU open-bus byte; the APU returns documented status bits and the open-bus value on bit 5.
 - `DmcMemory` returns from preloaded immutable memory in RT. File/device-backed implementations are forbidden in the callback adapter.
-- `render_frames` is allocation-free and bounded by output length plus pending DMC requests. It fills exactly the requested frames or returns a typed configuration error at initialization, never partial ambiguous output.
+- `render_mono_frames` is allocation-free and writes exactly one signed-16-bit sample per mono output frame. It is bounded by the requested frame count plus pending DMC requests. Rendering configuration errors are rejected at initialization, never as partial ambiguous output.
 - `ApuDigitalState` is a test/debug snapshot with a stable schema, not a GUI mutable state reference.
-- Output uses interleaved layout if multichannel monitoring is added. Base mixed hardware output is mono; per-channel stems are separate deterministic renders or explicitly documented taps, not fake stereo hardware.
+- Base mixed hardware output is mono. Device interleaving and channel duplication belong to `nes-audio-output`, not this API; per-channel stems are separate deterministic renders or explicitly documented taps, not fake stereo hardware.
 
-Canonical API PCM is signed 16-bit integer with versioned fixed scaling, matching offline rendering and golden hashes. `nes-audio-output` converts those integer frames to the CPAL device's format. Any additional floating-point tap is diagnostic/convenience output and is not the canonical regression interface.
+Canonical API PCM is signed 16-bit mono, one element per frame, with versioned fixed scaling, matching offline rendering and golden hashes. `nes-audio-output` converts those frames to the negotiated CPAL device format. Any additional floating-point tap is diagnostic/convenience output and is not the canonical regression interface.
 
 ## 5. Compiled playback data (`nes-engine`)
 
@@ -191,6 +203,9 @@ pub struct CompilationIdentity {
     pub effect_registry_version: u32,
     pub hardware_model: BaseApuModel,
     pub driver: DriverRef,
+    pub driver_profile_version: u32,
+    pub driver_source_hash: [u8; 32],
+    pub driver_binary_hash: [u8; 32],
     pub content_hash: [u8; 32],
 }
 
@@ -224,7 +239,7 @@ pub enum RenderDuration {
 }
 
 pub struct RenderResult {
-    pub pcm: Vec<i16>,
+    pub pcm: Vec<i16>, // mono: one sample per output frame
     pub sample_rate: u32,
     pub trace_hash: [u8; 32],
     pub diagnostics: Vec<Diagnostic>,
@@ -360,8 +375,13 @@ Defined in `nes-engine` and used by both offline rendering and the device adapte
 
 ```rust
 pub trait EngineContext: Send {
-    /// Allocation-free, nonblocking, bounded by frames + fixed command budget.
-    fn process(&mut self, output: &mut [i16], commands: &mut impl CommandSource);
+    /// Allocation-free; writes one mono i16 value per requested output frame.
+    /// Bounded by frames + fixed command budget.
+    fn process_mono_frames(
+        &mut self,
+        output_frames: &mut [i16],
+        commands: &mut impl CommandSource,
+    );
 }
 ```
 
@@ -374,12 +394,26 @@ pub struct AudioOutputConfig {
     pub requested_buffer_frames: Option<u32>,
 }
 
+pub struct NegotiatedAudioFormat {
+    pub sample_rate: u32,
+    pub channels: u16,
+    pub sample_format: AudioSampleFormat,
+}
+
+pub enum AudioSampleFormat { I16, U16, F32 }
+
 pub struct AudioStreamHandle {
     // non-RT ownership/control; concrete fields private
 }
+
+impl AudioStreamHandle {
+    pub fn negotiated_format(&self) -> NegotiatedAudioFormat;
+}
 ```
 
-Offline rendering calls `EngineContext` directly in `nes-engine`; it never imports the output crate. CPAL format conversion is isolated in `nes-audio-output`. The callback owns an `EngineContext`; no GUI type is captured. CPAL error callbacks communicate bounded static errors to the control thread. Stream construction/destruction and device discovery are not RT.
+Offline rendering calls `EngineContext::process_mono_frames` directly in `nes-engine`; it never imports the output crate. Its input/output slice length is a count of mono frames, not interleaved samples or bytes. `nes-audio-output` owns the negotiated sample rate, channel count, and sample format; it maps canonical mono frames to the device’s interleaved buffer and converts sample representation. Any scratch buffer is allocated before stream start. The callback derives frame count from the actual host slice and negotiated channel count; requested buffer size is not treated as a guaranteed callback size. If needed, the adapter processes the actual callback in bounded chunks no larger than its preallocated scratch capacity; it never grows that buffer in the callback. Work is bounded by the actual callback frames plus the fixed command budget, with no allocation/deallocation. CPAL error callbacks communicate bounded static errors to the control thread. Stream construction/destruction and device discovery are not RT.
+
+Device loss or a change of negotiated rate/channel format pauses transport at the last acknowledged song position and stops the old stream on the control thread. The adapter rebuilds the device-specific conversion state off-RT. Resume uses `SeekPolicy::ResetVoices` at that position unless a complete, supported checkpoint is explicitly available; exact oscillator/DMC continuation is not claimed by default. A short host-output ramp may suppress a click but does not advance or alter APU state. Offline rendering remains unaffected.
 
 ## 9. MIDI contract (`nes-midi`)
 
@@ -509,7 +543,7 @@ pub enum VerificationTarget {
 
 `prepare_export` receives an immutable project snapshot, not a live mutable GUI project. Native/preset preparation branches directly to integrity/asset validation and lossless serialization data; musical preparation requires `resolved_driver` and compiles through the injected engine/profile contracts. It returns either a non-waivable error or a frozen payload plus reviewable `LossPlan` and hash. Preparation and payload destruction occur off-RT.
 
-`execute_export` validates the target/policy combination, acknowledgement and fresh prepared identity before writing. LosslessPersistence is valid only for native/preset and preserves strict-incompatible musical values and validation preferences/suppressions; diagnostics are recomputed on load. Strict blocks every error in the prepared plan. AcknowledgedNonStrict accepts only musical Hardware/Driver diagnostics with `non_strict_loss: Some(...)` covered by `accepted_rules`, and `accepted_loss_plan_hash` must equal the prepared hash. Integrity/export/layout/encoding/asset/required-verification errors always block.
+`execute_export` validates the target/policy combination, acknowledgement and fresh prepared identity before writing. LosslessPersistence is valid only for native/preset and preserves Strict Target-incompatible musical values and validation preferences/suppressions; diagnostics are recomputed on load. Strict export blocks every error in the prepared plan. AcknowledgedNonStrict accepts only musical Hardware/Driver diagnostics with `non_strict_loss: Some(...)` covered by `accepted_rules`, and `accepted_loss_plan_hash` must equal the prepared hash. Integrity/export/layout/encoding/asset/required-verification errors always block.
 
 Execution writes to staging, invokes target-appropriate independent verification (NSF, clean game build/runtime, WAV, DMC, MIDI, or native round-trip), records all applied losses, and only then publishes. Cancellation cleans staging and never reports success. The manifest stores `ExportPolicyKind` and a single `loss_plan_hash`: `Some(prepared.loss_plan_hash)` only for AcknowledgedNonStrict, otherwise `None`.
 
@@ -557,11 +591,15 @@ Each supported `DriverProfile` SHALL publish:
 - seek/loop behavior and state reset semantics;
 - exported symbols, linker configuration requirements, and game integration example.
 
+The provisional candidate is FamiStudio Sound Engine release 4.5.4, pinned to commit `07b8c22c6c84e568ee405301737056fd53998ca5`. The profile must record the default 17-song/64-instrument limits, optional extended limits and feature flags, C0–B7 note range, one selected tempo mode, and currently documented unsupported hardware sweep semantics. Do not mark the profile approved until its data compiler and strict conformance corpus pass and the project owner approves the source/binary license-notice plan.
+
 The Rust compiler and 6502 driver share conformance fixtures, not Rust types across the binary boundary. A manifest maps domain/effect IDs to driver encodings. No assumption is made that another NES game uses this ABI.
 
 ## 12. Position and timing contract
 
 - `SongPosition` identifies section/order/row; `TickPosition` adds groove/tick offset for smooth engine transitions.
+- Groove phase is derived from the absolute song-row ordinal: sum all preceding order-row `row_count` values from song start, then add the current row. The groove entry is `ordinal % ticks_per_row.len()`. Order/section boundaries continue the ordinal; seeking or looping to a position derives the same phase from that destination. A tempo-changing effect, if supported by the selected driver, must declare whether it changes only subsequent tick intervals or also replaces the base groove; the execution descriptor is the single source of that rule.
+- At coincident loop boundaries the most specific applicable scope is selected, in order `Order > Section > Song`. A loop destination must remain within its declared scope. Drivers unable to represent a requested scope reject the target.
 - UI `Position` events are informational and may be coalesced. Domain edits use explicit positions, not the last displayed playhead.
 - Standard timing uses region/driver refresh. APU frame IRQ and sequencer tick are distinct unless a specific driver uses and documents that mechanism.
 - Seek checkpoint stores all channel state needed by the declared policy. `ResetVoices` is deterministic but may differ from play-through; `ReconstructFromCheckpoint` must include frame counter, LFSR/noise state, DMC state, envelopes, sweeps, counters, and active effect programs or disclose the omitted accuracy.

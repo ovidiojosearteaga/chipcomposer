@@ -1,13 +1,13 @@
-# NES Studio — Product Vision
+# ChipComposer — Product Vision
 
 **Status:** proposed blueprint  
-**Project working name:** NES Studio  
+**Project name:** ChipComposer  
 **Repository name:** `chipcomposer`  
 **Primary implementation language:** Rust (mandatory)
 
 ## 1. Purpose
 
-NES Studio is a desktop composition environment for music that can actually be produced by the original Nintendo Entertainment System's Ricoh 2A03/2A07 audio processing unit (APU). It combines a tracker, a channel-aware piano roll, NES instrument editing, deterministic audio rendering, hardware diagnostics, MIDI input, NSF export, and explicit game-development export workflows.
+ChipComposer is a desktop composition environment for music that can actually be produced by the original Nintendo Entertainment System's Ricoh 2A03/2A07 audio processing unit (APU). It combines a tracker, a channel-aware piano roll, NES instrument editing, deterministic audio rendering, hardware diagnostics, MIDI input, NSF export, and explicit game-development export workflows.
 
 The product's differentiator is not an “8-bit” aesthetic. It is the ability to move between an accessible musical representation and the actual capabilities of two pulse channels, one triangle channel, one noise channel, and one delta modulation channel (DMC), without pretending that those channels are general-purpose polyphonic synthesizers.
 
@@ -16,7 +16,7 @@ The product's differentiator is not an “8-bit” aesthetic. It is the ability 
 1. **Hardware truth before visual convenience.** Every editor exposes channel constraints. A chord cannot silently become polyphony on one pulse channel; triangle has no ordinary volume register; noise uses discrete hardware periods.
 2. **Audio Core first.** The domain and audio engine work in tests and headless rendering without a window, audio device, MIDI device, or GUI dependency.
 3. **One domain, multiple projections.** Tracker and piano roll edit the same canonical events. Neither maintains a private musical document.
-4. **Separate hardware, driver, editor, and emulation rules.** Diagnostics state their source and severity. A driver restriction is never described as an APU law.
+4. **Separate hardware, driver, editor, and emulation rules.** Diagnostics state their source and severity. A driver restriction is never described as an APU law. “Strict Target” means representable by the selected hardware profile and selected driver.
 5. **Deterministic by construction.** Integer APU state and explicit sample scheduling make offline rendering reproducible; ambiguous real-time behavior is not used as the rendering oracle.
 6. **Fast, nonblocking interaction.** UI, filesystem, MIDI discovery, and device operations never run in the real-time audio callback.
 7. **Interchange without false promises.** NSF is a playable music program, not a patched game ROM. MIDI is a lossy interchange view, not the project source of truth.
@@ -44,7 +44,7 @@ The product's differentiator is not an “8-bit” aesthetic. It is the ability 
 - Tracker editing, per-channel piano roll, instruments, presets, undo/redo.
 - Deterministic offline WAV rendering and low-latency device playback.
 - Project persistence with explicit format versions and migrations.
-- Static and playback-aware hardware/driver validation, including Composer and Strict Hardware modes.
+- Static and playback-aware hardware/driver validation, including Composer and Strict Target modes.
 - MIDI input, preview, recording, quantization, and monitoring.
 - DMC source import, deterministic DPCM conversion, preview, and memory reporting.
 - Native project, NSF, game-integration data, DMC data, WAV, and lossy MIDI export.
@@ -70,7 +70,7 @@ The APU is only one part of an NES music system. Four layers are named consisten
 | **Hardware** | Documented APU/CPU behavior | Timer widths, counters, frame sequencer, DMC DMA, nonlinear mixer |
 | **Emulation/rendering** | Choices made to reproduce hardware digitally | Output sample rate, band limiting, resampling, CPU-cycle alignment |
 | **Sound driver** | 6502 code and data conventions used at runtime | Tick rate, supported effects, RAM use, instrument encoding, DMC banking |
-| **NES Studio policy** | Editor or export restrictions chosen by this product | Pattern schema, validation strictness, channel assignment assistance |
+| **ChipComposer policy** | Editor or export restrictions chosen by this product | Pattern schema, validation strictness, channel assignment assistance |
 
 A validation item must identify its layer. For example, “one note at a time on pulse 1” is a channel limitation; “effect X is unavailable in the selected driver” is not an APU limitation.
 
@@ -91,7 +91,7 @@ The blueprint is successful when specialized implementers can build separate mod
 2. The Audio Core renders representative note/effect/sample sequences headlessly and passes documented APU conformance tests.
 3. Domain playback and APU playback integrate through versioned Rust APIs and deterministic fixtures.
 4. The GUI tracker foundation controls playback and edits patterns against both mock and real engine implementations. The complete tracker+piano-roll+instrument+MIDI workflow is accepted separately after Phase 5.
-5. Composer and Strict Hardware modes identify and, where required, reject invalid configurations with traceable rule IDs.
+5. Composer and Strict Target modes identify and, where required, reject invalid configurations with traceable rule IDs.
 6. Exported NSF/game data is executed or consumed by independent tools and matches the defined compatibility contract.
 
 Detailed acceptance gates are in [Functional Requirements](03-functional-requirements.md), [Non-functional Requirements](04-non-functional-requirements.md), and [Testing Strategy](12-testing-strategy.md).

@@ -10,7 +10,7 @@
 | R-01 | Reused APU has inaccurate edge behavior or unsuitable buffering/API | Medium / Critical | Application-owned API, exact pin, versioned ROM/trace tests, 10k-cycle buffering audit, vendor/replace fallback | Audio + Hardware |
 | R-02 | DMC DMA/CPU/OAM/revision timing is oversimplified | High / High for game claims | Separate APU-only preview from driver/game timing; actual CPU schedules and hardware/reference tests; scope accuracy profile | Hardware + QA |
 | R-03 | Direct Rust playback diverges from exported 6502 driver | High / Critical | One canonical compiler/effect registry, strict trace corpus, independent NSF execution, parity release blocker | Engine + Export |
-| R-04 | FamiStudio data/feature mapping cannot support desired domain semantics | Medium / High | Phase 0 minimal compiler spike; limit strict subset; choose alternate/custom driver through ADR rather than hidden emulation-only features | Export + Architect |
+| R-04 | FamiStudio data/feature mapping cannot support desired domain semantics | Medium / High | Candidate pinned to 4.5.4 commit in ADR-011; Phase 0 minimal compiler/parity spike; limit strict subset; choose alternate/custom driver through ADR rather than hidden emulation-only features | Export + Architect |
 | R-05 | Driver/source/binary licensing or provenance is unsuitable | Medium / Critical | Exact notice inventory, human project-license decision, prebuilt hashes; avoid unclear FamiTracker driver | Product + Export |
 | R-06 | Audio callback allocates/deallocates or blocks under edits/snapshot replacement | Medium / Critical | Bounded rtrb, preallocation, off-RT reclamation, allocation guard and queue/device stress | Audio + Engine |
 | R-07 | Seek/loop doesn't reconstruct noise/APU/effect state accurately | High / Medium | Expose ResetVoices policy first; complete serializable checkpoints or simulate-from-start offline; conformance fixtures | Engine |
@@ -45,20 +45,20 @@ These are design assumptions, not hardware findings:
 
 ### Q-01 — Project and runtime license
 
-- **Question:** What license governs NES Studio, and are GPL-licensed components acceptable?
+- **Question:** What license governs ChipComposer, and are GPL-licensed components acceptable?
 - **Alternatives:** MIT/Apache permissive application; GPL application; dual/commercial licensing.
-- **Tradeoffs:** Permissive choice favors TetaNES/FamiStudio/MIT ecosystem and proprietary games. GPL would allow evaluating `rustynes-apu`/other GPL code but imposes distribution obligations. Driver code is embedded in exported NSF/game artifacts, so its notices matter independently.
+- **Tradeoffs:** Permissive choice favors TetaNES/FamiStudio and proprietary games. GPL would allow evaluating `rustynes-apu`/other GPL code but imposes distribution obligations. The pinned FamiStudio Sound Engine source file carries a specific notice distinct from the repository root MIT license; driver code is embedded in exported NSF/game artifacts, so the exact source/binary obligations need human review.
 - **Risk:** Late license changes can force APU/driver reimplementation.
 - **Investigation:** Human legal/project review of exact dependency and driver notices.
 - **Provisional recommendation:** Choose MIT OR Apache-2.0 for original Rust code, keep GPL references external, use permissively licensed runtime. This is a recommendation, not legal advice.
 
 ### Q-02 — Initial driver commitment
 
-- **Question:** Approve FamiStudio Sound Engine as first strict target, require FamiTone2 compatibility, or fund a project-owned driver?
-- **Alternatives/tradeoffs:** FamiStudio is capable/permissive but constrains semantics and configuration; FamiTone2 is simple/public-domain but limited; custom driver maximizes control at high schedule/conformance cost.
+- **Question:** Approve the pinned FamiStudio Sound Engine 4.5.4 candidate as the first strict target after semantic and licensing verification, or choose another target?
+- **Alternatives/tradeoffs:** FamiStudio is capable and has a permissive source notice, but constrains semantics/configuration and needs human notice review; FamiTone2 is simple/public-domain but limited; custom driver maximizes control at high schedule/conformance cost.
 - **Risk:** Domain effects exceed target runtime or preview parity becomes expensive.
 - **Investigation:** Phase 0 compile representative notes/macros/groove/DMC, inspect data encoding/ABI, measure RAM/ROM/cycles and build binary.
-- **Provisional recommendation:** FamiStudio pinned profile with strict subset; optional FamiTone2 later.
+- **Provisional recommendation:** Candidate pin `07b8c22c6c84e568ee405301737056fd53998ca5`, with a strict subset limited to verified capabilities; approval remains subject to the minimal compiler/parity gate and human license/notice review. Optional FamiTone2 later.
 
 ### Q-03 — Accuracy target and acceptable exceptions
 
@@ -114,14 +114,14 @@ These are design assumptions, not hardware findings:
 - **Investigation:** Establish hardware test owners, console revisions and recording setup before Phase 9.
 - **Provisional recommendation:** Use original hardware for release certification of representative strict corpus; label results by revision.
 
-### Q-09 — Application identity/distribution
+### Q-09 — Distribution
 
-- **Question:** Keep NES Studio name/repository ChipComposer, and what installer/signing/update model is desired?
-- **Alternatives:** Rename for trademark/branding clarity; portable archives vs signed installers/auto-update.
-- **Tradeoffs:** Distribution affects build/signing credentials and release scope; name is provisional.
-- **Risk:** Late rebranding and platform release delays.
+- **Question:** What installer/signing/update model is desired for ChipComposer?
+- **Alternatives:** Portable archives vs signed installers/auto-update.
+- **Tradeoffs:** Distribution affects build/signing credentials and release scope.
+- **Risk:** Platform release delays if signing/distribution decisions are deferred.
 - **Investigation:** Product/legal/platform review before public release.
-- **Provisional recommendation:** Keep working name during development; use portable unsigned dev builds, signed release installers if credentials are available. No auto-update in core scope.
+- **Provisional recommendation:** Use portable unsigned dev builds, signed release installers if credentials are available. No auto-update in core scope.
 
 ### Q-10 — Post-MVP priorities
 

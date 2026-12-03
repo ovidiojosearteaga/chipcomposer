@@ -1,6 +1,6 @@
-# NES Studio Technical Blueprint
+# ChipComposer Technical Blueprint
 
-This directory is the research, product, hardware, UX, Rust architecture, verification, and delivery blueprint for **NES Studio** (repository working name `chipcomposer`). It is a planning deliverable only: no application implementation or dependencies have been added.
+This directory is the research, product, hardware, UX, Rust architecture, verification, and delivery blueprint for **ChipComposer**. It is a planning deliverable only: no application implementation or dependencies have been added.
 
 **Research baseline:** 2026-12-01  
 **Primary implementation language:** Rust (mandatory)  
@@ -30,7 +30,7 @@ This directory is the research, product, hardware, UX, Rust architecture, verifi
 | `05-ux-ui-specification.md` | Information architecture, wireframes, reusable components, workflows, shortcuts and accessibility | UI, domain, product |
 | `06-system-architecture.md` | Eight-crate workspace, dependency/thread/data diagrams, RT callback and mocking boundaries | Architect and all developers |
 | `07-domain-model.md` | Entities/relationships, illustrative Rust types, arrangement/timing/instrument/sample/validation invariants | Domain, engine, export, UI |
-| `08-project-format.md` | `.nesstudio` JSON+ZIP/assets, versioning/migrations, integrity/security/atomic save and presets | Domain, QA, export |
+| `08-project-format.md` | `.chipcomposer` JSON+ZIP/assets, versioning/migrations, integrity/security/atomic save and presets | Domain, QA, export |
 | `09-audio-engine-specification.md` | APU reuse strategy, channels, sequencing/transport, mixer/render/RT/offline/device behavior | Audio, engine, QA |
 | `10-hardware-validation-specification.md` | Composer/Strict behavior, stable rule catalogs, provenance, incremental analysis and remediation | Hardware, domain, engine, UI |
 | `11-export-specification.md` | WAV/NSF/game/DMC/MIDI formats, driver strategy, ABI/layout and independent verification | Export, engine, QA |
@@ -81,6 +81,7 @@ flowchart TB
 - **Driver rule:** restriction/ABI/data semantics of a selected 6502 sound engine.
 - **Product policy:** editor preference such as conservative audible range or chord assignment.
 - **Tick:** one engine/driver music update; not automatically an APU frame-counter tick.
+- **Strict Target:** compatibility with the selected hardware profile and selected driver; a driver limitation is not an APU limitation.
 - **Pattern:** channel-specific reusable row-event stream referenced by an order cell.
 - **Snapshot:** immutable compiled playback state prepared outside the audio callback.
 - **Strict:** representable by the selected hardware+driver+target; hardware-valid quirks may remain warnings.

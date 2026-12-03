@@ -70,7 +70,7 @@ flowchart LR
     BL --> OFF[Offline sink / WAV]
 ```
 
-`nes-apu` owns channel/frame/mixer/output rendering. `nes-engine` owns all musical decisions. `nes-audio-output` owns OS stream and sample-format conversion.
+`nes-apu` owns channel/frame/mixer and APU-cycle-to-canonical-mono-PCM rendering. `nes-engine` owns sequencing and shares the same headless renderer for offline output. `nes-audio-output` owns the OS stream, negotiated channel mapping, and device sample-format conversion. `nes-export` owns source-WAV-to-DPCM resampling/encoding and WAV file writing; these are distinct from APU output rendering.
 
 ## 4. APU state requirements
 
@@ -134,8 +134,9 @@ Early RP2A03 noise/frame variants, open-bus bit 5 and revision-specific stop-DMA
 ### 5.1 Canonical clocks
 
 - `CpuCycle(u64)` is authoritative for APU operations.
+- NTSC and PAL nominal CPU clocks are exact rational rates from `nes-hardware` (`19_687_500 / 11` Hz and `53_203_425 / 32` Hz). CPU-cycle-to-output-frame conversion uses an integer rational phase accumulator; any deliberate approximation is versioned and tested.
 - `Tick(u64)` is one driver/engine music update.
-- `Row` maps to one or more ticks according to song timing/groove.
+- `Row` maps to one or more ticks according to song timing/groove. Groove phase is derived from the absolute song-row ordinal, including row counts across section/order boundaries; seeks and loop-backs derive phase from the destination position.
 - `OutputFrame(u64)` maps to requested host sample rate through a deterministic rational phase accumulator.
 
 No host wall clock or callback count changes song speed. RT advances by exact frames requested and carries fractional CPU-cycle remainder.
@@ -163,7 +164,7 @@ pub struct ApuOperation {
 
 pub enum ApuOperationKind {
     Write { address: u16, value: u8 },
-    ReadStatus, // result/side effects included in trace where relevant
+    ReadStatus { open_bus: u8 }, // CPU open-bus input; result/side effects included where relevant
     CpuRead,    // timing-model operations when DMA precision is enabled
     OamDma { page: u8 },
 }
@@ -183,10 +184,10 @@ Not every direct preview needs `CpuRead`/OAM events; strict driver verification 
 ### 5.4 Transport and seek
 
 - Play starts/resumes the selected scope. **Pause** freezes both musical transport and APU state at an exact processed cycle; a short monitor-output ramp avoids a click but does not advance envelopes/counters/DMC, so resume continues the frozen state. **Stop** silences monitor output, returns transport to the scope start, and makes the next Play use the deterministic start/seek policy rather than pretending that triangle/DMC held DAC levels are instant hardware zero. **PanicSilence** immediately zeros device output and suspends processing; the next Play requires deterministic reset/resume selection. Monitor ramps/silence are host playback controls, not exported APU behavior.
-- Pattern/section/song loop scope affects sequencer traversal, not APU hardware.
+- Pattern/section/song loop scope affects sequencer traversal, not APU hardware. At coincident boundaries, the most specific applicable scope wins (`Order > Section > Song`); loop destinations remain within their declared scopes.
 - `ResetVoices` seek initializes a deterministic state at the target; `ReconstructFromCheckpoint` restores complete sequencer/APU state needed by the declared accuracy.
 - A checkpoint includes frame counter, channel timers/phases/counters/envelopes/sweeps, noise LFSR, DMC reader/output/buffer state and active effect programs. If the reused APU cannot serialize all state, initial release exposes only `ResetVoices` plus optional simulate-from-start offline seek; it must not claim full seek fidelity.
-- Loop-back state follows actual continuous playback; offline loop count is bounded.
+- APU channel/DMC state follows actual continuous playback across a loop-back. Sequencer groove phase is derived from the canonical destination row, as specified by the domain timing contract. Offline loop count is bounded.
 
 ## 6. Mixing, band limiting, and output
 
@@ -212,13 +213,13 @@ Zero-input groups return zero. For deterministic cross-platform output, use a ve
 
 The selected TetaNES band-limited approach can satisfy `BandLimited` if its determinism/instrumentation passes tests. Output sample rate is configurable at initialization. Resampling coefficients/kernel state are precomputed/preallocated; no arbitrary allocation per callback.
 
-Base APU output is mono. CPAL may duplicate to stereo device channels. Channel stems use identical full-APU timing/state with selected taps; simply disabling other channels can change nonlinear mixing and must be labeled differently.
+Base APU output is canonical mono signed-16-bit PCM, one element per output frame. The engine/APU slice length is a frame count, not a byte count or interleaved-sample count. The CPAL adapter maps each mono frame to the negotiated device channels and converts to the negotiated sample format. It handles variable callback lengths based on the actual host slice and performs no allocation/deallocation in the callback. Channel stems use identical full-APU timing/state with selected taps; simply disabling other channels can change nonlinear mixing and must be labeled differently.
 
 ### 6.3 PCM conversion
 
-- Offline canonical PCM is signed 16-bit by default with documented fixed scaling/clipping; optional 32-bit float export uses the same master before conversion.
+- Offline canonical PCM is mono signed 16-bit by default with documented fixed scaling/clipping; optional 32-bit float export uses the same master before conversion.
 - No normalization by default because it changes gain based on whole-song content. Optional gain/dither is explicit and versioned.
-- CPAL conversion handles `i16`, `u16`, `f32` and channel interleaving outside APU logic.
+- `nes-audio-output` converts canonical mono frames to CPAL `i16`, `u16`, or `f32` buffers and channel interleaving outside APU logic.
 - Metering taps post-mix/pre-device-gain are defined consistently; UI monitor gain does not alter exported PCM unless explicitly selected.
 
 ## 7. Real-time processing
@@ -252,7 +253,8 @@ MIDI/computer-key preview sends fixed-size channel/note/instrument commands. If 
 - Enumerate defaults and supported configurations outside playback callback.
 - Request 48 kHz/256 frames low-latency preset but negotiate actual supported rate/format/buffer.
 - Handle variable buffer sizes and device loss; recreate stream on control thread.
-- Preserve musical position using engine frame count, not device clock guesses. Resume policy after device loss is explicit (pause by default).
+- Device loss or negotiated rate/channel change pauses transport at the last acknowledged song position, stops/recreates the stream on the control thread, and rebuilds device-specific conversion state off-RT. Resume at that position with `ResetVoices` unless a complete checkpoint is explicitly supported; exact oscillator/DMC continuation is not claimed by default. A short host-output ramp is allowed to suppress a click, but does not advance or alter APU state.
+- Preserve musical position using engine frame count, not device clock guesses.
 - Report measured buffer and xruns; do not promise total latency from requested frames.
 - Offline operations remain available with no device.
 

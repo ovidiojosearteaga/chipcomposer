@@ -96,7 +96,7 @@ Exact colors are provisional and must pass WCAG contrast checks for text and foc
 │ HW-PULSE-LOW-TIMER P1 row 18 [Go to]  │ oscilloscope / spectrum / channel activity   │
 │ DRV-EFFECT: effect unavailable        │ optional; rendering never blocks audio       │
 └───────────────────────────────────────┴──────────────────────────────────────────────┘
-│ NTSC | Strict Hardware | FamiStudio pinned profile | 48 kHz/256 | MIDI: Keys 1 | Saved ✓ │
+│ NTSC | Strict Target | FamiStudio pinned profile | 48 kHz/256 | MIDI: Keys 1 | Saved ✓ │
 ```
 
 ### Panel behavior
@@ -196,7 +196,7 @@ Source library | Import settings | Source/converted preview | Rate/loop | Memory
 - Summary counts by Error, Warning, Info and by all six distinct layers: Integrity, Hardware, Driver, Export, Emulation, and Product Policy. A diagnostic shows one primary layer and any related provenance layers separately.
 - Filters by song/section/channel/rule and “only current selection.”
 - Detail contains observed value, allowed behavior, citation/driver reference, impact, and suggested fix.
-- Strict mode changes edit transaction behavior, not just the color of the validation panel.
+- Strict Target mode changes edit transaction behavior, not just the color of the validation panel. Hardware and Driver errors remain distinctly labeled.
 - Warning suppression requires scope and reason, appears in the project, and is listed in export review.
 
 ### 5.7 Export
@@ -205,7 +205,7 @@ Stepper:
 
 1. **Target:** native package, WAV, NSF, game integration, DMC data, or MIDI.
 2. **Configuration:** songs, region/profile, driver/version, timing, sample layout, destination, render settings.
-3. **Compatibility:** grouped errors/warnings; Strict export blocks on errors. Lossless native persistence preserves strict-incompatible source data. Non-strict musical export requires reviewing and accepting the exact omission/approximation plan; integrity/layout/output-validity errors always block.
+3. **Compatibility:** grouped errors/warnings; Strict export blocks on errors. Lossless native persistence preserves Strict Target-incompatible source data. Non-strict musical export requires reviewing and accepting the exact omission/approximation plan; integrity/layout/output-validity errors always block.
 4. **Run:** background progress and cancellation.
 5. **Verify:** artifact hashes, independent NSF test result where automated, manifest and integration instructions.
 
@@ -219,7 +219,7 @@ NSF and game integration use separate target cards and explanatory text. MIDI ex
 2. User selects Pulse 1 and a preset; range overlay appears.
 3. Computer/MIDI note previews immediately through a bounded preview command.
 4. Entry inserts a note-on at edit row, uses edit step to advance, and derives duration/cut when piano roll is used.
-5. Strict validation accepts or rejects transaction; Composer mode records the edit and displays a diagnostic.
+5. Strict Target validation accepts or rejects the transaction; Composer mode records the edit and displays a diagnostic.
 6. Transport plays selected scope; position events update UI without sharing mutable engine state.
 
 ### 6.2 Compose a chord from a DAW-like selection
@@ -250,7 +250,7 @@ NSF and game integration use separate target cards and explanatory text. MIDI ex
 2. Review RAM/ROM/zeropage/cycle/ABI and DMC layout requirements.
 3. Fix blocking diagnostics and choose build destination.
 4. Export data, runtime artifacts or dependency instructions, symbols/linker examples, manifest, and verification traces.
-5. Developer integrates these into a controlled NES build; NES Studio does not modify an arbitrary ROM.
+5. Developer integrates these into a controlled NES build; ChipComposer does not modify an arbitrary ROM.
 
 ## 7. Keyboard shortcut proposal
 
