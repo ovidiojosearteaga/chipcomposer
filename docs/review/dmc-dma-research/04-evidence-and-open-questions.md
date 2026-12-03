@@ -31,7 +31,7 @@ These are source-text conclusions, not independent measurements performed during
 4. **PAL stop-bug susceptibility:** The source explicitly says it is unknown whether 2A07 is affected.
 5. **Clone behavior:** UA6527P is a cited example, not a universal model for clones. The CPU variants page that could give broader revision context is not present locally.
 6. **Underlying test evidence:** The `DMA` article cites manual test suites/forum posts for its bug claims. Their text, fixtures, and results were not locally inspected or independently reproduced here.
-7. **Audio equivalence of a simplified reader service:** NESdev documents the actual DMA fill, but the inspected sources do not directly compare PCM from a DMC reader that supplies preloaded bytes without CPU-stall scheduling against a fully CPU-scheduled model. The architectural recommendation is based on the separation of DMC output-unit timing from CPU scheduling, and should not be overstated as a measured equivalence result.
+7. **Audio equivalence of a simplified reader service:** NESdev documents DMA filling the sample buffer and the output unit consuming it, but the inspected sources do not compare a hardware-timed fetch service with immediate/untimed or preloaded byte service using suitable digital traces or audio results. Equivalence is unverified; the evidence also does not establish that simplified service is necessarily audibly different. A fixed timestamped APU write trace removes the inherent need to execute the CPU instructions that produced it, but the renderer still needs declared reader, buffer-availability, and output-consumption semantics. Immediate service remains an unverified simplification, not an approved architecture decision.
 8. **Current project accuracy policy:** `docs/15` Q-03 leaves the target accuracy level and acceptable revision-specific exceptions unresolved. The reports do not select a profile.
 
 ## 4. Existing-document discrepancy resolved by current tree
@@ -53,7 +53,7 @@ Prior files in `docs/review/nesdev-technical-audit/` say the detailed `DMA` snap
 3. Is the 2A07 opcode-first halt summary the complete rule for all DMC load/reload cases, or only the user-visible explanation of the read-conflict fix?
 4. Can a pinned test ROM/manual trace independently reproduce the documented stop cases and OAM edge costs for each claimed CPU revision?
 5. Does any future Strict Target requirement include actual CPU-visible cycle budgets or register-read conflicts, and if so, which exact driver/game instruction schedule and machine profile are in scope?
-6. Does the proposed `nes-apu` DMA observer mean “report a DMC byte-fetch event” or “report CPU cycles stalled”? The current proposed spec references both APU-only use and strict CPU-read/OAM schedules; the public contract would need to distinguish these explicitly before implementation relies on them.
+6. What does the proposed `nes-apu` DMA observer report, and what schedule supplies any requested stall validation? The current `DmaObserver` sketch reports a stall count, but the proposed interface does not define a complete CPU read/write bus schedule; the `CpuRead`/OAM-event sketch is not a full schedule. An observer is not automatically a CPU bus simulator and cannot by itself validate complete DMC/OAM arbitration, arbitrary driver/game execution timing, or CPU-visible side effects. Keep these as separate future capabilities; define their inputs only if an approved schedule-level requirement needs them.
 
 ## 7. Recommended next research steps (not implementation)
 

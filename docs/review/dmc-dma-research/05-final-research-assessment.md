@@ -9,7 +9,7 @@ The most important architectural distinction is between:
 - **DMC audio behavior:** output timer, shift register, sample buffer, memory-reader counters, loop/end behavior, and DAC level; and
 - **CPU/bus behavior:** DMA halt/retry cycles, OAM arbitration, repeated side-effecting reads, and instruction timing.
 
-ChipComposer needs the first set for DMC audio. The second set is needed only for scoped CPU/driver/game compatibility claims, not for rendering DMC audio from a fixed APU write trace. No source establishes a need for a production CPU emulator in the current composition architecture.
+ChipComposer needs the audio-side DMC state for rendering a fixed APU write trace; CPU/bus simulation is needed only for scoped CPU/driver/game compatibility claims. This does not show that immediate or untimed byte service is audio-equivalent to hardware-timed fetching: that equivalence has not been demonstrated, and the evidence does not establish the opposite either. No source establishes a need for a production CPU emulator in the current composition architecture.
 
 ## Main technical conclusions
 
@@ -22,9 +22,9 @@ ChipComposer needs the first set for DMC audio. The second set is needed only fo
 
 ## Architectural assessment
 
-The minimum justified Audio Core implementation is a DMC output unit plus sample-buffer and memory-reader state, backed by prevalidated immutable bytes and region-specific DMC timing. APU register start/stop/restart, loop, status, and IRQ semantics should remain distinct from CPU IRQ execution.
+The minimum justified Audio Core model is a DMC output unit plus sample-buffer and memory-reader state, backed by prevalidated immutable bytes and region-specific DMC timing, with declared fetch-availability semantics. Immediate/untimed byte service may be considered only as an unverified simplification. APU register start/stop/restart, loop, status, and IRQ semantics should remain distinct from CPU IRQ execution.
 
-The Audio Core does **not** need to emulate 6502 instructions, RDY, controller or PPU buses, OAM DMA, or repeated register reads to produce DMC audio from a fixed register-operation trace. A DMA timing observer or virtual fetch event may remain useful for diagnostics or a future profile, but CPU-stall claims need actual CPU read/write/OAM scheduling. Existing `docs/09-audio-engine-specification.md` already makes CPU/OAM timing optional for previews and schedule-dependent for strict driver verification.
+The Audio Core does **not** inherently need to emulate 6502 instructions, RDY, controller or PPU buses, OAM DMA, or repeated register reads to produce audio from a fixed register-operation trace. A DMA observer can record events only under defined semantics; it is not itself a CPU bus simulator. The proposed interface does not define a complete CPU read/write schedule and therefore cannot claim complete DMC/OAM arbitration or arbitrary driver/game timing validation. Those future schedule-level claims need a defined schedule and, for CPU-visible effects, the relevant bus/device behavior. Existing `docs/09-audio-engine-specification.md` sketches CPU/OAM timing operations, but does not make them a complete schedule-validation contract.
 
 Strict Target can validate DMC rate/region, sample encoding/address/length, available bytes, loop/IRQ semantics, and driver-specific memory layout without claiming physical testing. Runtime cycle budgets and register-read hazards require an actual driver/game workload and belong to measured or external verification, not static song validation.
 

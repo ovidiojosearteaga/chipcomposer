@@ -27,7 +27,7 @@
 ## 2. Source coverage assessment
 
 - The local **DMA** article now supplies direct NESdev documentation for ordinary load/reload scheduling, get/put alignment, CPU halt eligibility, OAM arbitration, stop-timing bugs, and read conflicts. It closes the earlier local-source gap for these documented mechanics.
-- The DMC page separately establishes the audio unit and memory-reader behavior. This separation matters: its “1–4 cycles” summary is not used as a replacement for the detailed DMA page’s normal 3/4-cycle cases.
+- The DMC page separately establishes the audio unit and memory-reader behavior. Its broad “1–4 cycles” summary is not a complete timing model: the detailed DMA article documents ordinary 3/4-cycle transfers and separately documents a one-cycle aborted DMA. That one-cycle case is consistent with the overview’s range, but the inspected sources do not map every duration in the range to a condition.
 - The local **CPU power-up state**, **2A03**, **Errata**, and **Cycle reference chart** pages are present and readable. The requested **CPU variants** page remains absent; consequently, revision coverage is incomplete.
 - The APU-register snapshot is a redirect. The redirect target’s relevant `$4015` material was read in the local APU overview.
 - The DMA page’s reference list cites NESdev forum test posts, including manual DMA and explicit/implicit stop testing (`DMA` HTML, “References,” lines 422–431). Those posts, test ROMs, emulator implementations, and physical hardware were not independently inspected or run. The reports therefore describe what the local NESdev article documents, not an independent replication of the measurements.

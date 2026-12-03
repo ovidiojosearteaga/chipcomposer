@@ -98,7 +98,7 @@ Counts below are **cycles the CPU is halted**, from successful halt through the 
 | Reload after two failed write-cycle attempts | put / get / put / get | 4 |
 | Reload after three failed write-cycle attempts | get / put / — / get | 3 |
 
-Thus, normal load is 3 cycles and normal reload is 4 cycles **when the intended halt phase is reached**; an odd number of failed halt attempts reverses the phase and the alignment requirement. It is incorrect to describe every ordinary DMC DMA as four cycles. The APU-DMC overview’s broader “1–4 cycles” statement includes exceptional/aborted behavior and is not the detailed normal-case rule.
+Thus, normal load is 3 cycles and normal reload is 4 cycles **when the intended halt phase is reached**; an odd number of failed halt attempts reverses the phase and the alignment requirement. It is incorrect to describe every ordinary DMC DMA as four cycles. The APU-DMC overview’s broader “1–4 cycles” statement is not a complete timing model: the detailed DMA article establishes the ordinary 3/4-cycle cases and separately documents a one-cycle aborted DMA. That one-cycle case is consistent with the overview’s range, but the inspected sources do not map every duration in the range to a condition.
 
 **Evidence:** *DMA*, “Cadence” and “Behavior,” lines 86–95, and “DMC DMA” examples, lines 168–220. The APU-DMC overview says “1–4 cycles” at lines 487–500.
 
@@ -114,4 +114,4 @@ This distinction requires knowing whether each CPU cycle is a read or a write. A
 
 The actual CPU-visible cost is the halt plus any DMC no-operation/get cycles; its consequences for later software writes depend on the CPU instruction schedule. The DMC output unit continues to be its own timer/shift/DAC process. A byte fetch and a CPU stall therefore must not be collapsed into “one audio clock” or an output-level transition.
 
-ChipComposer’s proposed APU contract already distinguishes these layers: `docs/09-audio-engine-specification.md` §4.4 requires a memory reader and describes DMA observer/timing hooks, while §5.2 says CPU-read and OAM-DMA operations are not needed for every preview and are needed for strict driver verification. Those are proposed architecture requirements, not evidence that a full CPU emulator is required.
+ChipComposer’s proposed APU contract sketches a memory reader and DMA observer/timing hook, while `docs/09-audio-engine-specification.md` §5.2 mentions optional CPU-read and OAM-DMA operations. The proposed inputs do not define a complete CPU read/write bus schedule, so the observer is not itself a CPU bus simulator and cannot establish all DMA arbitration or CPU-visible interactions. These remain proposed architecture concepts, not evidence that a full CPU emulator is required or that complete schedule validation is already supported.
