@@ -31,6 +31,7 @@ use triangle::Triangle;
 ///
 /// This is a test/debug value, not a mutable reference into real-time state.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ApuDigitalState {
     /// CPU cycle of the snapshot.
     pub cpu_cycle: u64,
@@ -85,7 +86,12 @@ impl Apu {
         self.last_cycle
     }
 
-    /// Advance the implemented channels to `cycle` without writing a register.
+    /// Advance the implemented channels through `cycle` without writing a
+    /// register. The resulting state represents time at `cycle`.
+    ///
+    /// A non-monotonic request returns [`ApuError::NonMonotonicCycle`] without
+    /// advancing or mutating channel state. Work is proportional to the cycle
+    /// delta; real-time callers must bound catch-up.
     pub fn advance_to(&mut self, cycle: u64) -> Result<(), ApuError> {
         if cycle < self.last_cycle {
             return Err(ApuError::NonMonotonicCycle {

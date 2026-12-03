@@ -145,6 +145,7 @@ pub enum ProjectLocation {
 /// One deterministic diagnostic.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Diagnostic {
     /// Stable rule identifier.
     pub rule_id: RuleId,
@@ -163,6 +164,7 @@ pub struct Diagnostic {
 /// Result of a deterministic validation pass.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct ValidationReport {
     /// Diagnostics in deterministic traversal order.
     pub diagnostics: Vec<Diagnostic>,
@@ -231,6 +233,12 @@ pub const MAX_ORDERS_PER_SONG: u32 = 65_536;
 ///
 /// Warnings do not make the report invalid. Strict Target acceptance is a later
 /// driver-aware transaction layer, not an alternative interpretation here.
+///
+/// `Diagnostic` is a forward-compatible subset of the full shared diagnostic
+/// schema: it carries stable rule IDs, severity, layer, stage, message, and
+/// location, but not yet rule versions, source references, target identity, or
+/// non-strict loss behavior. This API is not frozen and must not be treated as
+/// the final diagnostic contract by GUI/engine/export consumers.
 pub fn validate_integrity(project: &Project) -> ValidationReport {
     let mut diagnostics = Vec::new();
     let mut seen_ids = BTreeMap::<u32, &'static str>::new();
@@ -734,8 +742,15 @@ fn validate_macro<T>(
 }
 
 fn validate_samples(diagnostics: &mut Vec<Diagnostic>, project: &Project) {
+    let mut folded_paths = BTreeSet::new();
     for sample in &project.samples {
         let location = Some(ProjectLocation::Sample { sample: sample.id });
+        check_sample_path(
+            diagnostics,
+            &mut folded_paths,
+            &sample.source.path,
+            &location,
+        );
         if sample.source.path.is_empty() {
             push(
                 diagnostics,
@@ -766,6 +781,12 @@ fn validate_samples(diagnostics: &mut Vec<Diagnostic>, project: &Project) {
 
         let mut regions = BTreeSet::new();
         for variant in &sample.variants {
+            check_sample_path(
+                diagnostics,
+                &mut folded_paths,
+                &variant.converted.path,
+                &location,
+            );
             if !regions.insert(variant.conversion.region) {
                 push(
                     diagnostics,
@@ -1061,6 +1082,26 @@ fn validate_suppression(diagnostics: &mut Vec<Diagnostic>, suppression: &Warning
             Severity::Error,
             "warning suppressions require a nonempty reason",
             None,
+        );
+    }
+}
+
+fn check_sample_path(
+    diagnostics: &mut Vec<Diagnostic>,
+    folded_paths: &mut BTreeSet<String>,
+    path: &str,
+    location: &Option<ProjectLocation>,
+) {
+    if path.is_empty() {
+        return;
+    }
+    if !folded_paths.insert(path.to_ascii_lowercase()) {
+        push(
+            diagnostics,
+            "DOMAIN-SAMPLE-PATH-COLLISION",
+            Severity::Error,
+            format!("asset path `{path}` collides with another asset path by case"),
+            location.clone(),
         );
     }
 }

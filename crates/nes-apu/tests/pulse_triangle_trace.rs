@@ -247,3 +247,160 @@ fn same_cycle_writes_preserve_caller_order() {
     write(&mut apu, 0, 0x4000, 0xC0); // duty 3
     assert_eq!(apu.digital_state().pulse1.duty, 3);
 }
+
+#[test]
+fn all_four_duty_sequences_trace_exactly() {
+    for (duty, sequence) in nes_hardware::PULSE_DUTY_SEQUENCES.iter().enumerate() {
+        let mut apu = Apu::new(Region::Ntsc);
+        write(&mut apu, 0, 0x4015, 0x01);
+        write(&mut apu, 0, 0x4000, ((duty as u8) << 6) | 0x3F);
+        write(&mut apu, 0, 0x4002, 8);
+        write(&mut apu, 0, 0x4003, 0x00);
+
+        let initial = apu.digital_state().pulse1;
+        assert_eq!(initial.duty, duty as u8);
+        assert_eq!(initial.output, sequence[0] * 15, "duty {duty} step 0");
+
+        for step in 1..8u64 {
+            apu.advance_to(2 + (step - 1) * 18).unwrap();
+            let state = apu.digital_state().pulse1;
+            assert_eq!(state.duty_step, step as u8, "duty {duty}");
+            assert_eq!(
+                state.output,
+                sequence[step as usize] * 15,
+                "duty {duty} step {step}"
+            );
+        }
+    }
+}
+
+#[test]
+fn envelope_loop_decay_and_constant_modes() {
+    let mut constant = Apu::new(Region::Ntsc);
+    write(&mut constant, 0, 0x4015, 0x01);
+    write(&mut constant, 0, 0x4000, 0x1F); // constant volume 15
+    write(&mut constant, 0, 0x4003, 0x00);
+    constant.clock_quarter_frame();
+    let constant_state = constant.digital_state().pulse1;
+    assert!(constant_state.constant_volume);
+    assert_eq!(constant_state.envelope_value, 15);
+
+    let mut looped = Apu::new(Region::Ntsc);
+    write(&mut looped, 0, 0x4015, 0x01);
+    write(&mut looped, 0, 0x4000, 0x20); // halt/envelope loop, V=0
+    write(&mut looped, 0, 0x4003, 0x00);
+    looped.clock_quarter_frame(); // start consumes this quarter
+    for _ in 0..15 {
+        looped.clock_quarter_frame();
+    }
+    assert_eq!(looped.digital_state().pulse1.envelope_decay, 0);
+    looped.clock_quarter_frame();
+    assert_eq!(
+        looped.digital_state().pulse1.envelope_decay,
+        15,
+        "looped envelope reloads after reaching zero"
+    );
+
+    let mut unlooped = Apu::new(Region::Ntsc);
+    write(&mut unlooped, 0, 0x4015, 0x01);
+    write(&mut unlooped, 0, 0x4000, 0x00); // no loop, V=0
+    write(&mut unlooped, 0, 0x4003, 0x00);
+    unlooped.clock_quarter_frame();
+    for _ in 0..15 {
+        unlooped.clock_quarter_frame();
+    }
+    assert_eq!(unlooped.digital_state().pulse1.envelope_decay, 0);
+    unlooped.clock_quarter_frame();
+    assert_eq!(
+        unlooped.digital_state().pulse1.envelope_decay,
+        0,
+        "unlooped envelope stays at zero"
+    );
+}
+
+#[test]
+fn length_loads_only_when_enabled_and_disable_clears_it() {
+    let mut apu = Apu::new(Region::Ntsc);
+    write(&mut apu, 0, 0x4003, 0x00); // disabled: no length load
+    assert_eq!(apu.digital_state().pulse1.length_counter, 0);
+
+    write(&mut apu, 0, 0x4015, 0x01);
+    write(&mut apu, 0, 0x4003, 0x00);
+    assert_eq!(apu.digital_state().pulse1.length_counter, 10);
+
+    write(&mut apu, 0, 0x4015, 0x00);
+    assert_eq!(apu.digital_state().pulse1.length_counter, 0);
+    write(&mut apu, 0, 0x4015, 0x01);
+    assert_eq!(
+        apu.digital_state().pulse1.length_counter,
+        0,
+        "re-enabling does not restore the length counter"
+    );
+    write(&mut apu, 0, 0x4003, 0x00);
+    assert_eq!(apu.digital_state().pulse1.length_counter, 10);
+}
+
+#[test]
+fn triangle_control_sustains_the_linear_reload_flag() {
+    let mut apu = Apu::new(Region::Ntsc);
+    write(&mut apu, 0, 0x4015, 0x04);
+    write(&mut apu, 0, 0x4008, 0xFF); // control set, reload 127
+    write(&mut apu, 0, 0x400B, 0x00);
+    apu.clock_quarter_frame();
+    let first = apu.digital_state().triangle;
+    assert_eq!(first.linear_counter, 127);
+    assert!(first.linear_reload_flag);
+    apu.clock_quarter_frame();
+    let second = apu.digital_state().triangle;
+    assert_eq!(second.linear_counter, 127);
+    assert!(
+        second.linear_reload_flag,
+        "control=1 keeps the flag asserted across quarter frames"
+    );
+}
+
+#[test]
+fn sweep_zero_shift_uses_full_period_and_negative_target_does_not_wrap() {
+    let mut apu = Apu::new(Region::Ntsc);
+    write(&mut apu, 0, 0x4015, 0x01);
+    write(&mut apu, 0, 0x4000, 0xBF);
+    write(&mut apu, 0, 0x4001, 0x88); // enabled, negate, shift 0
+    write(&mut apu, 0, 0x4002, 0x00);
+    write(&mut apu, 0, 0x4003, 0x01); // timer 0x100
+    let state = apu.digital_state().pulse1;
+    assert_eq!(state.sweep_target, -1, "S=0 subtracts the full period");
+    assert!(!state.sweep_muting, "negative targets clamp, not mute");
+    apu.advance_to(2).unwrap();
+    assert_eq!(apu.digital_state().pulse1.output, 15);
+}
+
+#[test]
+fn status_irq_and_dmc_bits_are_zero() {
+    let mut apu = Apu::new(Region::Ntsc);
+    write(&mut apu, 0, 0x4015, 0x01);
+    write(&mut apu, 0, 0x4003, 0x00);
+    let status = apu.read_register(0, 0x4015, 0xFF).unwrap();
+    assert_eq!(status & 0x20, 0x20, "open-bus bit 5");
+    assert_eq!(status & 0xD0, 0x00, "frame/DMC IRQ bits are zero");
+}
+
+#[test]
+fn non_monotonic_advance_does_not_mutate_state() {
+    let mut apu = Apu::new(Region::Ntsc);
+    write(&mut apu, 0, 0x4015, 0x01);
+    write(&mut apu, 0, 0x4000, 0xBF);
+    write(&mut apu, 0, 0x4002, 8);
+    write(&mut apu, 0, 0x4003, 0x00);
+    apu.advance_to(2).unwrap();
+    let before = apu.digital_state();
+
+    assert_eq!(
+        apu.advance_to(1),
+        Err(ApuError::NonMonotonicCycle {
+            last_cycle: 2,
+            requested_cycle: 1,
+        })
+    );
+    assert_eq!(apu.digital_state(), before);
+    assert_eq!(apu.last_cycle(), 2);
+}

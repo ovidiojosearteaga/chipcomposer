@@ -500,3 +500,371 @@ fn future_package_format_is_rejected() {
         other => panic!("expected a future-version error, got {other:?}"),
     }
 }
+
+fn has_error(report: &nes_domain::ValidationReport, rule: &str) -> bool {
+    report
+        .errors()
+        .any(|diagnostic| diagnostic.rule_id.0 == rule)
+}
+
+fn has_warning(report: &nes_domain::ValidationReport, rule: &str) -> bool {
+    report
+        .warnings()
+        .any(|diagnostic| diagnostic.rule_id.0 == rule)
+}
+
+fn rewrite_package(
+    package: &[u8],
+    replacements: &BTreeMap<String, Vec<u8>>,
+    additions: &BTreeMap<String, Vec<u8>>,
+) -> Vec<u8> {
+    use std::io::{Read, Write};
+
+    let mut archive =
+        zip::ZipArchive::new(std::io::Cursor::new(package.to_vec())).expect("valid zip");
+    let mut rebuilt = Vec::new();
+    {
+        let mut writer = zip::ZipWriter::new(std::io::Cursor::new(&mut rebuilt));
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
+        for index in 0..archive.len() {
+            let mut entry = archive.by_index(index).unwrap();
+            let name = entry.name().unwrap().into_owned();
+            let mut bytes = Vec::new();
+            entry.read_to_end(&mut bytes).unwrap();
+            if let Some(replacement) = replacements.get(&name) {
+                bytes.clone_from(replacement);
+            }
+            writer.start_file(name, options).unwrap();
+            writer.write_all(&bytes).unwrap();
+        }
+        for (name, bytes) in additions {
+            writer.start_file(name, options).unwrap();
+            writer.write_all(bytes).unwrap();
+        }
+        writer.finish().unwrap();
+    }
+    rebuilt
+}
+
+#[test]
+fn validation_rejects_duplicate_ids_and_invalid_next_id() {
+    let (mut project, _) = fixture();
+    project.next_id = 20; // maximum allocated id is 20
+    let report = validate_integrity(&project);
+    assert!(has_error(&report, "DOMAIN-ID-NEXT"), "{report:?}");
+
+    project.next_id = 21;
+    project.patterns[1].id = project.patterns[0].id;
+    let report = validate_integrity(&project);
+    assert!(has_error(&report, "DOMAIN-ID-DUPLICATE"), "{report:?}");
+}
+
+#[test]
+fn validation_rejects_bad_timing_and_row_order() {
+    let (mut project, _) = fixture();
+    project.songs[0].timing.ticks_per_row.clear();
+    let report = validate_integrity(&project);
+    assert!(
+        has_error(&report, "DOMAIN-TIMING-GROOVE-EMPTY"),
+        "{report:?}"
+    );
+
+    project.songs[0].timing.ticks_per_row = vec![0];
+    let report = validate_integrity(&project);
+    assert!(
+        has_error(&report, "DOMAIN-TIMING-GROOVE-ZERO"),
+        "{report:?}"
+    );
+
+    project.songs[0].timing.ticks_per_row = vec![6];
+    project.songs[0].timing.rows_per_beat = 0;
+    let report = validate_integrity(&project);
+    assert!(
+        has_error(&report, "DOMAIN-TIMING-ROWS-PER-BEAT"),
+        "{report:?}"
+    );
+
+    project.songs[0].timing.rows_per_beat = 4;
+    project.patterns[0]
+        .rows
+        .push(PatternRow::empty(RowIndex(0)));
+    let report = validate_integrity(&project);
+    assert!(has_error(&report, "DOMAIN-PATTERN-ROW-ORDER"), "{report:?}");
+
+    project.patterns[0].rows[1].row = RowIndex(99);
+    let report = validate_integrity(&project);
+    assert!(
+        has_error(&report, "DOMAIN-PATTERN-ROW-BOUNDS"),
+        "{report:?}"
+    );
+}
+
+#[test]
+fn validation_rejects_instrument_and_sample_ranges() {
+    let (mut project, _) = fixture();
+    if let InstrumentParameters::Pulse { instrument } = &mut project.instruments[0].parameters {
+        instrument.duty = nes_domain::DutyIndex(4);
+    }
+    let report = validate_integrity(&project);
+    assert!(has_error(&report, "DOMAIN-INSTRUMENT-DUTY"), "{report:?}");
+
+    {
+        let sample = &mut project.samples[0];
+        sample.variants[0].converted.byte_len = 18;
+        sample.variants[0].placements[0].cpu_address = 0xC001;
+    }
+    let report = validate_integrity(&project);
+    assert!(has_error(&report, "DOMAIN-SAMPLE-LENGTH"), "{report:?}");
+    assert!(has_error(&report, "DOMAIN-SAMPLE-PLACEMENT"), "{report:?}");
+
+    {
+        let sample = &mut project.samples[0];
+        let variant = sample.variants[0].clone();
+        sample.variants.push(variant);
+    }
+    let report = validate_integrity(&project);
+    assert!(
+        has_error(&report, "DOMAIN-SAMPLE-REGION-DUPLICATE"),
+        "{report:?}"
+    );
+}
+
+#[test]
+fn validation_rejects_invalid_loop_targets() {
+    let (mut project, _) = fixture();
+    project.songs[0].loops.push(nes_domain::LoopPoint {
+        scope: nes_domain::LoopScope::Song,
+        target: nes_domain::SongPosition {
+            section: SectionId(3),
+            order: 9,
+            row: RowIndex(0),
+        },
+    });
+    let report = validate_integrity(&project);
+    assert!(
+        has_error(&report, "DOMAIN-LOOP-ORDER-MISSING"),
+        "{report:?}"
+    );
+
+    project.songs[0].loops[0].target.order = 0;
+    project.songs[0].loops[0].target.row = RowIndex(99);
+    let report = validate_integrity(&project);
+    assert!(has_error(&report, "DOMAIN-LOOP-ROW-MISSING"), "{report:?}");
+}
+
+#[test]
+fn order_truncation_is_a_warning_not_an_integrity_error() {
+    let (mut project, _) = fixture();
+    project.patterns[0].row_count = 32;
+    let report = validate_integrity(&project);
+    assert!(
+        has_warning(&report, "DOMAIN-ORDER-PATTERN-TRUNCATED"),
+        "{report:?}"
+    );
+    assert!(report.is_valid());
+}
+
+#[test]
+fn hardware_region_is_derived_and_not_serialized() {
+    let (project, _) = fixture();
+    let value = serde_json::to_value(&project).unwrap();
+    assert!(value["hardware"].get("region").is_none());
+    assert_eq!(value["hardware"]["model"], serde_json::json!("rp2a03"));
+}
+
+#[test]
+fn extensions_are_preserved_at_documented_scopes() {
+    let (mut project, mut codec) = fixture();
+    project.extensions.insert(
+        "org.example.project".to_owned(),
+        serde_json::json!({"enabled": true}),
+    );
+    project.songs[0].extensions.insert(
+        "org.example.song".to_owned(),
+        serde_json::json!({"notes": "preserve me"}),
+    );
+    project.instruments[0].extensions.insert(
+        "org.example.instrument".to_owned(),
+        serde_json::json!([1, 2, 3]),
+    );
+
+    let encoded = codec.encode(&project).unwrap();
+    let loaded = codec.decode(&encoded.bytes).unwrap();
+    assert_eq!(loaded.project.extensions, project.extensions);
+    assert_eq!(
+        loaded.project.songs[0].extensions,
+        project.songs[0].extensions
+    );
+    assert_eq!(
+        loaded.project.instruments[0].extensions,
+        project.instruments[0].extensions
+    );
+}
+
+#[test]
+fn load_side_path_traversal_is_rejected() {
+    let (project, codec) = fixture();
+    let encoded = codec.encode(&project).unwrap();
+    let mut additions = BTreeMap::new();
+    additions.insert("../evil.dmc".to_owned(), vec![0x00]);
+    let malicious = rewrite_package(&encoded.bytes, &BTreeMap::new(), &additions);
+
+    let mut decoder = ProjectCodec::new();
+    match decoder.decode(&malicious) {
+        Err(ProjectLoadError::UnsafeAssetPath { path }) => assert_eq!(path, "../evil.dmc"),
+        other => panic!("expected unsafe path rejection, got {other:?}"),
+    }
+}
+
+#[test]
+fn non_ascii_asset_paths_round_trip() {
+    let (mut project, _) = fixture();
+    let source_path = "assets/samples/20/音源.dmc";
+    project.samples[0].source.path = source_path.to_owned();
+
+    let mut codec = ProjectCodec::new();
+    codec.insert_asset(source_path, vec![0x55; 17]).unwrap();
+    codec
+        .insert_asset("assets/samples/20/ntsc.dmc", vec![0xAA; 17])
+        .unwrap();
+
+    let encoded = codec.encode(&project).unwrap();
+    let loaded = codec.decode(&encoded.bytes).unwrap();
+    assert_eq!(loaded.project.samples[0].source.path, source_path);
+}
+
+#[test]
+fn load_time_integrity_is_checked_before_returning_a_project() {
+    let (mut project, codec) = fixture();
+    let encoded = codec.encode(&project).unwrap();
+
+    project.songs[0].sections[0].orders[0].cells[0] = Some(PatternId(999));
+    let invalid_project_json = serde_json::to_vec_pretty(&project).unwrap();
+    let project_hash = hash_hex(&invalid_project_json);
+
+    let mut replacements = BTreeMap::new();
+    replacements.insert("project.json".to_owned(), invalid_project_json);
+    // Rebuild checksums with the new project digest while preserving asset
+    // digests. The valid package's checksum text is read from the archive.
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(encoded.bytes.clone())).unwrap();
+    let mut checksum_text = String::new();
+    {
+        use std::io::Read;
+        archive
+            .by_name("checksums.sha256")
+            .unwrap()
+            .read_to_string(&mut checksum_text)
+            .unwrap();
+    }
+    let updated_checksums = checksum_text
+        .lines()
+        .map(|line| {
+            if line.ends_with("  project.json") {
+                format!("{project_hash}  project.json")
+            } else {
+                line.to_owned()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+        + "\n";
+    replacements.insert(
+        "checksums.sha256".to_owned(),
+        updated_checksums.into_bytes(),
+    );
+
+    let rebuilt = rewrite_package(&encoded.bytes, &replacements, &BTreeMap::new());
+    let mut decoder = ProjectCodec::new();
+    match decoder.decode(&rebuilt) {
+        Err(ProjectLoadError::InvalidProject { report }) => {
+            assert!(
+                has_error(&report, "DOMAIN-ORDER-PATTERN-MISSING"),
+                "{report:?}"
+            );
+        }
+        other => panic!("expected load-time integrity rejection, got {other:?}"),
+    }
+}
+
+#[test]
+fn load_side_absolute_backslash_and_case_collisions_are_rejected() {
+    let (project, codec) = fixture();
+    let encoded = codec.encode(&project).unwrap();
+
+    for (bad, expected_case_collision) in [
+        ("/absolute.dmc", false),
+        ("C:/drive-prefixed.dmc", false),
+        ("assets\\evil.dmc", false),
+        ("ASSETS/SAMPLES/20/SOURCE.DMC", true),
+    ] {
+        let mut additions = BTreeMap::new();
+        additions.insert(bad.to_owned(), vec![0x00]);
+        let malicious = rewrite_package(&encoded.bytes, &BTreeMap::new(), &additions);
+        let mut decoder = ProjectCodec::new();
+        let result = decoder.decode(&malicious);
+        if expected_case_collision {
+            assert!(
+                matches!(result, Err(ProjectLoadError::CaseCollidingEntry { ref path }) if path == bad),
+                "expected case collision for {bad}, got {result:?}"
+            );
+        } else {
+            assert!(
+                matches!(result, Err(ProjectLoadError::UnsafeAssetPath { ref path }) if path == bad),
+                "expected unsafe path for {bad}, got {result:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn case_colliding_sample_paths_are_rejected_before_save() {
+    let (mut project, _) = fixture();
+    project.samples[0].variants[0].converted.path = "ASSETS/SAMPLES/20/SOURCE.DMC".to_owned();
+    let report = validate_integrity(&project);
+    assert!(
+        has_error(&report, "DOMAIN-SAMPLE-PATH-COLLISION"),
+        "{report:?}"
+    );
+}
+
+#[test]
+fn atomic_save_failure_does_not_publish_a_partial_target() {
+    let (project, codec) = fixture();
+    let directory = tempfile::tempdir().unwrap();
+
+    let existing_directory = directory.path().join("existing-directory");
+    std::fs::create_dir(&existing_directory).unwrap();
+    assert!(matches!(
+        codec.save_atomic(&project, &existing_directory),
+        Err(ProjectSaveError::Io(_))
+    ));
+    assert!(existing_directory.is_dir());
+
+    let missing_parent = directory
+        .path()
+        .join("missing-parent")
+        .join("project.chipcomposer");
+    assert!(matches!(
+        codec.save_atomic(&project, &missing_parent),
+        Err(ProjectSaveError::Io(_))
+    ));
+    assert!(!missing_parent.exists());
+}
+
+#[test]
+fn zip_bomb_compression_ratio_is_rejected() {
+    let (project, codec) = fixture();
+    let encoded = codec.encode(&project).unwrap();
+    let mut additions = BTreeMap::new();
+    additions.insert("bomb.bin".to_owned(), vec![0u8; 8 * 1024 * 1024]);
+    let malicious = rewrite_package(&encoded.bytes, &BTreeMap::new(), &additions);
+
+    let mut decoder = ProjectCodec::new();
+    match decoder.decode(&malicious) {
+        Err(ProjectLoadError::SuspiciousCompressionRatio { path }) => {
+            assert_eq!(path, "bomb.bin");
+        }
+        other => panic!("expected compression-ratio rejection, got {other:?}"),
+    }
+}

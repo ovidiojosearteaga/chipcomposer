@@ -10,6 +10,7 @@ use crate::sweep::Sweep;
 
 /// Public debug/test snapshot of one pulse channel.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PulseState {
     /// `$4015` enable bit.
     pub enabled: bool,

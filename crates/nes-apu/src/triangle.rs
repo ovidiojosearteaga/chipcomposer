@@ -8,6 +8,7 @@ use nes_hardware::{LENGTH_TABLE, TRIANGLE_SEQUENCE};
 
 /// Public debug/test snapshot of the triangle channel.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TriangleState {
     /// `$4015` enable bit.
     pub enabled: bool,

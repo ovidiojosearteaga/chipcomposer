@@ -29,6 +29,7 @@ const CHECKSUMS_FILE: &str = "checksums.sha256";
 const MAX_ENTRIES: usize = 10_000;
 const MAX_ENTRY_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_TOTAL_BYTES: u64 = 512 * 1024 * 1024;
+const MAX_COMPRESSION_RATIO: u64 = 1000;
 
 /// A successfully encoded package.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -191,6 +192,7 @@ impl ProjectCodec {
         }
 
         let mut entries = BTreeMap::<String, Vec<u8>>::new();
+        let mut folded_names = BTreeSet::new();
         let mut total_bytes = 0u64;
         for index in 0..archive.len() {
             let entry = archive.by_index(index)?;
@@ -201,12 +203,25 @@ impl ProjectCodec {
             if validate_asset_path(&name).is_err() {
                 return Err(ProjectLoadError::UnsafeAssetPath { path: name });
             }
+            if entry.is_symlink() {
+                return Err(ProjectLoadError::SymlinkEntry { path: name });
+            }
+            if !folded_names.insert(name.to_ascii_lowercase()) {
+                return Err(ProjectLoadError::CaseCollidingEntry { path: name });
+            }
             if entries.contains_key(&name) {
                 return Err(ProjectLoadError::DuplicateEntry { path: name });
             }
             let declared_size = entry.size();
             if declared_size > MAX_ENTRY_BYTES {
                 return Err(ProjectLoadError::TooLarge);
+            }
+            let compressed_size = entry.compressed_size();
+            if declared_size > 0
+                && (compressed_size == 0
+                    || declared_size > compressed_size.saturating_mul(MAX_COMPRESSION_RATIO))
+            {
+                return Err(ProjectLoadError::SuspiciousCompressionRatio { path: name });
             }
             // Do not trust the declared uncompressed size: cap the actual
             // decompressed read as well, so a crafted header cannot force an
@@ -481,6 +496,24 @@ pub enum ProjectLoadError {
     #[error("duplicate package entry `{path}`")]
     DuplicateEntry {
         /// Duplicate path.
+        path: String,
+    },
+    /// Two package entries differ only by case.
+    #[error("case-colliding package entry `{path}`")]
+    CaseCollidingEntry {
+        /// Colliding path.
+        path: String,
+    },
+    /// A package entry is a symbolic link.
+    #[error("symbolic-link package entry `{path}` is not supported")]
+    SymlinkEntry {
+        /// Rejected path.
+        path: String,
+    },
+    /// A package entry has an implausible compression ratio.
+    #[error("package entry `{path}` has a suspicious compression ratio")]
+    SuspiciousCompressionRatio {
+        /// Rejected path.
         path: String,
     },
     /// A package exceeds resource limits.

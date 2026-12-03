@@ -80,3 +80,32 @@ mod tests {
         assert_eq!(LENGTH_TABLE.len(), 32);
     }
 }
+
+#[cfg(test)]
+mod exhaustive_table_tests {
+    use super::{LENGTH_TABLE, PULSE_DUTY_SEQUENCES};
+
+    #[test]
+    fn all_four_duty_sequences_match_documented_values() {
+        assert_eq!(
+            PULSE_DUTY_SEQUENCES,
+            [
+                [0, 1, 0, 0, 0, 0, 0, 0],
+                [0, 1, 1, 0, 0, 0, 0, 0],
+                [0, 1, 1, 1, 1, 0, 0, 0],
+                [1, 0, 0, 1, 1, 1, 1, 1],
+            ]
+        );
+    }
+
+    #[test]
+    fn length_table_matches_all_32_documented_values() {
+        assert_eq!(
+            LENGTH_TABLE,
+            [
+                10, 254, 20, 2, 40, 4, 80, 6, 160, 8, 60, 10, 14, 12, 26, 14, 12, 16, 24, 18, 48,
+                20, 96, 22, 192, 24, 72, 26, 16, 28, 32, 30,
+            ]
+        );
+    }
+}

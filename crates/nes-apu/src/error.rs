@@ -2,6 +2,7 @@
 
 /// An APU operation that cannot be represented by this milestone.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
 pub enum ApuError {
     /// The caller requested a cycle earlier than the last processed cycle.
     #[error("non-monotonic APU cycle: last {last_cycle}, requested {requested_cycle}")]
