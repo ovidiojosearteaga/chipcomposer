@@ -7,32 +7,35 @@
 
 | Agent role | Primary ownership | Responsibilities | Required outputs |
 |---|---|---|---|
-| Software Architect | Workspace, `docs/06`, `docs/16`, ADRs, integration | Dependency direction, public APIs, effect/driver registry contracts, version/change control | Contract diffs, ADRs, consumer tests, integration reviews |
-| NES Hardware Specialist | `nes-hardware`, `docs/01`, hardware rule metadata | NESdev research, region/tables/registers/timing, provenance and uncertainties, ROM corpus | Cited constants/tests, trace fixtures, accuracy exception register |
-| Audio Engine Developer | `nes-apu`, `nes-audio-output` | APU adaptation/implementation, mixer and APU-cycle-to-PCM renderer, DMC reader/DMA, CPAL stream, RT safety | Headless APU/render tests, RT allocation/deadline reports |
+| ChipComposer Orchestrator | Task workflow, task contracts, dependencies, file ownership, progress, integration coordination | Decomposes requests, assigns needed specialists, serializes conflicts, requests human decisions and independent verification | Task packets, ownership/dependency ledger, integration/status report |
+| Rust Architect | Advisory Rust architecture and cross-component contract review | Reviews crate/API boundaries, dependency direction, ownership/borrowing, concurrency, error architecture, and consistency; does not coordinate workflow or approve decisions | Technical findings, risks, alternatives, consumer/test impacts, precise human decision needed |
+| Hardware Research Specialist | `docs/01` evidence, NES hardware facts and expected traces; no hardware-table implementation ownership | NESdev research, region/revision scope, provenance, uncertainties, semantic review | Cited findings, trace expectations, evidence/uncertainty report |
+| NES APU/Output Specialist | Sole proposed implementation owner for `nes-hardware` compatibility tables; `nes-apu`, `nes-audio-output` | Implements approved evidence-backed tables; APU state/render behavior, device adaptation, callback/resource boundaries, recovery | Headless APU/render tests, trace evidence, RT allocation/deadline reports |
 | Music Domain Developer | `nes-domain` | Entities/commands/undo, project/preset codec/migrations, static validation, fixtures | Public domain API, canonical packages, property/round-trip tests |
-| Sequencer/Engine Developer | `nes-engine` | Domain compiler, effects/macros/timing/transport/seek, snapshots, headless `EngineContext`, mock/real controllers, offline renderer | CompiledSong fixtures, register timelines, mock engine, integration tests |
-| Desktop UI Developer | `chipcomposer-gui` | egui workspace, tracker/roll/arrangement/instruments/sample/analysis/export views, accessibility | Virtualized accessible UI, keyboard workflows, mock-driven tests |
-| MIDI Integration Developer | `nes-midi` and app routing adapter | Discovery/connect/hotplug, timestamp/enqueue, mapping/monitor/recording/quantization support | MIDI mock, timestamp policy, lifecycle/latency tests |
-| Export/Driver Developer | `nes-export`, `driver/` packaging | Accountable for WAV file encoding and source-WAV-to-DPCM resampling/conversion plus Rust driver-data compiler, NSF/WAV/MIDI/DMC/game exports, driver ABI/feature flags, manifests; profile candidate is FamiStudio Sound Engine 4.5.4 at commit `07b8c22c6c84e568ee405301737056fd53998ca5` | Deterministic converter fixtures, pinned driver provenance/notice inventory, clean-build example, independent verification reports |
-| QA / Audio Validation Engineer | `verification`, CI/performance tests | ROM/reference/PCM comparisons, RT guard/soak, export matrix, platform/device/accessibility validation | Versioned corpus, release gates, discrepancy triage |
+| Sequencing Specialist | `nes-engine` | Canonical compiler, effects/timing/transport/seek, snapshots, engine-side playback contract, offline renderer | CompiledSong fixtures, register timelines, mock engine, integration tests |
+| GUI Developer | `chipcomposer-gui`, including application-level MIDI routing | Views, view models, interaction/accessibility, application wiring/settings, configured routing and preview-versus-recording selection through published APIs | Accessible UI, keyboard workflows, routing/controller tests |
+| MIDI Specialist | `nes-midi` device/protocol adapter and normalized timestamped events only | Discovery/connect/hotplug, protocol interpretation, timestamp capture/enqueue, adapter tests | MIDI mock, normalized-event/lifecycle tests, measured timing evidence |
+| Export/Driver Specialist | `nes-export`, `driver/` packaging | WAV encoding and source-WAV-to-DPCM conversion, Rust driver-data compiler, NSF/WAV/MIDI/DMC/game exports, driver ABI/feature flags, manifests; FamiStudio Sound Engine 4.5.4 at commit `07b8c22c6c84e568ee405301737056fd53998ca5` remains a candidate | Deterministic converter fixtures, driver provenance/notice evidence, clean-build example, artifact-verification report |
+| QA & Verification Specialist | `verification`, assigned test harnesses and evidence review | Independent review of validation, provenance, missing tests, unsupported claims, and regressions; no implementation acceptance authority | Reproducible evidence report and discrepancy triage |
 
-The sequencer role is separated from the brief's general audio role because it is the main integration point; one person/agent may hold both roles only if workload allows without merging APU and musical semantics.
+The ten-profile allocation separates workflow coordination (Orchestrator) from advisory Rust architecture review (Rust Architect), hardware evidence (Hardware Research) from canonical table implementation (APU/Output), and MIDI device/protocol integration from application routing and domain conversion. These role assignments do not approve proposed crate boundaries, APIs, dependencies, or other gated project decisions. A named contract owner drafts subject semantics; Rust Architect reviews technical architecture; the human approves when a gate applies; Orchestrator coordinates the workflow.
 
 ## 2. Ownership boundaries
 
 ```text
-nes-hardware       Hardware Specialist
-nes-domain         Domain Developer
-nes-apu            Audio Engine Developer
-nes-engine         Sequencer/Engine Developer
-nes-audio-output   Audio Engine Developer
-nes-midi           MIDI Developer
-nes-export         Export/Driver Developer
-chipcomposer-gui   Desktop UI Developer
-driver/            Export/Driver Developer (target assembly only)
-verification/      QA Engineer (fixture provenance jointly reviewed by Hardware)
-docs/contracts     Software Architect (domain experts review their sections)
+nes-hardware       NES APU/Output Specialist (canonical table implementation)
+hardware evidence  Hardware Research Specialist
+nes-domain         Music Domain Developer
+nes-apu            NES APU/Output Specialist
+nes-engine         Sequencing Specialist
+nes-audio-output   NES APU/Output Specialist
+nes-midi           MIDI Specialist (protocol/device and normalized events)
+nes-export         Export/Driver Specialist
+chipcomposer-gui   GUI Developer (application-level MIDI routing)
+driver/            Export/Driver Specialist (target artifact only and only after gates)
+verification/      QA & Verification Specialist (hardware provenance reviewed by Hardware Research)
+contract drafts    Subject owner; Rust Architect reviews; human approves gated changes
+task/integration ledger ChipComposer Orchestrator
 ```
 
 Small cross-cutting edits use an explicit change request and owner review. Generated files identify their generator/version and are not manually edited by another agent.
@@ -41,20 +44,24 @@ Small cross-cutting edits use an explicit change request and owner review. Gener
 
 | Shared contract | Accountable owner | Required reviewers | Consumers |
 |---|---|---|---|
-| Region/channel/timer/table types | Hardware Specialist | Audio, Domain, QA | All core/export |
-| Domain entities/commands/IDs | Domain Developer | Architect, Engine, UI | Engine, MIDI, Export, GUI |
-| Diagnostic/rule IDs | Hardware: hardware IDs; Domain: integrity/static IDs; Engine: compiled/playback IDs; Export: target/layout IDs | Architect, UI, QA | All |
-| Project/preset JSON/ZIP/migrations | Domain Developer | Architect, QA, Export | GUI, Export |
-| APU register/cycle/DMC APIs | Audio Engine Developer | Hardware, Engine, QA | Engine, verification |
-| Effect structural IDs/operand data | Domain Developer (`nes-domain` shared types) | Engine, Driver, UI | Engine, validation, GUI, export |
-| Effect execution/tick descriptors | Engine Developer (`nes-engine`) | Driver, Domain, Hardware, UI | GUI, validation, export |
-| `CompiledSong`/snapshot identity/`EngineContext` | Engine Developer | Audio, Driver, QA | Audio output, offline renderer, Export, GUI |
-| `PlaybackController`/events | Engine Developer | UI, Audio, MIDI | GUI, CPAL adapter |
-| MIDI event/timestamp mapping | MIDI Developer | Engine, UI, QA | GUI/engine commands |
-| Shared `DriverProfile` types / versioned capability content | Domain owns headless types; Export/Driver owns content and ABI/data mappings | Engine, Hardware, QA | Compiler, validation, export |
-| DPCM converter/WAV processing | Export/Driver Developer (`nes-export`, off-RT) | Audio, Domain, QA | GUI sample workflow, engine assets, export |
-| Export manifest/receipts | Export/Driver Developer | UI, QA, Domain | GUI, release tooling |
-| GUI view models/mock states | UI Developer | Engine, Domain | GUI tests/prototypes |
+| Hardware facts, region/channel/timer rules, and expected traces | Hardware Research Specialist (facts and evidence only) | NES APU/Output, Domain, QA | APU, Domain, Engine, Export |
+| Canonical `nes-hardware` tables and public interface | APU/Output implements the sole table path; the approved contract owner drafts the interface | Hardware Research (meaning), Rust Architect (boundary), Domain (consumer fit), QA (evidence) | Domain Analyzer and other approved consumers |
+| Domain entities/commands/IDs | Music Domain Developer | Rust Architect, Sequencing, GUI | Engine, MIDI handoff, Export, GUI |
+| Diagnostic/rule IDs | Hardware: hardware IDs; Domain: integrity/static IDs; Engine: compiled/playback IDs; Export: target/layout IDs | Rust Architect, GUI, QA | All |
+| Project/preset JSON/ZIP/migrations | Music Domain Developer | Rust Architect, QA, Export | GUI, Export |
+| APU register/cycle/DMC APIs | NES APU/Output Specialist | Hardware Research, Sequencing, Rust Architect, QA | Engine, verification |
+| Effect structural IDs/operand data | Music Domain Developer (`nes-domain` shared types) | Sequencing, Export/Driver, GUI | Engine, validation, GUI, export |
+| Effect execution/tick descriptors | Sequencing Specialist (`nes-engine`) | Export/Driver, Domain, Hardware Research, GUI | GUI, validation, export |
+| `CompiledSong`/snapshot identity/`EngineContext` | Sequencing Specialist | APU/Output, Export/Driver, QA | Audio output, offline renderer, Export, GUI |
+| `PlaybackController`/events | Sequencing Specialist | GUI, APU/Output, MIDI | GUI, output adapter |
+| MIDI protocol/device and normalized timestamped-event boundary | MIDI Specialist | GUI (routing), Domain (conversion), Sequencing (clock), QA | GUI application routing and approved downstream consumers |
+| Shared `DriverProfile` types / versioned capability content | Domain owns headless types; Export/Driver owns content and ABI/data mappings | Sequencing, Hardware Research, QA | Compiler, validation, export |
+| DPCM converter/WAV processing | Export/Driver Specialist (`nes-export`, off-RT) | APU/Output, Domain, QA | GUI sample workflow, engine assets, export |
+| Export manifest/receipts | Export/Driver Specialist | GUI, QA, Domain | GUI, release tooling |
+| GUI view models/application routing | GUI Developer | Sequencing, Domain, MIDI | GUI tests/prototypes |
+| Task graph, status, and integration coordination | ChipComposer Orchestrator | Affected owners; Rust Architect for technical boundary review | Human and task participants |
+
+Contract ownership and implementation ownership are distinct where noted. The correction does not invent an unapproved shared API or decide unresolved MIDI timestamp/quantization policy.
 
 ## 4. Dependency and parallelization matrix
 
@@ -62,26 +69,28 @@ Small cross-cutting edits use an explicit change request and owner review. Gener
 
 | Module/work | Hardware | Domain | APU | Engine | GUI | MIDI | Export |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Hardware tables/rules | **I** | C | C | C | M | – | C |
+| Hardware-source research and expectations | **I** | C | D (facts) | C | – | – | C |
+| Canonical hardware-table implementation | D (reviewed facts) | C (consumer) | **I** | C | – | – | C |
 | Domain/model/codec | D (types) | **I** | – | C | M | C | C |
 | APU primitive | D (facts) | – | **I** | C | – | – | – |
 | Engine compiler/transport | D | D API/fixtures | D API | **D both** | M | C | C |
 | GUI tracker/arrangement | – | M then D | – | M then D | **M first** | M | M |
 | Piano roll/instruments | C | M then D | – | M for audition | **M first** | M | – |
-| MIDI adapter/routing | – | C | – | C | M | **I/M** | – |
+| MIDI device/protocol and normalized events | – | C | – | C | M | **I/M** | – |
+| Application MIDI routing and preview/record choice | – | D (conversion) | – | C (clock) | **I/M** | D (normalized events) | – |
 | Static validation | D facts | D model | – | C | M | – | C |
 | DMC converter/workflow | D facts | D assets | D preview | M | M | – | C |
 | NSF/game exporter | C | D model | verification use | D compiler | M | – | **D Phase 3** |
 
 ### Safe initial parallel packages
 
-1. Hardware Specialist + QA: facts, trace schema and test-ROM harness.
-2. Domain Developer: model/codec against approved schema.
-3. Audio Developer: APU candidate behind approved register/cycle API.
-4. UI Developer: virtualized tracker/roll/docking/accessibility against mocks.
-5. MIDI Developer: device/mock adapter and timestamp experiments.
-6. Export Developer: FamiStudio 4.5.4 mapping/ABI/license-notice/prebuilt provenance proof, not a competing domain schema or approved production dependency until its gate passes.
-7. Engine Developer: scheduler/effect runtime against hand-written trace fixtures until domain/APU APIs merge.
+1. Hardware Research Specialist + QA: cited facts, scope, expected traces, and test-ROM evidence; APU/Output owns canonical table code only under approved evidence/contracts.
+2. Music Domain Developer: model/codec against approved schema.
+3. NES APU/Output Specialist: APU/output work behind approved interfaces and source-backed expectations.
+4. GUI Developer: virtualized tracker/roll/docking/accessibility against mocks.
+5. MIDI Specialist: device/mock adapter and normalized timestamped events; GUI owns application routing, Domain owns canonical conversion, and Sequencing owns the engine clock boundary.
+6. Export/Driver Specialist: FamiStudio 4.5.4 mapping/ABI/license-notice/prebuilt provenance proof, not a competing domain schema or approved production dependency until its gate passes.
+7. Sequencing Specialist: scheduler/effect runtime against hand-written trace fixtures until domain/APU APIs merge.
 
 No two agents should implement timer tables, effect semantics, project schema or driver feature detection independently.
 
@@ -89,53 +98,62 @@ No two agents should implement timer tables, effect semantics, project schema or
 
 ```mermaid
 sequenceDiagram
-    participant A as Architect
-    participant H as Hardware/QA
+    participant O as Orchestrator
+    participant R as Rust Architect
+    participant H as Hardware Research
+    participant A as APU/Output
     participant D as Domain
-    participant AU as APU/Audio
-    participant E as Engine
-    participant U as GUI/MIDI
+    participant E as Sequencing
+    participant M as MIDI
+    participant G as GUI
     participant X as Export/Driver
-
-    A->>H: Approve hardware/trace contracts
-    A->>D: Approve domain/project contracts
-    A->>AU: Approve APU/RT contracts
-    A->>U: Publish mocks/view contracts
-    A->>X: Publish driver/ABI research contracts
-    par Independent implementation
-        H->>H: Facts + conformance fixtures
-        D->>D: Model + codec + validation
-        AU->>AU: APU + renderer + output
-        U->>U: GUI + MIDI against mocks
-        X->>X: Driver mapping/provenance proof
+    participant Q as QA
+    participant P as Project owner
+    O->>H: Assign source/evidence task and exact output
+    H-->>A: Reviewed hardware meaning and expected traces
+    O->>R: Request technical review when boundary requires it
+    R-->>O: Findings, alternatives, risks, decision needed
+    O->>P: Request approval for gated shared contract
+    P-->>O: Decision
+    par Disjoint work after inputs/contracts are stable
+        A->>A: Approved table/APU/output implementation
+        D->>D: Domain model/codec/validation
+        M->>M: MIDI device/protocol and normalized events
+        G->>G: UI and app routing against published APIs
+        X->>X: Export mapping/provenance against canonical engine
     end
-    H-->>AU: Trace corpus
-    D-->>E: Domain fixtures/API
-    AU-->>E: APU API/render fixtures
-    E->>E: Compiler + real/mock controller
-    E-->>U: Real playback integration
+    D-->>E: Domain fixtures and approved API
+    A-->>E: APU interface and trace fixtures
+    E->>E: Canonical compiler, timing, transport
+    E-->>G: Published engine API
+    M-->>G: Normalized input events
+    G-->>D: Routed input through approved domain conversion
     E-->>X: Canonical compiler/timelines
-    X-->>H: NSF/game artifacts for independent verification
-    H-->>A: Release-gate report and discrepancies
+    X-->>Q: Artifacts, provenance, and executed checks
+    A-->>Q: Hardware/trace evidence
+    E-->>Q: Engine test/evidence results
+    Q-->>O: Independent findings and discrepancies
+    O-->>P: Outcome, evidence, limitations, and pending decisions
 ```
 
 Integration order: hardware/domain/APU contracts → domain and APU acceptance → engine integration → real GUI → complete validation/DMC → exporter → full release verification.
 
 ## 6. Agent task packet requirements
 
-Every implementation assignment must include:
+Every assignment must include:
 
 - requirement IDs and phase/milestone;
-- owned crate/files and forbidden edit boundaries;
+- one accountable profile owner, exact owned paths, and forbidden paths;
 - exact contract document versions/commit;
 - input/output fixtures and error semantics;
 - hardware citations or driver ABI references where applicable;
 - allocation/threading constraints;
+- dependencies, named reviewers, Skills to load, and whether parallel work is safe;
 - tests/mocks/acceptance commands;
 - documentation/ADR updates required;
-- known open questions and explicit non-goals.
+- known open questions, human-approval gates, and explicit non-goals.
 
-An agent receiving an ambiguous shared contract stops at its boundary and requests architect resolution rather than inventing a parallel type.
+An agent receiving an ambiguous shared contract stops at its boundary and asks the Orchestrator to coordinate owner/Rust Architect review and any required human decision rather than inventing a parallel type.
 
 ## 7. Definition of done per agent
 
@@ -149,29 +167,29 @@ An agent receiving an ambiguous shared contract stops at its boundary and reques
 
 ### Specialist additions
 
-- **Hardware:** every fact has NESdev citation; revision/uncertainty is marked.
-- **Audio:** ROM/trace/PCM/block-size/RT allocation results included.
-- **Domain:** round-trip/migration/undo/property tests and canonical fixture included.
-- **Engine:** direct trace, snapshot identity, seek/effect timing and mock parity included.
-- **UI:** keyboard/focus/accessibility/virtualization and mock error-state tests included.
+- **Hardware Research:** every fact has a NESdev citation; revision/uncertainty is marked.
+- **NES APU/Output:** ROM/trace/PCM/block-size/RT allocation results included.
+- **Music Domain:** round-trip/migration/undo/property tests and canonical fixture included.
+- **Sequencing:** direct trace, snapshot identity, seek/effect timing and mock parity included.
+- **GUI:** keyboard/focus/accessibility/virtualization and mock error-state tests included.
 - **MIDI:** disconnect/queue-full/timestamp/zero-velocity Note On tests included.
-- **Export:** clean independent consumer/player test and manifest/provenance included.
-- **QA:** reference/ROM/tool versions and exact exceptions recorded; no unscoped “accurate” claim.
+- **Export/Driver:** clean independent consumer/player test and manifest/provenance included.
+- **QA & Verification:** reference/ROM/tool versions and exact exceptions recorded; no unscoped “accurate” claim.
 
 ## 8. Conflict prevention rules
 
-1. Only Architect merges contract-breaking changes, with an ADR and all affected owner reviews.
+1. A named contract owner drafts; affected owners review; Rust Architect provides technical review; the human approves approval-gated changes. Orchestrator coordinates integration but neither Architect nor Orchestrator unilaterally approves or merges a disputed contract.
 2. Domain events do not acquire GUI fields; GUI view models stay in `chipcomposer-gui`.
 3. APU does not import domain notes/instruments; engine performs translation.
 4. GUI and exporter call the same compiler/validator; neither reimplements effect behavior.
-5. Hardware constants live in `nes-hardware`; driver constants in versioned driver profiles.
+5. Hardware facts and expected traces are owned by Hardware Research; the sole canonical hardware-table implementation lives in `nes-hardware` under APU/Output ownership. Driver constants remain in versioned driver profiles.
 6. Export does not alter canonical project state; fixes are separate explicit domain commands.
-7. Test reference implementations remain external/test-only unless Architect approves distribution/FFI.
+7. Test reference implementations remain external/test-only unless the required technical, safety, licensing, ADR, and human-approval gates for distribution/FFI pass.
 8. Any new C/C++ dependency requires strong measured justification, FFI safety ADR and license review; default answer is no.
 
 ## 9. Escalation triggers
 
-Stop feature work and escalate to Architect/QA when:
+Stop dependent feature work and have the Orchestrator coordinate escalation to the relevant owner, Rust Architect, QA, and human as appropriate when:
 
 - direct engine and target driver disagree on strict semantics;
 - NESdev, test ROM and reference emulator disagree without a documented explanation;
@@ -180,4 +198,7 @@ Stop feature work and escalate to Architect/QA when:
 - a project-format change would lose unknown data or break migrations;
 - driver license/provenance is unresolved;
 - NSF passes but game mapping/DMC lifetime/cycle budget is unverified;
-- an agent needs to modify another owner's contract to complete local work.
+- an agent needs to modify another owner's contract to complete local work;
+- MIDI timestamp calibration or quantization policy is required but unresolved.
+
+The Rust Architect supplies technical findings, QA reports evidence gaps, and the Orchestrator tracks the dependency and presents the decision request. None of these roles substitutes for the human's approval.

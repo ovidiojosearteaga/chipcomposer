@@ -149,7 +149,7 @@ Do not expand scope independently. If you find a blocking ambiguity, report it r
 
 ## L. Skills and Specialized Agents
 
-- No project-local Skills or specialized agents were found at last inspection; do not assume one exists.
+- Five project-local Skills are available under `.opencode/skills/`, and ten project-local profiles are defined under `.opencode/agents/`. Recheck those paths before assuming the current set is unchanged.
 - Use a relevant Skill/agent only if it is present, and follow its scope and ownership in `docs/14-agent-work-breakdown.md`.
 - Do not duplicate work, fork shared contracts, or delegate architectural decisions without approval.
 
