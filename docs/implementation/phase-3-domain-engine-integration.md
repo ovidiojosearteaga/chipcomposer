@@ -57,8 +57,9 @@ recovery/latency evidence remain open.
 - Added `CpalPlaybackController` in `nes-audio-output`: CPAL stream, bounded
   command queue, generation-safe replacement queue, retirement/reclamation
   queue, callback event channel, atomic position/transport, and device-error
-  flag. Replacement swap/cancel/retirement are unit-tested; real-device
-  playback and device-loss/xrun recovery were not executable here.
+  flag. Replacement swap/cancel/retirement are unit-tested, including deferred
+  retirement when the reclamation queue is full. Real-device playback and
+  device-loss/xrun recovery were not executable here.
 
 ### 1.3 Public headless consumer workflow
 
@@ -92,7 +93,7 @@ recovery/latency evidence remain open.
 |---|---|
 | `cargo fmt --all -- --check` | Passed. |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Passed. |
-| `cargo test --workspace --locked` | **209 passed, 0 failed, 1 ignored**. |
+| `cargo test --workspace --locked` | **210 passed, 0 failed, 1 ignored**. |
 | `cargo build --workspace --locked` | Passed. |
 | `cargo doc --workspace --no-deps --locked` | Passed. |
 | `cargo deny check` | Passed for the current dependency set. |
@@ -105,8 +106,9 @@ recovery/latency evidence remain open.
   direct-vs-exported semantic comparison.
 - Real CPAL device playback, device-loss/xrun recovery, and latency baselines
   were not executable in this environment.
-- Retirement-queue overflow can still drop a context on the callback; a fully
-  allocation-free reclamation path needs further work.
+- Retirement-queue overflow is deferred to an owned slot and retried on the
+  callback until control-thread reclamation has capacity; the deferred context
+  remains callback-owned until then.
 - Loop scopes are compiled for order/section/song; later unreachable sections
   are truncated. Pattern-local playback scopes remain a transport concern.
 - No GUI integration or public application workflow.

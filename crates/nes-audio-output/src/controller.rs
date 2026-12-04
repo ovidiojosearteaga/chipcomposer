@@ -23,6 +23,7 @@ struct PendingReplacement {
     generation: u64,
     identity: TimelineIdentity,
     context: Box<dyn EngineContext>,
+    cancelled: bool,
 }
 
 struct ControllerShared {
@@ -35,17 +36,28 @@ struct ControllerShared {
     position: Arc<AtomicU64>,
     installed_generation: Arc<AtomicU64>,
     cancelled_generation: Arc<AtomicU64>,
+    deferred_retirement: Option<Box<dyn EngineContext>>,
+    pending_install: Option<PendingReplacement>,
 }
 
 impl ControllerShared {
     fn process<T: OutputSample>(&mut self, output: &mut [T]) {
-        let cancelled = self.cancelled_generation.load(Ordering::Relaxed);
-        if let Ok(pending) = self.replacements.pop() {
-            if pending.generation == cancelled {
-                let _ = self.retirements.push(pending.context);
+        self.flush_retirement();
+        if self.pending_install.is_none()
+            && let Ok(mut pending) = self.replacements.pop()
+        {
+            pending.cancelled =
+                pending.generation == self.cancelled_generation.load(Ordering::Relaxed);
+            self.pending_install = Some(pending);
+        }
+        if self.deferred_retirement.is_none()
+            && let Some(pending) = self.pending_install.take()
+        {
+            if pending.cancelled {
+                self.deferred_retirement = Some(pending.context);
             } else {
                 let old = std::mem::replace(&mut self.active, pending.context);
-                let _ = self.retirements.push(old);
+                self.deferred_retirement = Some(old);
                 let _ = self
                     .events
                     .push(EngineEvent::SnapshotInstalled(pending.identity));
@@ -60,6 +72,14 @@ impl ControllerShared {
             .render_into_with_commands(&mut *self.active, output, &mut commands);
         self.position
             .store(self.active.position_cycle(), Ordering::Relaxed);
+    }
+
+    fn flush_retirement(&mut self) {
+        if let Some(old) = self.deferred_retirement.take()
+            && let Err(rtrb::PushError::Full(returned)) = self.retirements.push(old)
+        {
+            self.deferred_retirement = Some(returned);
+        }
     }
 }
 
@@ -153,6 +173,8 @@ impl CpalPlaybackController {
             position: position.clone(),
             installed_generation: installed_generation.clone(),
             cancelled_generation: cancelled_generation.clone(),
+            deferred_retirement: None,
+            pending_install: None,
         };
         let stream = match sample_format {
             cpal::SampleFormat::I16 => {
@@ -278,6 +300,7 @@ impl PlaybackController for CpalPlaybackController {
             generation: permit.generation(),
             identity,
             context,
+            cancelled: false,
         };
         let mut replacements = match self.replacements.lock() {
             Ok(replacements) => replacements,
@@ -456,6 +479,8 @@ mod tests {
             position: position.clone(),
             installed_generation: installed.clone(),
             cancelled_generation: cancelled.clone(),
+            deferred_retirement: None,
+            pending_install: None,
         };
         let identity = TimelineIdentity {
             content_hash: [2; 32],
@@ -467,9 +492,11 @@ mod tests {
                 generation: 1,
                 identity,
                 context: Box::new(FixedContext(2)),
+                cancelled: false,
             })
             .unwrap();
         let mut output = [0i16; 8];
+        shared.process(&mut output);
         shared.process(&mut output);
         assert!(output.iter().all(|sample| *sample == 2));
         assert_eq!(installed.load(Ordering::Relaxed), 1);
@@ -500,6 +527,8 @@ mod tests {
             position: Arc::new(AtomicU64::new(0)),
             installed_generation: Arc::new(AtomicU64::new(0)),
             cancelled_generation: cancelled,
+            deferred_retirement: None,
+            pending_install: None,
         };
         replacement_tx
             .push(PendingReplacement {
@@ -510,13 +539,75 @@ mod tests {
                     region: Region::Ntsc,
                 },
                 context: Box::new(FixedContext(2)),
+                cancelled: false,
             })
             .unwrap();
         let mut output = [0i16; 8];
+        shared.process(&mut output);
         shared.process(&mut output);
         assert!(output.iter().all(|sample| *sample == 1));
         let mut retirement_rx = retirement_rx;
         assert!(retirement_rx.pop().is_ok());
         assert!(retirement_rx.pop().is_err());
+    }
+}
+
+#[cfg(test)]
+mod retirement_tests {
+    use std::sync::Arc;
+    use std::sync::atomic::AtomicU64;
+
+    use nes_engine::{CommandSource, EngineContext, TimelineIdentity};
+    use nes_hardware::Region;
+
+    use super::{ControllerShared, PendingReplacement};
+    use crate::DeviceFormatConverter;
+
+    struct Fixed(i16);
+    impl EngineContext for Fixed {
+        fn process_mono_frames(&mut self, output: &mut [i16], _commands: &mut dyn CommandSource) {
+            output.fill(self.0);
+        }
+    }
+
+    #[test]
+    fn retirement_overflow_defers_drop_until_control_reclaims() {
+        let (_command_tx, command_rx) = rtrb::RingBuffer::new(8);
+        let (mut replacement_tx, replacement_rx) = rtrb::RingBuffer::new(2);
+        let (mut retirement_tx, retirement_rx) = rtrb::RingBuffer::<Box<dyn EngineContext>>::new(1);
+        let (event_tx, _event_rx) = rtrb::RingBuffer::new(4);
+        retirement_tx.push(Box::new(Fixed(9))).unwrap();
+        let mut shared = ControllerShared {
+            active: Box::new(Fixed(1)),
+            converter: DeviceFormatConverter::new(8, 1),
+            commands: command_rx,
+            replacements: replacement_rx,
+            retirements: retirement_tx,
+            events: event_tx,
+            position: Arc::new(AtomicU64::new(0)),
+            installed_generation: Arc::new(AtomicU64::new(0)),
+            cancelled_generation: Arc::new(AtomicU64::new(u64::MAX)),
+            deferred_retirement: None,
+            pending_install: None,
+        };
+        replacement_tx
+            .push(PendingReplacement {
+                generation: 1,
+                identity: TimelineIdentity {
+                    content_hash: [4; 32],
+                    sample_rate: 48_000,
+                    region: Region::Ntsc,
+                },
+                context: Box::new(Fixed(2)),
+                cancelled: false,
+            })
+            .unwrap();
+        let mut output = [0i16; 8];
+        shared.process(&mut output);
+        assert!(output.iter().all(|sample| *sample == 2));
+        let mut retirement_rx = retirement_rx;
+        assert!(retirement_rx.pop().is_ok());
+        shared.process(&mut output);
+        assert!(retirement_rx.pop().is_ok());
     }
 }
