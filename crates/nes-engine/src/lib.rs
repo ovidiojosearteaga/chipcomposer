@@ -8,14 +8,25 @@
 #![forbid(unsafe_code)]
 
 pub mod command;
+pub mod compiler;
 pub mod context;
+pub mod controller;
 pub mod render;
 pub mod timeline;
 
 pub use command::{CommandQueue, CommandSource, NullCommandSource, TransportCommand};
+pub use compiler::{
+    COMPILER_VERSION, CompilationIdentity, CompilationRequest, CompileError, CompileOptions,
+    CompiledSong, compile_song,
+};
 pub use context::{
     EngineContext, EngineContextFactory, PrepareError, PreparedRealtimeContext,
     RealtimePrepareConfig, TimelineContext, TimelineContextFactory, TimelineIdentity,
+};
+pub use controller::{
+    CancelOutcome, EngineEvent, EventDrain, MockPlaybackController, PlaybackCommand,
+    PlaybackController, PlaybackUiState, ReplaceError, ReplaceErrorKind, ReplacementPermit,
+    ReserveError, SubmitError, TransportState,
 };
 pub use nes_apu::RenderingMode;
 pub use render::{

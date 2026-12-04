@@ -1,0 +1,390 @@
+//! Mockable playback controller surface for GUI/domain consumers.
+//!
+//! The mock records commands/events and performs generation-safe replacement
+//! bookkeeping without threads or audio devices. The CPAL-backed real controller
+//! remains an adapter-layer follow-up; this contract keeps GUI tests independent
+//! of CPAL.
+
+use std::collections::VecDeque;
+use std::sync::Mutex;
+
+use crate::context::{PreparedRealtimeContext, TimelineIdentity};
+
+/// Transport state shown to the UI.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum TransportState {
+    /// Stopped at the scope start.
+    Stopped,
+    /// Playing.
+    Playing,
+    /// Paused at the last processed frame.
+    Paused,
+}
+
+/// Coalesced UI playback state.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlaybackUiState {
+    /// Current transport state.
+    pub transport: TransportState,
+    /// Current absolute CPU cycle.
+    pub position_cycle: u64,
+    /// Active snapshot generation.
+    pub generation: u64,
+    /// Installed timeline identity, if any.
+    pub identity: Option<TimelineIdentity>,
+}
+
+/// Playback command submitted by the UI/control thread.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum PlaybackCommand {
+    /// Start/resume.
+    Play,
+    /// Pause at the next processed frame.
+    Pause,
+    /// Stop and reset to scope start.
+    Stop,
+    /// Seek with deterministic voice reset.
+    Seek {
+        /// Absolute CPU cycle destination.
+        cycle: u64,
+    },
+    /// Enable/disable looping.
+    SetLoop {
+        /// Requested loop state.
+        enabled: bool,
+    },
+    /// Emergency silence.
+    PanicSilence,
+}
+
+/// Important controller event drained by the UI.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum EngineEvent {
+    /// Transport changed.
+    TransportChanged(TransportState),
+    /// Coalesced position update.
+    Position {
+        /// Current CPU cycle.
+        cycle: u64,
+    },
+    /// A prepared snapshot was installed.
+    SnapshotInstalled(TimelineIdentity),
+    /// A snapshot replacement was rejected.
+    SnapshotRejected {
+        /// Rejected identity.
+        identity: TimelineIdentity,
+        /// Failure kind.
+        kind: ReplaceErrorKind,
+    },
+    /// A prepared snapshot was cancelled.
+    SnapshotCancelled(TimelineIdentity),
+    /// Underrun count update.
+    Underrun {
+        /// Count since the previous report.
+        count: u32,
+    },
+    /// Queue overflow count update.
+    QueueOverflow {
+        /// Dropped command count.
+        dropped: u32,
+    },
+    /// Device changed/lost.
+    DeviceChanged,
+    /// Engine error code.
+    EngineError(u32),
+}
+
+/// Submission failure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum SubmitError {
+    /// The bounded queue is full.
+    #[error("playback command queue is full")]
+    Full,
+    /// The controller is closed.
+    #[error("playback controller is closed")]
+    Closed,
+}
+
+/// Replacement permit failure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum ReserveError {
+    /// Another replacement is already pending.
+    #[error("a replacement is already pending")]
+    Busy,
+}
+
+/// Snapshot replacement failure kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ReplaceErrorKind {
+    /// The permit was stale or already consumed.
+    StalePermit,
+    /// The controller is closed.
+    Closed,
+    /// The replacement identity did not match the permit generation.
+    IdentityMismatch,
+}
+
+/// Replacement failure returning ownership to the control thread.
+pub struct ReplaceError {
+    /// Failure kind.
+    pub kind: ReplaceErrorKind,
+    /// Returned prepared context.
+    pub replacement: PreparedRealtimeContext,
+    /// Returned permit.
+    pub permit: ReplacementPermit,
+}
+
+/// Non-cloneable control-thread replacement reservation.
+#[derive(Debug)]
+pub struct ReplacementPermit {
+    generation: u64,
+}
+
+impl std::fmt::Debug for ReplaceError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("ReplaceError")
+            .field("kind", &self.kind)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Cancellation outcome.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum CancelOutcome {
+    /// Cancellation was requested for a pending replacement.
+    CancellationRequested,
+    /// The replacement was already installed.
+    AlreadyInstalled,
+    /// No replacement was pending.
+    NotPending,
+}
+
+/// Bounded event drain result.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EventDrain {
+    /// Number of events copied.
+    pub drained: usize,
+    /// Events still queued.
+    pub remaining: usize,
+}
+
+/// GUI-facing playback controller contract.
+pub trait PlaybackController: Send + Sync {
+    /// Submit a bounded command.
+    fn submit(&self, command: PlaybackCommand) -> Result<(), SubmitError>;
+    /// Reserve one replacement slot.
+    fn reserve_replacement(&self) -> Result<ReplacementPermit, ReserveError>;
+    /// Install a prepared context using a valid permit.
+    fn replace_context(
+        &self,
+        replacement: PreparedRealtimeContext,
+        permit: ReplacementPermit,
+    ) -> Result<(), ReplaceError>;
+    /// Cancel a pending replacement.
+    fn cancel_replacement(&self, identity: &TimelineIdentity) -> CancelOutcome;
+    /// Read coalesced UI state.
+    fn latest_state(&self) -> PlaybackUiState;
+    /// Drain important events into caller storage.
+    fn try_drain_events(&self, output: &mut Vec<EngineEvent>) -> EventDrain;
+}
+
+struct MockState {
+    transport: TransportState,
+    position_cycle: u64,
+    generation: u64,
+    identity: Option<TimelineIdentity>,
+    commands: VecDeque<PlaybackCommand>,
+    events: VecDeque<EngineEvent>,
+    command_capacity: usize,
+    event_capacity: usize,
+    pending: Option<(u64, Option<TimelineIdentity>)>,
+    inject_full: bool,
+    closed: bool,
+}
+
+/// Scriptable, thread-safe mock controller for GUI/tests.
+pub struct MockPlaybackController {
+    state: Mutex<MockState>,
+}
+
+impl MockPlaybackController {
+    /// Create a mock with bounded command/event queues.
+    pub fn new(command_capacity: usize, event_capacity: usize) -> Self {
+        Self {
+            state: Mutex::new(MockState {
+                transport: TransportState::Stopped,
+                position_cycle: 0,
+                generation: 0,
+                identity: None,
+                commands: VecDeque::new(),
+                events: VecDeque::new(),
+                command_capacity: command_capacity.max(1),
+                event_capacity: event_capacity.max(1),
+                pending: None,
+                inject_full: false,
+                closed: false,
+            }),
+        }
+    }
+
+    /// Inject a full-queue failure for the next submissions.
+    pub fn set_inject_full(&self, inject: bool) {
+        self.state.lock().expect("mock lock").inject_full = inject;
+    }
+
+    /// Script the coalesced state.
+    pub fn script_state(&self, transport: TransportState, position_cycle: u64) {
+        let mut state = self.state.lock().expect("mock lock");
+        state.transport = transport;
+        state.position_cycle = position_cycle;
+    }
+
+    /// Advance the scripted position.
+    pub fn advance_position(&self, cycles: u64) {
+        let mut state = self.state.lock().expect("mock lock");
+        state.position_cycle = state.position_cycle.saturating_add(cycles);
+    }
+
+    /// Number of queued commands.
+    pub fn queued_commands(&self) -> usize {
+        self.state.lock().expect("mock lock").commands.len()
+    }
+
+    /// Drain and return all queued commands for assertions.
+    pub fn take_commands(&self) -> Vec<PlaybackCommand> {
+        let mut state = self.state.lock().expect("mock lock");
+        state.commands.drain(..).collect()
+    }
+
+    /// Inject one event.
+    pub fn inject_event(&self, event: EngineEvent) {
+        let mut state = self.state.lock().expect("mock lock");
+        if state.events.len() < state.event_capacity {
+            state.events.push_back(event);
+        }
+    }
+
+    /// Close the controller; submissions/replacements fail closed.
+    pub fn close(&self) {
+        self.state.lock().expect("mock lock").closed = true;
+    }
+}
+
+impl PlaybackController for MockPlaybackController {
+    fn submit(&self, command: PlaybackCommand) -> Result<(), SubmitError> {
+        let mut state = self.state.lock().expect("mock lock");
+        if state.closed {
+            return Err(SubmitError::Closed);
+        }
+        if state.inject_full || state.commands.len() >= state.command_capacity {
+            return Err(SubmitError::Full);
+        }
+        state.commands.push_back(command);
+        if state.commands.len() == state.command_capacity {
+            state
+                .events
+                .push_back(EngineEvent::QueueOverflow { dropped: 1 });
+        }
+        Ok(())
+    }
+
+    fn reserve_replacement(&self) -> Result<ReplacementPermit, ReserveError> {
+        let mut state = self.state.lock().expect("mock lock");
+        if state.pending.is_some() {
+            return Err(ReserveError::Busy);
+        }
+        state.generation = state.generation.saturating_add(1);
+        state.pending = Some((state.generation, None));
+        Ok(ReplacementPermit {
+            generation: state.generation,
+        })
+    }
+
+    fn replace_context(
+        &self,
+        replacement: PreparedRealtimeContext,
+        permit: ReplacementPermit,
+    ) -> Result<(), ReplaceError> {
+        let mut state = self.state.lock().expect("mock lock");
+        if state.closed {
+            return Err(ReplaceError {
+                kind: ReplaceErrorKind::Closed,
+                replacement,
+                permit,
+            });
+        }
+        if state.pending.map(|(generation, _)| generation) != Some(permit.generation) {
+            return Err(ReplaceError {
+                kind: ReplaceErrorKind::StalePermit,
+                replacement,
+                permit,
+            });
+        }
+        let identity = replacement.identity;
+        state.identity = Some(identity);
+        state.pending = None;
+        state
+            .events
+            .push_back(EngineEvent::SnapshotInstalled(identity));
+        Ok(())
+    }
+
+    fn cancel_replacement(&self, identity: &TimelineIdentity) -> CancelOutcome {
+        let mut state = self.state.lock().expect("mock lock");
+        match state.pending {
+            Some((_, None)) => {
+                state.pending = None;
+                state
+                    .events
+                    .push_back(EngineEvent::SnapshotCancelled(*identity));
+                CancelOutcome::CancellationRequested
+            }
+            Some((_, Some(pending))) if pending == *identity => {
+                state.pending = None;
+                state
+                    .events
+                    .push_back(EngineEvent::SnapshotCancelled(*identity));
+                CancelOutcome::CancellationRequested
+            }
+            Some(_) => CancelOutcome::NotPending,
+            None => {
+                if state.identity.as_ref() == Some(identity) {
+                    CancelOutcome::AlreadyInstalled
+                } else {
+                    CancelOutcome::NotPending
+                }
+            }
+        }
+    }
+
+    fn latest_state(&self) -> PlaybackUiState {
+        let state = self.state.lock().expect("mock lock");
+        PlaybackUiState {
+            transport: state.transport,
+            position_cycle: state.position_cycle,
+            generation: state.generation,
+            identity: state.identity,
+        }
+    }
+
+    fn try_drain_events(&self, output: &mut Vec<EngineEvent>) -> EventDrain {
+        let mut state = self.state.lock().expect("mock lock");
+        let mut drained = 0;
+        while let Some(event) = state.events.pop_front() {
+            output.push(event);
+            drained += 1;
+        }
+        EventDrain {
+            drained,
+            remaining: state.events.len(),
+        }
+    }
+}

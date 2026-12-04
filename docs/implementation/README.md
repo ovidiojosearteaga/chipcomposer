@@ -15,6 +15,7 @@ not a substitute for the numbered specifications or ADRs.
 | Phase 2A: Noise channel + automatic frame counter | **Complete for the declared prototype APU scope** (pre-gate) | [phase-2a-noise-frame-counter.md](phase-2a-noise-frame-counter.md) |
 | Phase 2A: DMC, nonlinear mixer, and integer PCM | **Complete for the declared prototype APU scope** (pre-gate) | [phase-2a-dmc-mixer-pcm.md](phase-2a-dmc-mixer-pcm.md) |
 | Phase 2B: Headless engine and CPAL adapter | **Complete for the declared prototype scope** (pre-gate) | [phase-2b-headless-engine-audio-output.md](phase-2b-headless-engine-audio-output.md) |
+| Phase 3: Domain→engine compiler, identity, mock controller, consumer workflow | **Initial slice complete; Mandatory Milestone 3 not fully met** | [phase-3-domain-engine-integration.md](phase-3-domain-engine-integration.md) |
 
 The initial foundation is complete as a headless prototype: the workspace builds,
 the domain round-trips a five-channel project through the native package, the
@@ -66,6 +67,14 @@ allocation-counter guards for steady-state engine/device conversion. Domain song
 compilation, full device recovery, external conformance, and a verified
 sinc/band-limited renderer remain future work.
 
+Phase 3's initial slice adds a canonical project→timeline compiler for notes,
+hardware instrument parameters, DMC samples, grooves, initial strict effects,
+and a whole-song loop; compilation identity/content hashes; a thread-safe mock
+playback controller with generation-safe replacement; and a public headless
+consumer test. Instrument macros, target-driver parity, checkpoint seek, and a
+real CPAL-backed controller remain open, so Mandatory Milestone 3 is not fully
+met.
+
 ## Recorded decisions (2026-12-03)
 
 These are implementation-direction decisions, not ADR approvals or Phase 0
@@ -90,6 +99,7 @@ exit approval.
 | CI/dependency gate | `.github/workflows/ci.yml` and a provisional `deny.toml` exist; local `cargo deny check` passes. The project license itself remains undecided. |
 | APU noise/frame counter | Noise LFSR/modes/tables and the automatic `$4017` frame counter are implemented as a pre-gate trace/fallback path. Initial LFSR=1 and the 3/4-cycle write delay are labeled deterministic skeleton policies. |
 | Engine/audio output | `nes-engine` provides a manual immutable timeline, bounded transport commands, offline/RT contexts, and block-invariant rendering. `nes-audio-output` is the isolated CPAL 0.18.2 adapter. Domain song compilation, checkpoint seek, and device recovery remain future work. |
+| Domain→engine compiler | Initial compiler covers notes, hardware instrument parameters, DMC samples, grooves, initial strict effects, and a whole-song loop. Instrument macros and target-driver encoding are not implemented; unknown effects fail closed. |
 | Diagnostic schema | Keep the current `Diagnostic` subset provisional; expand it during later validation work. Do not freeze it for GUI/engine/export consumers. |
 | Dependency/license posture | Accept the provisional dependency set for the prototype. Run `cargo deny`/license/advisory review before calling the workspace a baseline or releasing. |
 | External APU conformance | The hand-authored reference trace is accepted for this skeleton. External ROM/emulator conformance remains future work; no hardware-conformance claim. |
@@ -108,11 +118,10 @@ exit approval.
 
 ## Next milestone
 
-**Phase 3 — Audio Core and Domain integration.** Compile canonical project songs
-into immutable engine timelines, connect note/instrument/effect/timing/loop
-semantics, add snapshot identity/replacement, playback commands/events, and
-strict direct-engine vs target-driver fixtures.
+**Continue Phase 3 — macro/effect execution and full integration.** Complete
+instrument macro sequences, order/section/pattern loop scopes, checkpoint seek,
+a CPAL-backed playback controller, and direct-vs-target-driver fixture coverage
+before Mandatory Milestone 3 can be claimed.
 
 The Phase 1 freeze decisions and external APU conformance gates remain open.
-Phase 2 is complete for the declared prototype scope but is not a production
-accuracy claim.
+Phase 2 is a declared prototype scope, not a production accuracy claim.

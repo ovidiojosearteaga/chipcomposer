@@ -162,6 +162,28 @@ pub struct Diagnostic {
     pub location: Option<ProjectLocation>,
 }
 
+impl Diagnostic {
+    /// Construct a diagnostic for adapters/compilers that share the domain
+    /// diagnostic contract.
+    pub fn new(
+        rule_id: RuleId,
+        severity: Severity,
+        layer: RuleLayer,
+        stage: AnalysisStage,
+        message: impl Into<String>,
+        location: Option<ProjectLocation>,
+    ) -> Self {
+        Self {
+            rule_id,
+            severity,
+            layer,
+            stage,
+            message: message.into(),
+            location,
+        }
+    }
+}
+
 /// Result of a deterministic validation pass.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -246,6 +246,13 @@ pub fn compile_song(
 
 The compiler resolves note-to-timer conversion, groove/tick timing, effect programs, instrument semantics, loop targets, DMC placement, and seek checkpoints. Diagnostics returned with a successful Composer-mode compilation are part of `CompiledMetadata`; strict errors return no snapshot.
 
+> **Pre-freeze implementation note:** the initial engine compiler covers notes,
+> hardware instrument parameters, DMC samples, grooves, four initial effects,
+> and a whole-song loop targeting the first row. Macro sequences, other loop
+> scopes, checkpoint seek, and target-driver encoding remain open. The mock
+> `PlaybackController` is implemented; a CPAL-backed real controller is not yet
+> present. No direct-vs-exported parity claim is made.
+
 ## 6. Offline engine contract
 
 ```rust

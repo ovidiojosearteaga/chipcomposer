@@ -554,6 +554,7 @@ dependencies = [
  "allocation-counter",
  "hex",
  "nes-apu",
+ "nes-domain",
  "nes-hardware",
  "serde",
  "serde_json",
