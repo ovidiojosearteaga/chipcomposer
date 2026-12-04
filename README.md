@@ -12,15 +12,17 @@ This repository currently contains headless implementation increments:
   migrations, `.chipinst` preset packages and import, a transactional
   `ProjectSession` with bounded undo/redo, Strict/Composer driver and effect
   capability checks, and note/timer conversion.
-- `nes-apu` — cycle-stamped Pulse 1/Pulse 2/Triangle register trace skeleton.
+- `nes-apu` — cycle-stamped Pulse 1/Pulse 2/Triangle/Noise register trace path
+  with an automatic `$4017` frame counter.
 
-GUI, sequencing/compiler, audio output, MIDI, export, noise, DMC, frame counter,
-mixer, and PCM rendering are not implemented yet. See
+GUI, sequencing/compiler, audio output, MIDI, export, DMC, mixer, and PCM
+rendering are not implemented yet. See
 `docs/13-development-roadmap.md`, `docs/implementation/phase-1-initial-foundation.md`,
 `docs/implementation/phase-1b-persistence-session.md`,
 `docs/implementation/phase-1c-domain-completion.md`,
-`docs/implementation/phase-1d-api-format-freeze-review.md`, and
-`docs/implementation/phase-1e-freeze-remediation.md`.
+`docs/implementation/phase-1d-api-format-freeze-review.md`,
+`docs/implementation/phase-1e-freeze-remediation.md`, and
+`docs/implementation/phase-2a-noise-frame-counter.md`.
 
 ## Verification
 

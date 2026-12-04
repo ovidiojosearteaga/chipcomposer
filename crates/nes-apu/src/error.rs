@@ -13,8 +13,8 @@ pub enum ApuError {
         requested_cycle: u64,
     },
 
-    /// A register is outside the pulse/triangle trace-skeleton scope.
-    #[error("register ${address:04X} is not implemented by the pulse/triangle trace skeleton")]
+    /// A register is outside the implemented trace-skeleton scope.
+    #[error("register ${address:04X} is not implemented by the current APU trace skeleton")]
     UnsupportedRegister {
         /// Unsupported CPU address.
         address: u16,
