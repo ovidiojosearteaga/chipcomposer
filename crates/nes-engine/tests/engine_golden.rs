@@ -3,7 +3,7 @@
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
-use nes_engine::{RenderRequest, Timeline, render_offline};
+use nes_engine::{RenderRequest, RenderingMode, Timeline, render_offline};
 use nes_hardware::Region;
 
 const FIXTURE: &str = include_str!("../../nes-apu/tests/fixtures/representative_trace_v1.json");
@@ -55,6 +55,7 @@ fn engine_reproduces_the_apu_representative_pcm_fixture() {
             start_cycle: 0,
             frames: fixture.frames as u64,
             loop_enabled: false,
+            rendering_mode: RenderingMode::Trace,
         },
     )
     .unwrap();

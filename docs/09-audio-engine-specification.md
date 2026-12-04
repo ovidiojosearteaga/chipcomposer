@@ -211,6 +211,12 @@ Zero-input groups return zero. For deterministic cross-platform output, use a ve
 | `UnfilteredDiagnostic` | Debugging | Clearly labeled aliased point samples; not default musical output |
 | `ConsoleFilter` optional | RCA/console-style presentation | Versioned external filter preset, separate from APU correctness |
 
+> **Pre-freeze implementation note:** the current prototype exposes `Trace`
+> (point samples) and `BandLimitedBox4` (four point samples averaged per output
+> frame). `BandLimitedBox4` is a named anti-alias approximation, not a verified
+> windowed-sinc band-limited renderer; conformance/quality gates remain open.
+> The CPAL adapter selects it by default, while trace/golden tests use `Trace`.
+
 The selected TetaNES band-limited approach can satisfy `BandLimited` if its determinism/instrumentation passes tests. Output sample rate is configurable at initialization. Resampling coefficients/kernel state are precomputed/preallocated; no arbitrary allocation per callback.
 
 Base APU output is canonical mono signed-16-bit PCM, one element per output frame. The engine/APU slice length is a frame count, not a byte count or interleaved-sample count. The CPAL adapter maps each mono frame to the negotiated device channels and converts to the negotiated sample format. It handles variable callback lengths based on the actual host slice and performs no allocation/deallocation in the callback. Channel stems use identical full-APU timing/state with selected taps; simply disabling other channels can change nonlinear mixing and must be labeled differently.

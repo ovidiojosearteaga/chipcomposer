@@ -2,7 +2,7 @@
 
 use nes_engine::{
     CommandQueue, EngineContext, EngineContextFactory, NullCommandSource, RenderRequest,
-    RenderSink, RenderSinkError, Timeline, TimelineContext, TimelineContextFactory,
+    RenderSink, RenderSinkError, RenderingMode, Timeline, TimelineContext, TimelineContextFactory,
     TransportCommand, render_offline, render_to_sink,
 };
 use nes_hardware::Region;
@@ -53,6 +53,7 @@ fn offline_and_manual_stepping_are_block_partition_invariant() {
         start_cycle: 0,
         frames: 777,
         loop_enabled: false,
+        rendering_mode: RenderingMode::Trace,
     };
     let offline = render_offline(&timeline, &request).unwrap();
     for blocks in [vec![1], vec![17], vec![256, 3, 1, 500], vec![512, 1, 17, 2]] {
@@ -71,6 +72,7 @@ fn loops_repeat_operations_while_apu_state_continues() {
         start_cycle: 0,
         frames: 512,
         loop_enabled: true,
+        rendering_mode: RenderingMode::Trace,
     };
     let looped_render = render_offline(&looped, &request).unwrap();
     let unlooped_render = render_offline(
@@ -157,6 +159,7 @@ fn streaming_sink_matches_offline_render() {
         start_cycle: 0,
         frames: 2_000,
         loop_enabled: true,
+        rendering_mode: RenderingMode::Trace,
     };
     let offline = render_offline(&timeline, &request).unwrap();
     let mut sink = VecSink(Vec::new());
@@ -173,6 +176,7 @@ fn prepared_context_identity_and_factory_are_deterministic() {
     let config = nes_engine::RealtimePrepareConfig {
         sample_rate: 48_000,
         loop_enabled: false,
+        rendering_mode: RenderingMode::Trace,
     };
     let prepared = factory
         .prepare(Box::new(timeline.clone()), &config)
@@ -198,6 +202,7 @@ fn invalid_render_requests_are_typed_errors() {
                 start_cycle: 0,
                 frames: 1,
                 loop_enabled: false,
+                rendering_mode: RenderingMode::Trace,
             }
         ),
         Err(nes_engine::RenderError::InvalidSampleRate)
@@ -210,6 +215,7 @@ fn invalid_render_requests_are_typed_errors() {
                 start_cycle: 0,
                 frames: 0,
                 loop_enabled: false,
+                rendering_mode: RenderingMode::Trace,
             }
         ),
         Err(nes_engine::RenderError::InvalidFrameCount { .. })
@@ -230,4 +236,46 @@ fn steady_state_stepping_reports_zero_allocations() {
     })
     .count_total;
     assert_eq!(allocations, 0, "callback-shaped stepping allocated");
+}
+
+#[test]
+fn band_limited_engine_mode_is_distinct_and_block_invariant() {
+    let timeline = timeline(None);
+    let request = RenderRequest {
+        sample_rate: 44_100,
+        start_cycle: 0,
+        frames: 512,
+        loop_enabled: false,
+        rendering_mode: RenderingMode::Trace,
+    };
+    let trace = render_offline(&timeline, &request).unwrap().pcm;
+    let band_limited = render_offline(
+        &timeline,
+        &RenderRequest {
+            rendering_mode: RenderingMode::BandLimitedBox4,
+            ..request
+        },
+    )
+    .unwrap()
+    .pcm;
+    assert_ne!(trace, band_limited);
+
+    let mut context = TimelineContext::with_rendering_mode(
+        timeline,
+        44_100,
+        false,
+        RenderingMode::BandLimitedBox4,
+    );
+    let mut commands = NullCommandSource;
+    let mut manual = vec![0i16; 512];
+    let mut offset = 0;
+    for block in [1usize, 17, 256, 3, 500] {
+        let end = (offset + block).min(512);
+        context.process_mono_frames(&mut manual[offset..end], &mut commands);
+        offset = end;
+        if offset == 512 {
+            break;
+        }
+    }
+    assert_eq!(manual, band_limited);
 }

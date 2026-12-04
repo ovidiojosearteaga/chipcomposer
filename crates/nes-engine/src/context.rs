@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use nes_apu::{Apu, DmcMemory, NullDmaObserver};
+use nes_apu::{Apu, DmcMemory, NullDmaObserver, RenderingMode};
 use nes_hardware::{Region, cpu_clock_rate};
 
 use crate::command::{CommandSource, TransportCommand};
@@ -26,6 +26,8 @@ pub struct RealtimePrepareConfig {
     pub sample_rate: u32,
     /// Initial timeline loop state.
     pub loop_enabled: bool,
+    /// Rendering mode.
+    pub rendering_mode: RenderingMode,
 }
 
 /// Stable identity of a prepared timeline context.
@@ -86,10 +88,11 @@ impl EngineContextFactory for TimelineContextFactory {
         };
         Ok(PreparedRealtimeContext {
             identity,
-            context: Box::new(TimelineContext::new(
+            context: Box::new(TimelineContext::with_rendering_mode(
                 *timeline,
                 config.sample_rate,
                 config.loop_enabled,
+                config.rendering_mode,
             )),
         })
     }
@@ -128,13 +131,24 @@ pub struct TimelineContext {
     operation_index: usize,
     iteration: u64,
     loop_enabled: bool,
+    rendering_mode: RenderingMode,
     paused: bool,
     panic: bool,
 }
 
 impl TimelineContext {
-    /// Construct a context at cycle zero.
+    /// Construct a trace-mode context at cycle zero.
     pub fn new(timeline: Timeline, sample_rate: u32, loop_enabled: bool) -> Self {
+        Self::with_rendering_mode(timeline, sample_rate, loop_enabled, RenderingMode::Trace)
+    }
+
+    /// Construct a context at cycle zero with an explicit rendering mode.
+    pub fn with_rendering_mode(
+        timeline: Timeline,
+        sample_rate: u32,
+        loop_enabled: bool,
+        rendering_mode: RenderingMode,
+    ) -> Self {
         let sample_rate = sample_rate.max(1);
         let apu = Self::make_apu(&timeline, sample_rate);
         Self {
@@ -145,6 +159,7 @@ impl TimelineContext {
             operation_index: 0,
             iteration: 0,
             loop_enabled,
+            rendering_mode,
             paused: false,
             panic: false,
         }
@@ -251,9 +266,10 @@ impl TimelineContext {
         }
     }
 
-    fn process_frame(&mut self) -> i16 {
+    fn process_subframe(&mut self, divisor: u32) -> i16 {
         let clock = cpu_clock_rate(self.timeline.region());
-        let denominator = u64::from(clock.denominator()) * u64::from(self.sample_rate);
+        let denominator =
+            u64::from(clock.denominator()) * u64::from(self.sample_rate) * u64::from(divisor);
         let total = self.render_phase.saturating_add(clock.numerator_hz());
         let cycles = total / denominator;
         self.render_phase = total % denominator;
@@ -273,6 +289,19 @@ impl TimelineContext {
         }
         let _ = self.apu.advance_to(target);
         self.apu.current_sample()
+    }
+
+    fn process_frame(&mut self) -> i16 {
+        let divisor = match self.rendering_mode {
+            RenderingMode::Trace => 1,
+            RenderingMode::BandLimitedBox4 => 4,
+            _ => 1,
+        };
+        let mut sum = 0i32;
+        for _ in 0..divisor {
+            sum += i32::from(self.process_subframe(divisor));
+        }
+        (sum / divisor as i32) as i16
     }
 
     fn apply_command(&mut self, command: TransportCommand) {

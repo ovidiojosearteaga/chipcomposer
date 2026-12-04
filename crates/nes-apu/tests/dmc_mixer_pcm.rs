@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use nes_apu::{Apu, DmaObserver, DmcMemory, mix_channels};
+use nes_apu::{Apu, DmaObserver, DmcMemory, RenderingMode, mix_channels};
 use nes_hardware::Region;
 
 fn write(apu: &mut impl ApuWrite, cycle: u64, address: u16, value: u8) {
@@ -155,6 +155,43 @@ fn pulse_and_dmc_contribute_to_canonical_pcm() {
     let mut dmc_samples = vec![0i16; 16];
     dmc.render_mono_frames(&mut dmc_samples);
     assert!(dmc_samples.iter().all(|sample| *sample > 0));
+}
+
+#[test]
+fn band_limited_mode_is_distinct_and_block_partition_invariant() {
+    fn setup(mode: RenderingMode) -> Apu {
+        let mut apu = Apu::new(Region::Ntsc);
+        write(&mut apu, 0, 0x4015, 0x0B);
+        write(&mut apu, 0, 0x4000, 0xBF);
+        write(&mut apu, 0, 0x4002, 8);
+        write(&mut apu, 0, 0x4003, 0x00);
+        write(&mut apu, 0, 0x400C, 0x3F);
+        write(&mut apu, 0, 0x400E, 0x00);
+        write(&mut apu, 0, 0x400F, 0x00);
+        apu.set_rendering_mode(mode);
+        apu
+    }
+
+    let mut trace = setup(RenderingMode::Trace);
+    let mut limited = setup(RenderingMode::BandLimitedBox4);
+    let mut trace_pcm = vec![0i16; 512];
+    let mut limited_pcm = vec![0i16; 512];
+    trace.render_mono_frames(&mut trace_pcm);
+    limited.render_mono_frames(&mut limited_pcm);
+    assert_ne!(trace_pcm, limited_pcm);
+
+    let mut partitioned = setup(RenderingMode::BandLimitedBox4);
+    let mut actual = vec![0i16; 512];
+    let mut offset = 0;
+    for block in [1usize, 17, 256, 3, 500] {
+        let end = (offset + block).min(512);
+        partitioned.render_mono_frames(&mut actual[offset..end]);
+        offset = end;
+        if offset == 512 {
+            break;
+        }
+    }
+    assert_eq!(actual, limited_pcm);
 }
 
 #[test]

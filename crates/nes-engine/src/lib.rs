@@ -17,6 +17,7 @@ pub use context::{
     EngineContext, EngineContextFactory, PrepareError, PreparedRealtimeContext,
     RealtimePrepareConfig, TimelineContext, TimelineContextFactory, TimelineIdentity,
 };
+pub use nes_apu::RenderingMode;
 pub use render::{
     MAX_RENDER_FRAMES, RenderError, RenderRequest, RenderResult, RenderSink, RenderSinkError,
     RenderSummary, render_offline, render_to_sink,

@@ -46,10 +46,18 @@ conformance remain open.
 - Stream play/pause controls and prepared timeline identity access.
 - No CPAL type leaks into domain/engine/APU contracts.
 
+- Added stable `RenderingMode::Trace` and `RenderingMode::BandLimitedBox4`.
+  `BandLimitedBox4` averages four point samples per output frame as a named
+  prototype anti-alias approximation; it is not a verified sinc resampler.
+- Added a device/engine rendering-mode setting; the CPAL adapter selects
+  `BandLimitedBox4` by default, while trace/golden tests use `Trace`.
+
 ### 1.3 Verification and parity
 
 - Engine offline and manually stepped outputs are identical across 1, 17, 128,
-  256, 500, and irregular block partitions.
+  256, 500, and irregular block partitions for both rendering modes.
+- Band-limited prototype output is distinct from point sampling and remains
+  block-partition invariant.
 - Engine streaming sink output matches offline rendering.
 - The engine reproduces the APU representative trace PCM hash from the
   cross-crate fixture, proving the shared register/PCM path.
@@ -96,7 +104,7 @@ APU support:
 |---|---|
 | `cargo fmt --all -- --check` | Passed. |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Passed. |
-| `cargo test --workspace --locked` | **190 passed, 0 failed, 1 ignored**. |
+| `cargo test --workspace --locked` | **192 passed, 0 failed, 1 ignored**. |
 | `cargo build --workspace --locked` | Passed. |
 | `cargo doc --workspace --no-deps --locked` | Passed. |
 | `cargo deny check` | Passed: advisories, bans, licenses, sources. |
@@ -110,6 +118,9 @@ APU support:
 - Loop scope is whole-timeline; song/section/order/pattern scopes await the
   compiler.
 - Seek is `ResetVoices` only; no full checkpoint reconstruction.
+- `BandLimitedBox4` is a prototype 4x box average, not a windowed-sinc
+  band-limited resampler; renderer quality/conformance remains subject to the
+  Phase 2 gate.
 - CPAL device recovery is not implemented beyond reporting an error flag; no
   real-device, device-loss, or xrun test was executed.
 - Allocation-counter guards cover steady-state engine stepping and device-format

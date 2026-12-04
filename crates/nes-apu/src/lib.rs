@@ -40,6 +40,29 @@ use noise::Noise;
 use pulse::Pulse;
 use triangle::Triangle;
 
+/// Named canonical output rendering mode.
+///
+/// `BandLimitedBox4` is a versioned 4x box-average prototype, not a claim of a
+/// high-quality windowed-sinc resampler. It reduces point-sampling aliasing but
+/// remains subject to the Phase 2 renderer/conformance gates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum RenderingMode {
+    /// Point samples at the requested output rate (trace/diagnostic).
+    Trace,
+    /// Four point samples per output frame, averaged (prototype anti-alias).
+    BandLimitedBox4,
+}
+
+impl RenderingMode {
+    const fn oversample(self) -> u32 {
+        match self {
+            Self::Trace => 1,
+            Self::BandLimitedBox4 => 4,
+        }
+    }
+}
+
 /// Stable snapshot of the implemented digital APU state.
 ///
 /// This is a test/debug value, not a mutable reference into real-time state.
@@ -92,6 +115,7 @@ pub struct Apu<M = NullDmcMemory, D = NullDmaObserver> {
     dma_observer: D,
     sample_rate: u32,
     render_phase: u64,
+    rendering_mode: RenderingMode,
 }
 
 impl Apu<NullDmcMemory, NullDmaObserver> {
@@ -128,6 +152,7 @@ impl<M: DmcMemory, D: DmaObserver> Apu<M, D> {
             dma_observer: dma,
             sample_rate: sample_rate.max(1),
             render_phase: 0,
+            rendering_mode: RenderingMode::Trace,
         }
     }
 
@@ -240,23 +265,45 @@ impl<M: DmcMemory, D: DmaObserver> Apu<M, D> {
         self.sample_rate = sample_rate.max(1);
     }
 
+    /// Selected rendering mode.
+    pub fn rendering_mode(&self) -> RenderingMode {
+        self.rendering_mode
+    }
+
+    /// Select a named rendering mode before rendering.
+    pub fn set_rendering_mode(&mut self, mode: RenderingMode) {
+        self.rendering_mode = mode;
+    }
+
     /// Render canonical signed-16-bit mono PCM, one sample per output frame.
     ///
     /// CPU cycles are advanced with an exact integer rational phase accumulator.
     /// Output is independent of how the requested frame range is partitioned
-    /// into calls.
+    /// into calls. `BandLimitedBox4` takes and averages four point samples per
+    /// frame; it is a named prototype approximation, not a sinc resampler claim.
     pub fn render_mono_frames(&mut self, output: &mut [i16]) {
         let clock = cpu_clock_rate(self.region);
-        let denominator = u64::from(clock.denominator()) * u64::from(self.sample_rate);
+        let divisor = self.rendering_mode.oversample();
+        let denominator =
+            u64::from(clock.denominator()) * u64::from(self.sample_rate) * u64::from(divisor);
         for sample in output {
-            let total = self.render_phase.saturating_add(clock.numerator_hz());
-            let cycles = total / denominator;
-            self.render_phase = total % denominator;
-            let next = self.last_cycle.saturating_add(cycles);
-            if next < self.last_cycle || self.advance_to(next).is_err() {
+            let mut sum = 0i32;
+            let mut failed = false;
+            for _ in 0..divisor {
+                let total = self.render_phase.saturating_add(clock.numerator_hz());
+                let cycles = total / denominator;
+                self.render_phase = total % denominator;
+                let next = self.last_cycle.saturating_add(cycles);
+                if next < self.last_cycle || self.advance_to(next).is_err() {
+                    failed = true;
+                    break;
+                }
+                sum += i32::from(self.mix_sample());
+            }
+            if failed {
                 break;
             }
-            *sample = self.mix_sample();
+            *sample = (sum / divisor as i32) as i16;
         }
     }
 

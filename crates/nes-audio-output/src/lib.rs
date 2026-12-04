@@ -119,6 +119,7 @@ impl AudioStreamHandle {
             &RealtimePrepareConfig {
                 sample_rate: negotiated.sample_rate,
                 loop_enabled: true,
+                rendering_mode: nes_engine::RenderingMode::BandLimitedBox4,
             },
         )?;
         let identity = prepared.identity;

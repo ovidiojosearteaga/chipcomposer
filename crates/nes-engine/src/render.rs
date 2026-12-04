@@ -3,6 +3,7 @@
 use crate::command::NullCommandSource;
 use crate::context::{EngineContext, TimelineContext};
 use crate::timeline::Timeline;
+use nes_apu::RenderingMode;
 
 /// Maximum frames accepted by one offline request (resource ceiling).
 pub const MAX_RENDER_FRAMES: u64 = 10_000_000;
@@ -18,6 +19,8 @@ pub struct RenderRequest {
     pub frames: u64,
     /// Whether to repeat the timeline loop.
     pub loop_enabled: bool,
+    /// Rendering mode.
+    pub rendering_mode: RenderingMode,
 }
 
 /// Offline render output.
@@ -91,8 +94,12 @@ fn validate_request(request: &RenderRequest) -> Result<(), RenderError> {
 }
 
 fn context_for(timeline: &Timeline, request: &RenderRequest) -> TimelineContext {
-    let mut context =
-        TimelineContext::new(timeline.clone(), request.sample_rate, request.loop_enabled);
+    let mut context = TimelineContext::with_rendering_mode(
+        timeline.clone(),
+        request.sample_rate,
+        request.loop_enabled,
+        request.rendering_mode,
+    );
     if request.start_cycle > 0 {
         context.seek(request.start_cycle);
     }
