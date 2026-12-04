@@ -235,8 +235,8 @@ fn non_monotonic_cycles_and_unsupported_registers_are_typed_errors() {
         Err(ApuError::UnsupportedRegister { address: 0x4009 })
     );
     assert_eq!(
-        apu.write_register(10, 0x4011, 0x00),
-        Err(ApuError::UnsupportedRegister { address: 0x4011 })
+        apu.write_register(10, 0x4014, 0x00),
+        Err(ApuError::UnsupportedRegister { address: 0x4014 })
     );
 }
 

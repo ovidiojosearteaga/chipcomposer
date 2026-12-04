@@ -10,7 +10,7 @@ ChipComposer is a native desktop music composition application for the original 
 - **Primary language:** Rust is mandatory for all application, domain, audio, sequencing, GUI, MIDI, export, and verification logic.
 - **Core architecture:** Audio Core First. The NES Audio Core and NES Music Domain are headless and must not depend on the GUI.
 - **NES runtime exception:** NSF/game playback requires a separate 6502 target artifact. This does not change Rust's status as the desktop implementation language.
-- **Implementation state at last inspection:** a Cargo workspace now exists with `nes-hardware`, `nes-domain`, and `nes-apu`. The APU trace/fallback path covers pulse, triangle, noise, and the automatic frame counter. It is a pre-gate prototype; GUI, sequencing/compiler, audio output, MIDI, and export are not present. A CI workflow and provisional dependency/license gate now exist. See `docs/implementation/README.md` and re-check the tree before assuming this snapshot remains current.
+- **Implementation state at last inspection:** a Cargo workspace now exists with `nes-hardware`, `nes-domain`, and `nes-apu`. The APU trace/fallback path covers pulse, triangle, noise, DMC, the automatic frame counter, the nonlinear mixer, and integer mono PCM rendering. It is a pre-gate prototype; GUI, sequencing/compiler, audio output, MIDI, and export are not present. A CI workflow and provisional dependency/license gate now exist. See `docs/implementation/README.md` and re-check the tree before assuming this snapshot remains current.
 
 ## B. Source of Truth and Documentation
 

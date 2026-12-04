@@ -13,6 +13,7 @@ not a substitute for the numbered specifications or ADRs.
 | Phase 1D: API/format freeze review | **Review complete; freeze NOT granted** | [phase-1d-api-format-freeze-review.md](phase-1d-api-format-freeze-review.md) |
 | Phase 1E: Freeze remediation | **Remediation complete; freeze NOT granted** | [phase-1e-freeze-remediation.md](phase-1e-freeze-remediation.md) |
 | Phase 2A: Noise channel + automatic frame counter | **Complete for the declared prototype APU scope** (pre-gate) | [phase-2a-noise-frame-counter.md](phase-2a-noise-frame-counter.md) |
+| Phase 2A: DMC, nonlinear mixer, and integer PCM | **Complete for the declared prototype APU scope** (pre-gate) | [phase-2a-dmc-mixer-pcm.md](phase-2a-dmc-mixer-pcm.md) |
 
 The initial foundation is complete as a headless prototype: the workspace builds,
 the domain round-trips a five-channel project through the native package, the
@@ -51,8 +52,10 @@ open.
 
 Phase 2A adds the noise channel (LFSR/modes/periods/envelope/length/output
 gating), the automatic `$4017` frame counter (region/mode event tables, IRQ,
-inhibit, delayed writes, M=1 immediate clocks), and the associated hardware
-tables/tests. It remains a trace/fallback APU and does not resolve ADR-006.
+inhibit, delayed writes, M=1 immediate clocks), DMC output/reader/loop/IRQ with
+memory/DMA hooks, the versioned nonlinear mixer, integer mono PCM rendering, and
+a self-golden register/PCM fixture. It remains a trace/fallback APU and does not
+resolve ADR-006.
 
 ## Recorded decisions (2026-12-03)
 
@@ -95,10 +98,11 @@ exit approval.
 
 ## Next milestone
 
-**Continue Phase 2A — DMC output/reader/loop/IRQ, nonlinear mixer, and integer
-PCM trace path.** The existing noise/frame-counter corpus remains the base. The
-APU stays a trace/fallback path until ADR-006 and external conformance gates are
-resolved.
+**Phase 2B — headless sequencer/renderer.** Proposed scope: independent
+tick/register-log scheduler and fixture format, transport/scopes/loops/seek,
+manual timeline execution, immutable preallocated RT context with bounded
+command/event queues, offline rendering, and block-partition equivalence.
 
-The Phase 1 freeze decisions still require an owner review; they are not
-implementation blockers for the provisional APU path.
+The CPAL adapter (`nes-audio-output`) follows only after dependency/device gates
+and remains isolated from domain/APU/engine. The APU stays a trace/fallback path
+until ADR-006 and external conformance gates are resolved.

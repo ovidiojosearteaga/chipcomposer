@@ -1,0 +1,30 @@
+{
+  "region": "ntsc",
+  "sample_rate": 44100,
+  "dmc_base": 49152,
+  "dmc_memory": [
+    0, 255, 0, 255, 0, 255, 0, 255,
+    0, 255, 0, 255, 0, 255, 0, 255,
+    0, 255, 0, 255, 0, 255, 0, 255,
+    0, 255, 0, 255, 0, 255, 0, 255
+  ],
+  "writes": [
+    { "cycle": 0, "address": 16405, "value": 29 },
+    { "cycle": 0, "address": 16384, "value": 191 },
+    { "cycle": 0, "address": 16386, "value": 64 },
+    { "cycle": 0, "address": 16387, "value": 0 },
+    { "cycle": 0, "address": 16392, "value": 255 },
+    { "cycle": 0, "address": 16394, "value": 128 },
+    { "cycle": 0, "address": 16395, "value": 0 },
+    { "cycle": 0, "address": 16396, "value": 63 },
+    { "cycle": 0, "address": 16398, "value": 5 },
+    { "cycle": 0, "address": 16399, "value": 0 },
+    { "cycle": 0, "address": 16400, "value": 15 },
+    { "cycle": 0, "address": 16401, "value": 32 },
+    { "cycle": 0, "address": 16402, "value": 0 },
+    { "cycle": 0, "address": 16403, "value": 1 },
+    { "cycle": 0, "address": 16407, "value": 0 }
+  ],
+  "frames": 2048,
+  "pcm_sha256": "89271a709f520ed33a8aa746ea34705dce0ea6cb7e55ec931c4eadd756474730"
+}

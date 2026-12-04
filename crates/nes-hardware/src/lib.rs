@@ -8,6 +8,7 @@
 
 mod channel;
 mod clock;
+mod dmc;
 mod frame;
 mod noise;
 mod tables;
@@ -17,6 +18,7 @@ pub use clock::{
     CpuClockRate, NTSC_CPU_CLOCK, PAL_CPU_CLOCK, cpu_clock_rate, pulse_frequency,
     pulse_period_cpu_cycles, pulse_timer_is_muted, triangle_frequency, triangle_period_cpu_cycles,
 };
+pub use dmc::{DMC_RATE_TABLE_NTSC, DMC_RATE_TABLE_PAL, dmc_rate_cpu_cycles};
 pub use frame::{
     FRAME_SEQUENCE_NTSC_FIVE_STEP, FRAME_SEQUENCE_NTSC_FOUR_STEP, FRAME_SEQUENCE_PAL_FIVE_STEP,
     FRAME_SEQUENCE_PAL_FOUR_STEP, FrameCounterEvent, FrameMode, frame_sequence,
