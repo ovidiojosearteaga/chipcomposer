@@ -14,6 +14,8 @@ pub(crate) const MAX_ENTRIES: usize = 10_000;
 pub(crate) const MAX_ENTRY_BYTES: u64 = 64 * 1024 * 1024;
 pub(crate) const MAX_TOTAL_BYTES: u64 = 512 * 1024 * 1024;
 pub(crate) const MAX_COMPRESSION_RATIO: u64 = 1000;
+pub(crate) const MAX_JSON_DEPTH: usize = 64;
+pub(crate) const MAX_JSON_STRING_BYTES: usize = 16 * 1024 * 1024;
 
 /// Package-level validation or I/O failure.
 #[derive(Debug, thiserror::Error)]
@@ -69,6 +71,18 @@ pub(crate) enum PackageError {
         /// Rejected path.
         path: String,
     },
+    /// JSON nesting exceeds the supported ceiling.
+    #[error("JSON nesting exceeds {limit} levels")]
+    JsonDepthExceeded {
+        /// Applied limit.
+        limit: usize,
+    },
+    /// A JSON string exceeds the supported ceiling.
+    #[error("JSON string exceeds {limit} bytes")]
+    JsonStringTooLarge {
+        /// Applied limit.
+        limit: usize,
+    },
 }
 
 /// Read and validate all ZIP entries into memory.
@@ -94,12 +108,6 @@ pub(crate) fn read_entries(bytes: &[u8]) -> Result<BTreeMap<String, Vec<u8>>, Pa
         }
         if entry.is_symlink() {
             return Err(PackageError::SymlinkEntry { path: name });
-        }
-        if !folded_names.insert(name.to_ascii_lowercase()) {
-            return Err(PackageError::CaseCollidingEntry { path: name });
-        }
-        if entries.contains_key(&name) {
-            return Err(PackageError::DuplicateEntry { path: name });
         }
         let declared_size = entry.size();
         if declared_size > MAX_ENTRY_BYTES {
@@ -127,9 +135,25 @@ pub(crate) fn read_entries(bytes: &[u8]) -> Result<BTreeMap<String, Vec<u8>>, Pa
         if total_bytes > MAX_TOTAL_BYTES {
             return Err(PackageError::TooLarge);
         }
-        entries.insert(name, data);
+        insert_entry(&mut entries, &mut folded_names, name, data)?;
     }
     Ok(entries)
+}
+
+fn insert_entry(
+    entries: &mut BTreeMap<String, Vec<u8>>,
+    folded_names: &mut BTreeSet<String>,
+    name: String,
+    data: Vec<u8>,
+) -> Result<(), PackageError> {
+    if entries.contains_key(&name) {
+        return Err(PackageError::DuplicateEntry { path: name });
+    }
+    if !folded_names.insert(name.to_ascii_lowercase()) {
+        return Err(PackageError::CaseCollidingEntry { path: name });
+    }
+    entries.insert(name, data);
+    Ok(())
 }
 
 /// Write entries deterministically. Path order is the `BTreeMap` order.
@@ -200,6 +224,44 @@ pub(crate) fn sha256(bytes: &[u8]) -> [u8; 32] {
     hasher.finalize().into()
 }
 
+/// Validate JSON depth and string-size ceilings on an already parsed value.
+pub(crate) fn validate_json_value(value: &serde_json::Value) -> Result<(), PackageError> {
+    validate_json_inner(value, 0)
+}
+
+fn validate_json_inner(value: &serde_json::Value, depth: usize) -> Result<(), PackageError> {
+    if depth > MAX_JSON_DEPTH {
+        return Err(PackageError::JsonDepthExceeded {
+            limit: MAX_JSON_DEPTH,
+        });
+    }
+    match value {
+        serde_json::Value::String(text) if text.len() > MAX_JSON_STRING_BYTES => {
+            Err(PackageError::JsonStringTooLarge {
+                limit: MAX_JSON_STRING_BYTES,
+            })
+        }
+        serde_json::Value::Array(items) => {
+            for item in items {
+                validate_json_inner(item, depth + 1)?;
+            }
+            Ok(())
+        }
+        serde_json::Value::Object(map) => {
+            for (key, value) in map {
+                if key.len() > MAX_JSON_STRING_BYTES {
+                    return Err(PackageError::JsonStringTooLarge {
+                        limit: MAX_JSON_STRING_BYTES,
+                    });
+                }
+                validate_json_inner(value, depth + 1)?;
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    }
+}
+
 /// Whether a path is a portable, relative, normalized package path.
 pub(crate) fn validate_asset_path(path: &str) -> Result<(), ()> {
     if path.is_empty()
@@ -219,4 +281,55 @@ pub(crate) fn validate_asset_path(path: &str) -> Result<(), ()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::{MAX_JSON_DEPTH, PackageError, validate_asset_path, validate_json_value};
+
+    #[test]
+    fn json_depth_ceiling_is_enforced() {
+        let mut value = json!(0);
+        for _ in 0..=MAX_JSON_DEPTH {
+            value = json!([value]);
+        }
+        assert!(matches!(
+            validate_json_value(&value),
+            Err(PackageError::JsonDepthExceeded { .. })
+        ));
+    }
+
+    #[test]
+    fn json_string_ceiling_is_enforced() {
+        let value = json!({ "text": "x".repeat(super::MAX_JSON_STRING_BYTES + 1) });
+        assert!(matches!(
+            validate_json_value(&value),
+            Err(PackageError::JsonStringTooLarge { .. })
+        ));
+    }
+
+    #[test]
+    fn duplicate_entry_guard_rejects_repeated_names() {
+        let mut entries = std::collections::BTreeMap::new();
+        let mut folded = std::collections::BTreeSet::new();
+        super::insert_entry(&mut entries, &mut folded, "dup.bin".to_owned(), vec![1]).unwrap();
+        assert!(matches!(
+            super::insert_entry(&mut entries, &mut folded, "dup.bin".to_owned(), vec![2]),
+            Err(PackageError::DuplicateEntry { .. })
+        ));
+        assert!(matches!(
+            super::insert_entry(&mut entries, &mut folded, "DUP.BIN".to_owned(), vec![3]),
+            Err(PackageError::CaseCollidingEntry { .. })
+        ));
+    }
+
+    #[test]
+    fn package_paths_reject_traversal_and_absolute_forms() {
+        for path in ["", "/absolute", "../x", "a/../b", "a//b", "C:/x", "a\\b"] {
+            assert!(validate_asset_path(path).is_err(), "{path}");
+        }
+        assert!(validate_asset_path("assets/samples/1/source.wav").is_ok());
+    }
 }

@@ -661,6 +661,31 @@ fn triangle_volume_and_out_of_range_volume_are_rejected() {
 }
 
 #[test]
+fn effect_registry_errors_reject_transactions() {
+    let mut session = composer_session();
+    match session.apply(DomainCommand::SetEffect {
+        pattern: PatternId(6),
+        row: RowIndex(3),
+        column: 0,
+        effect: Some(EffectEvent {
+            column: 0,
+            effect: EffectId("volume.set".to_owned()),
+            operand: EffectOperand::Byte(1),
+        }),
+    }) {
+        Err(DomainError::Integrity { report }) => {
+            assert!(
+                report
+                    .errors()
+                    .any(|diagnostic| diagnostic.rule_id.0 == "EFFECT-CHANNEL")
+            );
+        }
+        other => panic!("expected an effect-channel rejection, got {other:?}"),
+    }
+    assert!(!session.can_undo());
+}
+
+#[test]
 fn no_op_command_does_not_create_history() {
     let mut session = composer_session();
     let revision = session.revision();

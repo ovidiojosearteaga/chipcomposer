@@ -1,0 +1,32 @@
+# Provisional dependency/license gate for CI. The project license is undecided;
+# this file does not approve a project license or third-party terms. It records
+# the permissive licenses currently expected in the dependency graph so CI can
+# fail on an unreviewed change.
+
+[advisories]
+version = 2
+yanked = "warn"
+
+[licenses]
+version = 2
+confidence-threshold = 0.8
+private = { ignore = true }
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "Unicode-3.0",
+    "Zlib",
+    "CC0-1.0",
+    "MIT-0",
+    "Unlicense",
+    "LGPL-2.1-or-later",
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

@@ -251,3 +251,82 @@ fn legacy_v1_package_migrates_to_current_format() {
     assert!(reloaded.migration.is_none());
     assert_eq!(reloaded.project, loaded.project);
 }
+
+#[test]
+fn symlink_package_entries_are_rejected() {
+    let mut bytes = Vec::new();
+    {
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
+        let mut writer = zip::ZipWriter::new(std::io::Cursor::new(&mut bytes));
+        writer
+            .add_symlink("link.bin", "target.bin", options)
+            .unwrap();
+        writer.finish().unwrap();
+    }
+
+    match MemoryProjectStore::new().load(LoadSource::Bytes(bytes)) {
+        Err(ProjectLoadError::SymlinkEntry { path }) => assert_eq!(path, "link.bin"),
+        other => panic!("expected a symlink-entry rejection, got {other:?}"),
+    }
+}
+
+#[test]
+fn interrupted_save_does_not_replace_the_previous_target() {
+    let project = all_entities_project();
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("project.chipcomposer");
+    let mut store = file_store();
+    store.save_file(&project, &path).unwrap();
+
+    // A stale temporary file is inert; loading uses only the published target.
+    std::fs::write(
+        directory.path().join(".project.chipcomposer.tmp"),
+        b"partial",
+    )
+    .unwrap();
+    let loaded = store.load_file(&path).unwrap();
+    assert_eq!(loaded.project, project);
+
+    let mut invalid = project.clone();
+    invalid.songs.clear();
+    assert!(store.save_file(&invalid, &path).is_err());
+    let still_valid = store.load_file(&path).unwrap();
+    assert_eq!(still_valid.project, project);
+}
+
+#[test]
+fn deeply_nested_json_is_rejected_on_save_and_load() {
+    let mut project = all_entities_project();
+    let mut deep = serde_json::json!(0);
+    for _ in 0..=80 {
+        deep = serde_json::json!([deep]);
+    }
+    project
+        .extensions
+        .insert("org.example.deep".to_owned(), deep.clone());
+
+    let mut store = memory_store();
+    match store.save(&project, SaveTarget::Memory) {
+        Err(nes_domain::ProjectSaveError::JsonLimit(_)) => {}
+        other => panic!("expected a save-side JSON limit, got {other:?}"),
+    }
+
+    let valid = all_entities_project();
+    store.save(&valid, SaveTarget::Memory).unwrap();
+    let package = store.package_bytes().unwrap().to_vec();
+    let mut entries = read_entries(&package);
+    let mut value: serde_json::Value =
+        serde_json::from_slice(entries.get("project.json").unwrap()).unwrap();
+    value["extensions"]["org.example.deep"] = deep;
+    entries.insert(
+        "project.json".to_owned(),
+        serde_json::to_vec_pretty(&value).unwrap(),
+    );
+    refresh_checksums(&mut entries);
+    let malicious = write_entries(&entries);
+    match store.load(LoadSource::Bytes(malicious)) {
+        Err(ProjectLoadError::JsonLimit(_)) => {}
+        other => panic!("expected a load-side JSON limit, got {other:?}"),
+    }
+}

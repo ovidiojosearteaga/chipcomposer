@@ -82,6 +82,8 @@ impl ProjectCodec {
         }
 
         let project_json = serde_json::to_vec_pretty(project)?;
+        let project_value = serde_json::to_value(project)?;
+        package::validate_json_value(&project_value).map_err(ProjectSaveError::from)?;
         let referenced = referenced_assets(project).map_err(ProjectSaveError::from)?;
 
         let mut checksums = BTreeMap::new();
@@ -182,10 +184,11 @@ impl ProjectCodec {
                 .ok_or_else(|| ProjectLoadError::MissingEntry {
                     path: PROJECT_FILE.to_owned(),
                 })?;
+        let value: serde_json::Value = serde_json::from_slice(project_bytes)?;
+        package::validate_json_value(&value)?;
         let (project, migration) = if manifest.format_version == FORMAT_VERSION {
-            (serde_json::from_slice(project_bytes)?, None)
+            (serde_json::from_value(value)?, None)
         } else {
-            let value: serde_json::Value = serde_json::from_slice(project_bytes)?;
             let (value, migration) = migrate_value(value, manifest.format_version, FORMAT_VERSION)?;
             (serde_json::from_value(value)?, migration)
         };
@@ -314,6 +317,7 @@ struct Manifest {
 
 /// Save failure.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum ProjectSaveError {
     /// Filesystem failure.
     #[error("project I/O error: {0}")]
@@ -358,10 +362,14 @@ pub enum ProjectSaveError {
     /// A lower-level package failure.
     #[error("package error: {0}")]
     Package(String),
+    /// JSON resource-limit failure.
+    #[error("project JSON resource limit: {0}")]
+    JsonLimit(String),
 }
 
 /// Load failure.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum ProjectLoadError {
     /// Filesystem failure.
     #[error("project I/O error: {0}")]
@@ -375,6 +383,9 @@ pub enum ProjectLoadError {
     /// Project schema migration failure.
     #[error(transparent)]
     Migration(#[from] MigrationError),
+    /// JSON resource-limit failure.
+    #[error("project JSON resource limit: {0}")]
+    JsonLimit(String),
     /// The package is not a ChipComposer project.
     #[error("unsupported project format `{format}`")]
     UnsupportedFormat {
@@ -499,6 +510,8 @@ impl From<PackageError> for ProjectSaveError {
             PackageError::Zip(error) => Self::Zip(error),
             PackageError::UnsafeAssetPath { path } => Self::UnsafeAssetPath { path },
             PackageError::TooLarge => Self::TooLarge,
+            json @ (PackageError::JsonDepthExceeded { .. }
+            | PackageError::JsonStringTooLarge { .. }) => Self::JsonLimit(json.to_string()),
             other => Self::Package(other.to_string()),
         }
     }
@@ -520,6 +533,8 @@ impl From<PackageError> for ProjectLoadError {
             PackageError::SuspiciousCompressionRatio { path } => {
                 Self::SuspiciousCompressionRatio { path }
             }
+            json @ (PackageError::JsonDepthExceeded { .. }
+            | PackageError::JsonStringTooLarge { .. }) => Self::JsonLimit(json.to_string()),
         }
     }
 }

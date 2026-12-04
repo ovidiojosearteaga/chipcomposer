@@ -873,3 +873,24 @@ fn zip_bomb_compression_ratio_is_rejected() {
         other => panic!("expected compression-ratio rejection, got {other:?}"),
     }
 }
+
+#[test]
+fn project_resource_limits_are_enforced() {
+    let (mut project, _) = fixture();
+    let template = project.songs[0].clone();
+    project.songs.clear();
+    for index in 0..=nes_domain::MAX_SONGS_PER_PROJECT {
+        let mut song = template.clone();
+        song.id = SongId(1_000 + index as u32);
+        song.sections[0].id = SectionId(2_000 + index as u32);
+        project.songs.push(song);
+    }
+    project.next_id = 3_000;
+
+    let report = validate_integrity(&project);
+    assert!(
+        report
+            .errors()
+            .any(|diagnostic| diagnostic.rule_id.0 == "DOMAIN-PROJECT-LIMIT")
+    );
+}

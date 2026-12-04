@@ -80,6 +80,7 @@ pub enum AnalysisStage {
 /// Location of a diagnostic in the project.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum ProjectLocation {
     /// Song-level location.
     Song {
@@ -205,6 +206,7 @@ impl ValidationReport {
 /// Scope of a warning suppression.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum SuppressionScope {
     /// One exact location.
     ExactInstance {
@@ -228,6 +230,24 @@ pub const MAX_PATTERN_ROWS: u32 = 1024;
 
 /// Maximum orders per song (a software resource limit).
 pub const MAX_ORDERS_PER_SONG: u32 = 65_536;
+
+/// Maximum songs in one project (a software resource limit).
+pub const MAX_SONGS_PER_PROJECT: usize = 256;
+
+/// Maximum sections in one song.
+pub const MAX_SECTIONS_PER_SONG: usize = 4096;
+
+/// Maximum reusable patterns in one project.
+pub const MAX_PATTERNS_PER_PROJECT: usize = 4096;
+
+/// Maximum instruments in one project.
+pub const MAX_INSTRUMENTS_PER_PROJECT: usize = 1024;
+
+/// Maximum DMC samples in one project.
+pub const MAX_SAMPLES_PER_PROJECT: usize = 1024;
+
+/// Maximum total declared pattern rows across one project.
+pub const MAX_TOTAL_PATTERN_ROWS: u64 = 1_000_000;
 
 /// Run deterministic structural validation.
 ///
@@ -291,6 +311,70 @@ pub fn validate_integrity(project: &Project) -> ValidationReport {
             "DOMAIN-PROJECT-EMPTY",
             Severity::Error,
             "a project must contain at least one song",
+            None,
+        );
+    }
+    if project.songs.len() > MAX_SONGS_PER_PROJECT {
+        push(
+            &mut diagnostics,
+            "DOMAIN-PROJECT-LIMIT",
+            Severity::Error,
+            format!(
+                "project has {} songs; maximum is {MAX_SONGS_PER_PROJECT}",
+                project.songs.len()
+            ),
+            None,
+        );
+    }
+    if project.patterns.len() > MAX_PATTERNS_PER_PROJECT {
+        push(
+            &mut diagnostics,
+            "DOMAIN-PROJECT-LIMIT",
+            Severity::Error,
+            format!(
+                "project has {} patterns; maximum is {MAX_PATTERNS_PER_PROJECT}",
+                project.patterns.len()
+            ),
+            None,
+        );
+    }
+    if project.instruments.len() > MAX_INSTRUMENTS_PER_PROJECT {
+        push(
+            &mut diagnostics,
+            "DOMAIN-PROJECT-LIMIT",
+            Severity::Error,
+            format!(
+                "project has {} instruments; maximum is {MAX_INSTRUMENTS_PER_PROJECT}",
+                project.instruments.len()
+            ),
+            None,
+        );
+    }
+    if project.samples.len() > MAX_SAMPLES_PER_PROJECT {
+        push(
+            &mut diagnostics,
+            "DOMAIN-PROJECT-LIMIT",
+            Severity::Error,
+            format!(
+                "project has {} DMC samples; maximum is {MAX_SAMPLES_PER_PROJECT}",
+                project.samples.len()
+            ),
+            None,
+        );
+    }
+    let total_pattern_rows = project
+        .patterns
+        .iter()
+        .map(|pattern| u64::from(pattern.row_count))
+        .sum::<u64>();
+    if total_pattern_rows > MAX_TOTAL_PATTERN_ROWS {
+        push(
+            &mut diagnostics,
+            "DOMAIN-PROJECT-LIMIT",
+            Severity::Error,
+            format!(
+                "project declares {total_pattern_rows} pattern rows; maximum is {MAX_TOTAL_PATTERN_ROWS}"
+            ),
             None,
         );
     }
@@ -899,6 +983,19 @@ fn validate_songs(
     patterns: &BTreeMap<PatternId, &Pattern>,
 ) {
     for song in &project.songs {
+        if song.sections.len() > MAX_SECTIONS_PER_SONG {
+            push(
+                diagnostics,
+                "DOMAIN-PROJECT-LIMIT",
+                Severity::Error,
+                format!(
+                    "song {} has {} sections; maximum is {MAX_SECTIONS_PER_SONG}",
+                    song.id.0,
+                    song.sections.len()
+                ),
+                Some(ProjectLocation::Song { song: song.id }),
+            );
+        }
         if song.timing.ticks_per_row.is_empty() {
             push(
                 diagnostics,

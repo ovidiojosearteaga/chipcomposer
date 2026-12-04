@@ -11,6 +11,7 @@ not a substitute for the numbered specifications or ADRs.
 | Phase 1B: Persistence boundary + transactional domain session | **Complete for the declared prototype scope** (pre-gate) | [phase-1b-persistence-session.md](phase-1b-persistence-session.md) |
 | Phase 1C: Presets, effect registry, note/timer conversion, format v2 migration, remaining commands | **Complete for the declared prototype scope** (pre-gate) | [phase-1c-domain-completion.md](phase-1c-domain-completion.md) |
 | Phase 1D: API/format freeze review | **Review complete; freeze NOT granted** | [phase-1d-api-format-freeze-review.md](phase-1d-api-format-freeze-review.md) |
+| Phase 1E: Freeze remediation | **Remediation complete; freeze NOT granted** | [phase-1e-freeze-remediation.md](phase-1e-freeze-remediation.md) |
 
 The initial foundation is complete as a headless prototype: the workspace builds,
 the domain round-trips a five-channel project through the native package, the
@@ -39,6 +40,14 @@ contracts (including effect-timing ownership), undefined command growth policy,
 preset store/import contract details, incomplete export configuration, stale
 contract names, and missing security/fuzz/license gates.
 
+Phase 1E implemented the actionable remediation: canonical v2
+`preset_metadata: null`, non-exhaustive growth policy, effect-registry
+transaction integration, preset asset-path remapping, JSON/entity resource
+limits, duplicate/symlink/interrupted-save tests, a generated-project property
+round-trip, CI, and `cargo deny`. The freeze remains **NOT granted**; owner
+governance, diagnostic/driver/export decisions, and license approval are still
+open.
+
 ## Recorded decisions (2026-12-03)
 
 These are implementation-direction decisions, not ADR approvals or Phase 0
@@ -59,6 +68,8 @@ exit approval.
 | Migration chain | Format v1→v2 is implemented and fixture-tested. Preset format v1 is the first preset schema and has no historical migration yet. |
 | Project-format freeze | Do **not** freeze v2 yet. The all-entity fixture is a regression artifact, not schema approval. Phase 1D reviewed the surface and did not grant a freeze. |
 | Phase 1D verdict | Full API/format freeze is **NOT READY**. A scoped freeze is conditional on the owner decisions listed in the Phase 1D report. |
+| Phase 1E remediation | Canonical `preset_metadata: null`, non-exhaustive growth policy, effect-registry transaction validation, preset asset-path remapping, JSON/entity limits, expanded tests, CI, and `cargo deny` are implemented. The freeze remains **NOT granted**. |
+| CI/dependency gate | `.github/workflows/ci.yml` and a provisional `deny.toml` exist; local `cargo deny check` passes. The project license itself remains undecided. |
 | Diagnostic schema | Keep the current `Diagnostic` subset provisional; expand it during later validation work. Do not freeze it for GUI/engine/export consumers. |
 | Dependency/license posture | Accept the provisional dependency set for the prototype. Run `cargo deny`/license/advisory review before calling the workspace a baseline or releasing. |
 | External APU conformance | The hand-authored reference trace is accepted for this skeleton. External ROM/emulator conformance remains future work; no hardware-conformance claim. |
@@ -77,13 +88,13 @@ exit approval.
 
 ## Next milestone
 
-**Phase 2A — APU noise channel and frame counter** can proceed in parallel with
-the freeze decisions. Proposed scope: noise LFSR/tables/modes, `$4017` frame
-counter and quarter/half-frame sequencing, region tables, trace fixtures, and
-the beginning of the pinned digital conformance corpus. This remains a
-trace/fallback APU until ADR-006 is resolved.
+**Owner decision review, then Phase 2A.** The remaining Phase 1 freeze items are
+approval/contract decisions, not implementable code blockers. After the owner
+records the governance/Phase 0 sequencing, freeze scope, diagnostic schema,
+driver/export completeness, codec visibility, and license decisions, work can
+resume with **Phase 2A — APU noise channel and frame counter**.
 
-The Phase 1D owner decisions on freeze scope, format v2 documentation, command
-growth, diagnostics, driver/effect contracts, preset import paths, security
-evidence, and dependency/license gates remain open. A full Phase 1 freeze must
-not be recorded until those decisions are approved.
+Phase 2A's proposed scope remains noise LFSR/tables/modes, `$4017` frame counter
+and quarter/half-frame sequencing, region tables, trace fixtures, and the start
+of the pinned digital conformance corpus. The APU remains a trace/fallback path
+until ADR-006 is resolved.

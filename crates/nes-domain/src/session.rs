@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::command::{ChangeSet, DomainCommand, EntityRef, InstrumentChange};
 use crate::driver::{DriverProvider, validate_against_driver};
+use crate::effect::EffectRegistry;
 use crate::ids::{InstrumentId, PatternId, RowIndex, SampleId, SectionId, SongId};
 use crate::pattern::{Pattern, PatternRow};
 use crate::preset::{PresetError, PresetPackage, import_preset_into};
@@ -100,24 +101,61 @@ pub trait ProjectSession {
 pub struct DomainSession {
     project: Project,
     drivers: Box<dyn DriverProvider>,
+    effect_registry: EffectRegistry,
     undo: Vec<Project>,
     redo: Vec<Project>,
     history_limit: usize,
 }
 
 impl DomainSession {
-    /// Create a session with the default bounded history.
+    /// Create a session with the default bounded history and provisional
+    /// built-in effect registry.
     pub fn new(
         project: Project,
         drivers: impl DriverProvider + 'static,
     ) -> Result<Self, DomainError> {
-        Self::with_history_limit(project, drivers, DEFAULT_HISTORY_LIMIT)
+        Self::with_effect_registry_and_history_limit(
+            project,
+            drivers,
+            EffectRegistry::with_provisional_builtins(),
+            DEFAULT_HISTORY_LIMIT,
+        )
     }
 
-    /// Create a session with an explicit history entry limit.
+    /// Create a session with an explicit history entry limit and the
+    /// provisional built-in effect registry.
     pub fn with_history_limit(
         project: Project,
         drivers: impl DriverProvider + 'static,
+        history_limit: usize,
+    ) -> Result<Self, DomainError> {
+        Self::with_effect_registry_and_history_limit(
+            project,
+            drivers,
+            EffectRegistry::with_provisional_builtins(),
+            history_limit,
+        )
+    }
+
+    /// Create a session with an explicit effect registry.
+    pub fn with_effect_registry(
+        project: Project,
+        drivers: impl DriverProvider + 'static,
+        effect_registry: EffectRegistry,
+    ) -> Result<Self, DomainError> {
+        Self::with_effect_registry_and_history_limit(
+            project,
+            drivers,
+            effect_registry,
+            DEFAULT_HISTORY_LIMIT,
+        )
+    }
+
+    /// Create a session with explicit effect registry and history limit.
+    pub fn with_effect_registry_and_history_limit(
+        project: Project,
+        drivers: impl DriverProvider + 'static,
+        effect_registry: EffectRegistry,
         history_limit: usize,
     ) -> Result<Self, DomainError> {
         if history_limit == 0 {
@@ -126,10 +164,11 @@ impl DomainSession {
             });
         }
         let drivers: Box<dyn DriverProvider> = Box::new(drivers);
-        validate_initial_state(&project, drivers.as_ref())?;
+        validate_initial_state(&project, drivers.as_ref(), &effect_registry)?;
         Ok(Self {
             project,
             drivers,
+            effect_registry,
             undo: Vec::new(),
             redo: Vec::new(),
             history_limit,
@@ -218,6 +257,8 @@ impl DomainSession {
 
     fn validate_candidate(&self, candidate: &Project) -> Result<ValidationReport, DomainError> {
         let mut integrity = validate_integrity(candidate);
+        let effects = self.effect_registry.validate(candidate);
+        integrity.diagnostics.extend(effects.diagnostics);
         if !integrity.is_valid() {
             return Err(DomainError::Integrity { report: integrity });
         }
@@ -329,8 +370,11 @@ impl ProjectSession for DomainSession {
 fn validate_initial_state(
     project: &Project,
     drivers: &dyn DriverProvider,
+    effect_registry: &EffectRegistry,
 ) -> Result<(), DomainError> {
-    let integrity = validate_integrity(project);
+    let mut integrity = validate_integrity(project);
+    let effects = effect_registry.validate(project);
+    integrity.diagnostics.extend(effects.diagnostics);
     if !integrity.is_valid() {
         return Err(DomainError::Integrity { report: integrity });
     }

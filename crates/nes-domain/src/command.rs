@@ -18,6 +18,7 @@ use crate::validation::Diagnostic;
 /// One atomic domain edit. [`DomainCommand::Batch`] applies its children as one
 /// transaction and one history item.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum DomainCommand {
     /// Set or clear the note/trigger at one pattern row.
     SetNote {
@@ -224,6 +225,7 @@ pub enum DomainCommand {
 
 /// One instrument field update.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub enum InstrumentChange {
     /// Replace the display name.
     Name(String),
@@ -239,6 +241,7 @@ pub enum InstrumentChange {
 
 /// Stable reference to an entity affected by a transaction.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[non_exhaustive]
 pub enum EntityRef {
     /// Project-wide metadata/settings.
     Project,
@@ -265,6 +268,7 @@ pub enum EntityRef {
 
 /// Result of one committed transaction.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct ChangeSet {
     /// Revision before the transaction.
     pub before_revision: u64,

@@ -6,9 +6,11 @@
 
 > **Pre-freeze implementation note (2026-12-03):** the headless prototype now
 > writes native project format **v2**. Version 2 adds optional instrument
-> `preset_metadata` and has a tested v1→v2 migration. The `.chipinst` preset
-> package is implemented at preset format v1. Neither version is frozen; the
-> normative schema below remains the proposed baseline until contract review.
+> `preset_metadata` and has a tested v1→v2 migration. Canonical v2 JSON always
+> writes the field, using `null` for no preset provenance. The `.chipinst`
+> preset package is implemented at preset format v1. Neither version is frozen;
+> the normative schema below remains the proposed baseline until contract
+> review.
 
 The earlier planning draft used `.nesstudio`/`.nesinst`, `nes-studio-*` package identifiers, and the `strict_hardware` mode value. Those names were never implemented or released; the pre-implementation format-v1 names are `.chipcomposer`/`.chipinst`, `chipcomposer-*`, and `strict_target`. If prototype data using the former draft names exists, it must be explicitly identified and migrated before format v1 is frozen; no shipped-file compatibility is implied.
 
@@ -56,15 +58,15 @@ example.chipcomposer  (ZIP)
 ```json
 {
   "format": "chipcomposer-project",
-  "format_version": 1,
-  "minimum_reader_version": 1,
+  "format_version": 2,
+  "minimum_reader_version": 2,
   "created_by": "ChipComposer 0.1.0",
   "project_file": "project.json",
   "extensions": []
 }
 ```
 
-These are pre-release format-v1 identifiers. The superseded `nes-studio-project`/`.nesstudio` and `nes-studio-instrument`/`.nesinst` names in the earlier planning draft were never released; see the migration note above.
+These are pre-release format identifiers. The superseded `nes-studio-project`/`.nesstudio` and `nes-studio-instrument`/`.nesinst` names in the earlier planning draft were never released; see the migration note above.
 
 - `format` rejects unrelated ZIP/JSON files.
 - `format_version` is an integer schema generation. Breaking structural/semantic changes increment it.
@@ -100,6 +102,22 @@ Illustrative tagged values:
 { "type": "driver_sequence" }
 ```
 
+Version 2 instrument metadata is always present in canonical JSON:
+
+```json
+"preset_metadata": null
+```
+
+or, when imported from a preset:
+
+```json
+"preset_metadata": {
+  "author": "Example",
+  "description": "Lead preset",
+  "created_with": "ChipComposer 0.1.0"
+}
+```
+
 `hardware.region` is derived from `hardware.model` (`rp2a03` = NTSC, `rp2a07` = PAL) and is not serialized as a second potentially contradictory value.
 
 ### Serde policy
@@ -118,6 +136,17 @@ Illustrative tagged values:
 1. **Breaking:** changed entity semantics, removed/renamed required fields, changed effect timing or sample encoding interpretation. Increment `format_version`, set `minimum_reader_version` to the introducing reader version, and provide a deterministic migration from older files where possible.
 2. **Additive core field:** even an optional field increments `format_version` and sets `minimum_reader_version` to the introducing reader version because unknown core fields are rejected. This prevents silent data loss. Additive namespaced `extensions` values may leave both versions unchanged when built-in playback semantics are unaffected. A package-only additive manifest field can leave `minimum_reader_version` older only through an explicit compatibility ADR and golden old-reader test.
 3. **Application-only:** UI/device/workspace changes do not change project format.
+
+### Project format v1 → v2
+
+- v1 is the first implemented project schema.
+- v2 adds the canonical nullable `Instrument.preset_metadata` field. Canonical
+  v2 JSON always serializes it, using `null` when absent.
+- A v1 document loads through a deterministic migration that inserts
+  `preset_metadata: null` for every instrument. IDs, assets, and extension data
+  are preserved. Saving then writes v2.
+- A v1 reader rejects v2 files by `minimum_reader_version` before unknown-field
+  parsing. A v2 reader accepts v1 through the migration.
 
 ### Migration pipeline
 
@@ -193,7 +222,25 @@ assets/...          # required DMC source/converted data if self-contained
 checksums.sha256
 ```
 
-A pulse/triangle/noise preset may be JSON-only inside its package. A DMC preset must either embed referenced sample assets or explicitly declare an unresolved external reference; strict import requires resolving it. Preset import allocates new project-local IDs while preserving names/tags and reports collisions.
+Preset manifest v1:
+
+```json
+{
+  "format": "chipcomposer-instrument",
+  "format_version": 1,
+  "minimum_reader_version": 1,
+  "created_by": "ChipComposer 0.1.0",
+  "instrument_file": "instrument.json",
+  "extensions": []
+}
+```
+
+Preset format v1 is the first preset schema. There is no historical preset
+migration; older or future preset versions are rejected until a real migration
+with golden fixtures exists. Preset sample reference hashes are serialized as
+lowercase SHA-256 hex strings in JSON and decoded to 32-byte values in memory.
+
+A pulse/triangle/noise preset may be JSON-only inside its package. A DMC preset must either embed referenced sample assets or explicitly declare an unresolved external reference; strict import requires resolving it. Preset import allocates new project-local IDs while preserving names/tags and reports collisions. Import also remaps embedded asset paths under `assets/samples/<new-id>/` so a preset from another project cannot collide with an existing asset path.
 
 ## 11. Application settings
 
@@ -218,8 +265,8 @@ Only `.chipcomposer` is guaranteed to reconstruct the full editable project with
 
 ## 13. Required format tests
 
-- Golden v1 package round-trip with every entity/effect/instrument kind.
-- Every migration fixture, including unknown future version and interrupted migration.
+- Golden current-format (v2) package round-trip with every entity/effect/instrument kind.
+- Every migration fixture, including v1→v2, unknown future version and interrupted migration.
 - Asset corruption, missing asset, duplicate path, ZIP bomb, traversal, oversized counts.
 - Canonical equality after load/save/load and undo across save.
 - Source/converted audio byte identity and encoder-version upgrade behavior.

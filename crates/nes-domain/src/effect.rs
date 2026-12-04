@@ -17,6 +17,7 @@ use crate::validation::{
 
 /// Operand shape accepted by one effect.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum EffectOperandKind {
     /// No operand.
     None,
@@ -46,6 +47,7 @@ impl EffectOperandKind {
 
 /// When an effect is applied by the target execution model.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum EffectTiming {
     /// Applied once when the row is reached.
     Immediate,
@@ -70,6 +72,21 @@ pub struct EffectSpec {
     pub timing: EffectTiming,
     /// Human-readable documentation summary.
     pub description: String,
+}
+
+/// Validate project integrity, one exact driver profile, and an effect registry.
+///
+/// [`crate::validate_project`] covers integrity plus driver capabilities;
+/// this function additionally applies effect operand/channel rules.
+pub fn validate_project_with_effects(
+    project: &Project,
+    target: &crate::driver::DriverProfile,
+    registry: &EffectRegistry,
+) -> ValidationReport {
+    let mut report = crate::driver::validate_project(project, target);
+    let effects = registry.validate(project);
+    report.diagnostics.extend(effects.diagnostics);
+    report
 }
 
 /// Deterministic effect registry.

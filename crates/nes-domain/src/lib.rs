@@ -37,7 +37,9 @@ pub use driver::{
     DriverLimits, DriverProfile, DriverProvider, DriverResolutionError, NoteRange,
     StaticDriverProvider, validate_against_driver, validate_project,
 };
-pub use effect::{EffectOperandKind, EffectRegistry, EffectSpec, EffectTiming};
+pub use effect::{
+    EffectOperandKind, EffectRegistry, EffectSpec, EffectTiming, validate_project_with_effects,
+};
 pub use ids::{
     ArpeggioStep, DutyIndex, FieldId, InstrumentId, MidiNote, PatternId, PeriodIndex, ProjectId,
     RowIndex, SampleId, SectionId, SongId, TickIndex,
@@ -77,6 +79,8 @@ pub use timing::{
     MAX_TIMER, NoteTimer, convert_pulse_note, convert_triangle_note, midi_note_frequency_hz,
 };
 pub use validation::{
-    AnalysisStage, Diagnostic, MAX_ORDERS_PER_SONG, MAX_PATTERN_ROWS, ProjectLocation, RuleId,
-    RuleLayer, Severity, SuppressionScope, ValidationReport, validate_integrity,
+    AnalysisStage, Diagnostic, MAX_INSTRUMENTS_PER_PROJECT, MAX_ORDERS_PER_SONG, MAX_PATTERN_ROWS,
+    MAX_PATTERNS_PER_PROJECT, MAX_SAMPLES_PER_PROJECT, MAX_SECTIONS_PER_SONG,
+    MAX_SONGS_PER_PROJECT, MAX_TOTAL_PATTERN_ROWS, ProjectLocation, RuleId, RuleLayer, Severity,
+    SuppressionScope, ValidationReport, validate_integrity,
 };

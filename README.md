@@ -18,8 +18,9 @@ GUI, sequencing/compiler, audio output, MIDI, export, noise, DMC, frame counter,
 mixer, and PCM rendering are not implemented yet. See
 `docs/13-development-roadmap.md`, `docs/implementation/phase-1-initial-foundation.md`,
 `docs/implementation/phase-1b-persistence-session.md`,
-`docs/implementation/phase-1c-domain-completion.md`, and
-`docs/implementation/phase-1d-api-format-freeze-review.md`.
+`docs/implementation/phase-1c-domain-completion.md`,
+`docs/implementation/phase-1d-api-format-freeze-review.md`, and
+`docs/implementation/phase-1e-freeze-remediation.md`.
 
 ## Verification
 
@@ -28,10 +29,12 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --locked
 cargo build --workspace --locked
+cargo deny check
 ```
 
-Core crates are headless and do not require an audio, MIDI, or GUI environment.
-The checked-in golden fixture can be regenerated explicitly with:
+CI runs the same checks in `.github/workflows/ci.yml`. Core crates are headless
+and do not require an audio, MIDI, or GUI environment. The checked-in golden
+fixture can be regenerated explicitly with:
 
 ```sh
 cargo test -p nes-domain --test golden_fixture -- --ignored regenerate_golden_fixture

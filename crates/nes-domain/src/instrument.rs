@@ -17,7 +17,10 @@ pub struct Instrument {
     /// User tags used for filtering.
     pub tags: Vec<String>,
     /// Optional metadata carried from an imported/exported preset.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    ///
+    /// Canonical format-v2 JSON always includes this field; `null` means no
+    /// preset provenance.
+    #[serde(default)]
     pub preset_metadata: Option<PresetMetadata>,
     /// Channel-family parameters.
     pub parameters: InstrumentParameters,

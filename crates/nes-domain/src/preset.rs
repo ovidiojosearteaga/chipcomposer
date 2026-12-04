@@ -17,7 +17,8 @@ use crate::persistence::{LoadSource, SaveReceipt, SaveTarget};
 use crate::project::Project;
 use crate::sample::DmcSample;
 use crate::validation::{
-    AnalysisStage, Diagnostic, RuleId, RuleLayer, Severity, ValidationReport, validate_sample,
+    AnalysisStage, Diagnostic, MAX_SAMPLES_PER_PROJECT, RuleId, RuleLayer, Severity,
+    ValidationReport, validate_sample,
 };
 
 /// An independent instrument preset.
@@ -44,6 +45,7 @@ pub struct PresetPackage {
 /// Sample material carried by a preset.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum PresetSampleAsset {
     /// Fully embedded sample metadata and package assets.
     Embedded(DmcSample),
@@ -82,6 +84,8 @@ pub struct PresetImportResult {
     pub instrument: InstrumentId,
     /// Preset-local → project-local sample mappings.
     pub sample_id_map: Vec<(SampleId, SampleId)>,
+    /// Preset package asset path → new project asset path mappings.
+    pub asset_path_map: Vec<(String, String)>,
     /// Non-blocking preset diagnostics.
     pub warnings: Vec<Diagnostic>,
 }
@@ -248,6 +252,17 @@ pub fn validate_preset(preset: &PresetPackage) -> ValidationReport {
 
     let mut sample_ids = BTreeSet::new();
     let mut folded_paths = BTreeSet::new();
+    if preset.sample_assets.len() > MAX_SAMPLES_PER_PROJECT {
+        push_preset(
+            &mut diagnostics,
+            "PRESET-SAMPLE-LIMIT",
+            Severity::Error,
+            format!(
+                "preset has {} samples; maximum is {MAX_SAMPLES_PER_PROJECT}",
+                preset.sample_assets.len()
+            ),
+        );
+    }
     for asset in &preset.sample_assets {
         match asset {
             PresetSampleAsset::Embedded(sample) => {
@@ -317,12 +332,26 @@ pub fn import_preset_into(
     let warnings = report.warnings().cloned().collect();
 
     let mut sample_id_map = BTreeMap::new();
+    let mut asset_path_map = Vec::new();
     for asset in &preset.sample_assets {
         match asset {
             PresetSampleAsset::Embedded(sample) => {
                 let new_id = SampleId(allocate_id(project)?);
                 let mut embedded = sample.clone();
                 embedded.id = new_id;
+
+                let new_source = remapped_source_path(new_id, sample);
+                asset_path_map.push((sample.source.path.clone(), new_source.clone()));
+                embedded.source.path = new_source;
+                for variant in &sample.variants {
+                    let new_path = remapped_variant_path(new_id, variant.conversion.region);
+                    asset_path_map.push((variant.converted.path.clone(), new_path.clone()));
+                }
+                for variant in &mut embedded.variants {
+                    variant.converted.path =
+                        remapped_variant_path(new_id, variant.conversion.region);
+                }
+
                 sample_id_map.insert(sample.id, new_id);
                 project.samples.push(embedded);
             }
@@ -383,8 +412,29 @@ pub fn import_preset_into(
     Ok(PresetImportResult {
         instrument: instrument_id,
         sample_id_map: sample_id_map.into_iter().collect(),
+        asset_path_map,
         warnings,
     })
+}
+
+fn remapped_source_path(new_id: SampleId, sample: &DmcSample) -> String {
+    let extension = std::path::Path::new(&sample.source.path)
+        .extension()
+        .and_then(std::ffi::OsStr::to_str)
+        .map(|extension| format!(".{extension}"))
+        .or_else(|| {
+            if sample.source.format.is_empty() {
+                None
+            } else {
+                Some(format!(".{}", sample.source.format))
+            }
+        })
+        .unwrap_or_default();
+    format!("assets/samples/{}/source{extension}", new_id.0)
+}
+
+fn remapped_variant_path(new_id: SampleId, region: nes_hardware::Region) -> String {
+    format!("assets/samples/{}/{}.dmc", new_id.0, region.as_str())
 }
 
 fn allocate_id(project: &mut Project) -> Result<u32, PresetError> {

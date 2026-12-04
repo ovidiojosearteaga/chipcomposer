@@ -3,6 +3,13 @@
 **Status:** proposed logical schema  
 **Notation:** Rust snippets are interface sketches, not implementation. `Vec`, `String`, and numeric constraints describe ownership and serialization; implementation may use validated newtypes without changing semantics.
 
+> **Pre-freeze implementation note (2026-12-03):** the headless implementation
+> currently uses project format v2 and adds optional instrument
+> `preset_metadata`, expanded create/delete/volume commands, and independent
+> `DuplicatePattern` content. `EffectTiming` is structural metadata for
+> validation/display; execution/tick descriptors remain `nes-engine` policy.
+> The sketches below remain the proposed baseline and are not frozen.
+
 ## 1. Design rules
 
 - Stable typed IDs connect entities; array positions are never permanent references.
@@ -11,6 +18,7 @@
 - Musical events are row/tick based. Piano-roll note spans are derived by pairing note-ons with cuts/retrigger/order boundaries.
 - Hardware profiles describe the APU/region; driver profiles describe runtime capabilities. Neither is inferred from the other.
 - Project validation is deterministic and independent of whether an audio device is open.
+- Entity fields are public for serialization and read-only inspection; document mutation goes through `ProjectSession` commands, not direct field writes.
 
 ## 2. Entity relationship diagram
 
@@ -250,6 +258,11 @@ pub enum EffectOperand {
 
 The registry—not an open-ended match in the GUI—defines applicability, encoding, timing, and driver support. Registry keys are strings in files to permit graceful unknown-effect diagnostics. Built-in IDs are stable and namespaced; project-specific extensions use `x.<namespace>.<name>` and are rejected by strict drivers that do not implement them.
 
+**Boundary note:** the implementation's `EffectTiming` value is a structural
+classification used for validation/display. It is not an engine execution
+descriptor; tick scheduling and effect execution semantics remain owned by
+`nes-engine`.
+
 Effects are ordered within a row by the stored `column` index. Rows are validated so effect columns are unique and sorted; duplicate columns are integrity errors rather than relying on incidental `Vec` order. `DomainCommand::SetEffect` must use the same column as a supplied `EffectEvent` (or the transaction is rejected), preventing command/event disagreement. Multiple writes to the same register/state on one tick follow documented compiler column ordering and generate a warning if musically ambiguous.
 
 ## 8. Instruments
@@ -259,9 +272,16 @@ pub struct Instrument {
     pub id: InstrumentId,
     pub name: String,
     pub tags: Vec<String>,
+    pub preset_metadata: Option<PresetMetadata>, // format v2
     pub parameters: InstrumentParameters,
     pub sequences: InstrumentSequences,
     pub extensions: Extensions,
+}
+
+pub struct PresetMetadata {
+    pub author: String,
+    pub description: String,
+    pub created_with: String,
 }
 
 pub enum InstrumentParameters {
@@ -421,6 +441,10 @@ pub struct ValidationPreferences {
 }
 ```
 
+**Pre-freeze implementation status:** the current project format stores only
+`ExportConfiguration.driver`. NSF/game/render/MIDI option groups are deferred;
+adding them later requires the documented format-version review.
+
 A `DriverProfile` is resolved from a versioned registry, not serialized as trusted capabilities supplied by a project file. Custom drivers require a signed/trusted local registration decision or explicit user approval; loading a project never installs executable code.
 
 ## 11. Validation model
@@ -522,6 +546,16 @@ pub enum DomainCommand {
 ```
 
 `Batch` is atomic and one history item. The real command set also covers songs, sections, timing, loops, settings, and sample layout. Command application returns changed entity IDs and diagnostics. History stores inverse commands or before/after patches with bounded memory; large sample bytes are content-addressed rather than duplicated per undo step.
+
+### Implemented command deltas (pre-freeze)
+
+The prototype adds `SetVolume`, create/delete commands for songs, sections,
+order rows, patterns, and samples, and preset import. `DuplicatePattern` is
+implemented as `DuplicatePattern { source }` and always creates independent
+pattern content; the earlier `deep` flag sketch is not implemented. Public
+command/change enums are `#[non_exhaustive]` so additive variants remain
+possible. These deltas require the Phase 1 freeze review decision recorded in
+`docs/implementation/phase-1d-api-format-freeze-review.md`.
 
 ## 13. Domain invariants for implementation tests
 

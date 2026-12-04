@@ -6,6 +6,10 @@ project/preset-format freeze.
 **Status:** **Review complete. Freeze NOT granted.** No schema, API, ADR, or
 specification is marked frozen or approved by this document.
 
+> **Remediation update (Phase 1E):** the actionable blockers were addressed in
+> [phase-1e-freeze-remediation.md](phase-1e-freeze-remediation.md). The freeze
+> remains ungranted pending the owner decisions in §6.
+
 ## 1. Review basis
 
 Reviewed at commits `d610a9b` (Phase 1B) and `d6f7171` (Phase 1C):

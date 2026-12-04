@@ -22,7 +22,7 @@ hex = "0.4"
 tempfile = "3.27"
 proptest = "1.9"
 
-nes-hardware = { path = "crates/nes-hardware" }
+nes-hardware = { version = "0.1.0", path = "crates/nes-hardware" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

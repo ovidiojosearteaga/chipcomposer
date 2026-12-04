@@ -261,6 +261,8 @@ Versioned descriptors prevent five editors and exporters from implementing confl
 
 A `DriverProfile` declares refresh/custom-timing support, RAM/ROM/zero-page use, maximum songs/instruments/orders/patterns, DMC banking/layout, effect support, and initialization/play ABI. Domain validation consumes a profile reference for static checks; engine compilation consumes the same profile plus execution descriptors; export consumes it for target encoding. Hardware diagnostics remain independent. No registry type is defined in the GUI or made export-dependent, so the dependency direction remains acyclic.
 
+The implementation's `EffectTiming`/`EffectOperandKind` registry fields are structural metadata for validation and display only. They do not define tick execution; `EffectExecutionDescriptor` remains engine-owned.
+
 ## 8. Mocking and parallel development
 
 - `PlaybackController` has an in-memory mock with scripted positions/events and no CPAL dependency.

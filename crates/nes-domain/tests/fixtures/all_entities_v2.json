@@ -474,6 +474,7 @@
       "tags": [
         "bass"
       ],
+      "preset_metadata": null,
       "parameters": {
         "type": "triangle",
         "instrument": {
@@ -500,6 +501,7 @@
       "tags": [
         "percussion"
       ],
+      "preset_metadata": null,
       "parameters": {
         "type": "noise",
         "instrument": {
@@ -532,6 +534,7 @@
       "tags": [
         "percussion"
       ],
+      "preset_metadata": null,
       "parameters": {
         "type": "dmc",
         "instrument": {
@@ -552,6 +555,7 @@
       "id": 44,
       "name": "Pulse Sequence",
       "tags": [],
+      "preset_metadata": null,
       "parameters": {
         "type": "pulse",
         "instrument": {

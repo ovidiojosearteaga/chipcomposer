@@ -67,6 +67,8 @@ impl PresetCodec {
         }
 
         let instrument_json = serde_json::to_vec_pretty(preset)?;
+        let preset_value = serde_json::to_value(preset)?;
+        package::validate_json_value(&preset_value)?;
         let referenced = referenced_assets(preset)?;
         let mut checksums = BTreeMap::new();
         checksums.insert(
@@ -170,7 +172,9 @@ impl PresetCodec {
                 .ok_or_else(|| PresetError::MissingEntry {
                     path: INSTRUMENT_FILE.to_owned(),
                 })?;
-        let preset: PresetPackage = serde_json::from_slice(instrument_bytes)?;
+        let instrument_value: serde_json::Value = serde_json::from_slice(instrument_bytes)?;
+        package::validate_json_value(&instrument_value)?;
+        let preset: PresetPackage = serde_json::from_value(instrument_value)?;
         let checksums =
             package::parse_checksums(entries.get(CHECKSUMS_FILE).ok_or_else(|| {
                 PresetError::MissingEntry {
@@ -478,13 +482,15 @@ mod tests {
     use nes_hardware::Channel;
 
     use super::{MemoryPresetStore, PresetCodec};
-    use crate::ids::DutyIndex;
+    use crate::ids::{DutyIndex, SampleId};
     use crate::instrument::{
         InstrumentParameters, InstrumentSequences, LengthPolicy, PresetMetadata, PulseInstrument,
         PulseVolumeMode,
     };
     use crate::persistence::{LoadSource, SaveTarget};
-    use crate::preset::{PresetPackage, PresetStore as _};
+    use crate::preset::{
+        PresetError, PresetPackage, PresetSampleAsset, PresetSampleReference, PresetStore as _,
+    };
 
     fn pulse_preset() -> PresetPackage {
         PresetPackage {
@@ -563,5 +569,38 @@ mod tests {
         let package = store.package_bytes().unwrap().to_vec();
         let loaded = store.load(LoadSource::Bytes(package)).unwrap();
         assert_eq!(loaded.preset, preset);
+    }
+
+    #[test]
+    fn preset_asset_path_traversal_is_rejected() {
+        let mut codec = PresetCodec::new();
+        assert!(matches!(
+            codec.insert_asset("../evil.dmc", vec![0]),
+            Err(PresetError::UnsafeAssetPath { .. })
+        ));
+    }
+
+    #[test]
+    fn oversized_preset_sample_list_is_rejected() {
+        let mut preset = pulse_preset();
+        preset.sample_assets = (0..=crate::validation::MAX_SAMPLES_PER_PROJECT)
+            .map(|index| {
+                PresetSampleAsset::Unresolved(PresetSampleReference {
+                    preset_local_id: SampleId(index as u32),
+                    name: format!("sample {index}"),
+                    source_sha256: None,
+                    converted_sha256: None,
+                })
+            })
+            .collect();
+        let codec = PresetCodec::new();
+        match codec.encode(&preset) {
+            Err(PresetError::InvalidPreset { report }) => assert!(
+                report
+                    .errors()
+                    .any(|d| { d.rule_id.0 == "PRESET-SAMPLE-LIMIT" })
+            ),
+            other => panic!("expected a preset sample-limit rejection, got {other:?}"),
+        }
     }
 }

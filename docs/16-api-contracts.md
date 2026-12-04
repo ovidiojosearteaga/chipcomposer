@@ -11,6 +11,8 @@
 - Real-time entry points are explicitly marked and have allocation/complexity guarantees.
 - Offline functions receive all inputs explicitly; no global project, clock, or device singleton.
 - Semantic versions apply to public Rust APIs during development; project format and driver ABI versions are separate.
+- Public entity fields are serialization/read surface; mutations go through `ProjectSession` commands.
+- Public command/change/error enums expected to grow are `#[non_exhaustive]`; consumers must include wildcard handling.
 
 ## 2. Hardware contract (`nes-hardware`)
 
@@ -56,10 +58,22 @@ pub struct ChangeSet {
 
 pub fn validate_project(project: &Project, target: &DriverProfile) -> ValidationReport;
 
+pub fn validate_project_with_effects(
+    project: &Project,
+    target: &DriverProfile,
+    registry: &EffectRegistry,
+) -> ValidationReport;
+
 pub trait DriverProvider: Send + Sync {
     fn resolve(&self, driver: &DriverRef) -> Result<DriverProfile, DriverResolutionError>;
 }
 ```
+
+`validate_project` covers document integrity and driver capability. Effect
+operand/channel rules require `validate_project_with_effects` with the active
+`EffectRegistry`. In the implementation, `DomainSession` applies the registry
+during every transaction. `EffectTiming` is a structural validation/display
+classification; tick execution descriptors remain engine-owned.
 
 ### Transaction semantics
 
@@ -85,14 +99,19 @@ pub struct LoadedProject {
 }
 ```
 
-File-backed implementation runs on a background job. An in-memory implementation supports GUI/domain tests. Load is all-or-nothing and save is atomic as specified in [Project Format](08-project-format.md).
+File-backed implementation runs on a background job. An in-memory implementation supports GUI/domain tests. Load is all-or-nothing and save is atomic as specified in [Project Format](08-project-format.md). `ProjectCodec` and `PresetCodec` are provisional implementation types; `ProjectStore`/`PresetStore` are the intended consumer boundary pending the Phase 1 freeze decision.
 
 ### Instrument preset persistence
 
 ```rust
 pub trait PresetStore {
-    fn load(&mut self, source: LoadSource) -> Result<PresetPackage, PresetError>;
+    fn load(&mut self, source: LoadSource) -> Result<LoadedPreset, PresetError>;
     fn save(&mut self, preset: &PresetPackage, target: SaveTarget) -> Result<SaveReceipt, PresetError>;
+}
+
+pub struct LoadedPreset {
+    pub preset: PresetPackage,
+    pub warnings: Vec<Diagnostic>,
 }
 
 pub struct PresetPackage {
@@ -103,6 +122,12 @@ pub struct PresetPackage {
     pub parameters: InstrumentParameters,
     pub sequences: InstrumentSequences,
     pub sample_assets: Vec<PresetSampleAsset>,
+}
+
+pub struct PresetMetadata {
+    pub author: String,
+    pub description: String,
+    pub created_with: String,
 }
 
 pub enum PresetSampleAsset {
@@ -120,11 +145,12 @@ pub struct PresetSampleReference {
 pub struct PresetImportResult {
     pub instrument: InstrumentId,
     pub sample_id_map: Vec<(SampleId, SampleId)>, // preset-local → newly allocated project ID
+    pub asset_path_map: Vec<(String, String)>,    // package asset path → new project asset path
     pub warnings: Vec<Diagnostic>,
 }
 ```
 
-Preset decode validates format/minimum-reader versions, name/tags/channel/metadata and asset hashes without mutating the open project. Import is one domain transaction that allocates new project-local instrument/sample IDs, remaps DMC references, and returns the ID map/unresolved-asset diagnostics. Self-contained DMC presets include source+converted assets. `Unresolved` records the preset-local ID and available content hashes explicitly; the user must map it to a verified existing sample or approve an imported replacement before commit. Every `DmcInstrument.sample` reference is remapped through the returned ID map, and an unresolved reference can never silently point at an unrelated project sample.
+Preset decode validates format/minimum-reader versions, name/tags/channel/metadata and asset hashes without mutating the open project. Import is one domain transaction that allocates new project-local instrument/sample IDs, remaps DMC references, remaps embedded asset paths under the new sample ID, and returns the ID/path maps plus unresolved-asset diagnostics. Self-contained DMC presets include source+converted assets. `Unresolved` records the preset-local ID and available content hashes explicitly; the user must map it to a verified existing sample or approve an imported replacement before commit. Every `DmcInstrument.sample` reference is remapped through the returned ID map, and an unresolved reference can never silently point at an unrelated project sample.
 
 ## 4. APU register/cycle contract (`nes-apu`)
 
@@ -499,8 +525,8 @@ pub enum ExportTarget {
 }
 
 pub enum ExportSourceFormat {
-    NesStudioProject { format_version: u32 },
-    NesStudioInstrumentPreset { format_version: u32 },
+    ChipComposerProject { format_version: u32 },
+    ChipComposerInstrumentPreset { format_version: u32 },
 }
 
 pub struct ExportManifest {
