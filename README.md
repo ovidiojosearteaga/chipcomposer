@@ -17,10 +17,11 @@ This repository currently contains headless implementation increments:
   rendering.
 - `nes-engine` — immutable manual register-log timelines, a canonical
   project→timeline compiler for the initial strict subset, bounded transport
-  commands, offline rendering, prepared real-time contexts, and a mockable
-  playback controller.
-- `nes-audio-output` — isolated CPAL adapter with bounded mono-to-device format
-  conversion and a fixed command queue.
+  commands, offline rendering, prepared real-time contexts, checkpoints, and
+  mock/real playback controller contracts.
+- `nes-audio-output` — isolated CPAL stream adapter and CPAL-backed controller
+  with bounded mono-to-device conversion, command/replacement queues, and
+  off-callback context reclamation.
 
 GUI, complete domain compilation (macros/target-driver parity/checkpoint seek),
 MIDI, and export are not implemented yet. See `docs/13-development-roadmap.md`,
