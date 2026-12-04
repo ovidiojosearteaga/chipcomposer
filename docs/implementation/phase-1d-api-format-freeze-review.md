@@ -23,17 +23,21 @@ Dependency direction was checked with `cargo tree`: `nes-domain` depends on
 GUI/APU/audio-device/MIDI/export dependency, and no GUI type appears in a domain
 public API.
 
+An independent read-only Rust Architect review was also performed. Its profile
+denied access to `crates/**`, `Cargo.toml`, and `Cargo.lock`, so its findings are
+document/report-based. The lead review inspected the source and ran the checks in
+§9; source-level freeze certification still needs an agent/human with full read
+access.
+
 ## 2. Verdict
 
 **NOT READY for a full Phase 1 public-API/project-format freeze.**
 
-**CONDITIONALLY READY for a scoped freeze** of the stable project entity
-structure, project format v2, the v1→v2 migration, and the persistence store
-traits, provided the normative documentation and the decisions in §6 are
-resolved first.
-
-The blockers are mostly contract/documentation/security-evidence gaps, not
-compilation defects. All current checks pass (§9).
+**CONDITIONALLY READY to begin freeze remediation.** A scoped freeze may be
+considered only after the normative documentation, governance/Phase 0 sequencing,
+and the decisions in §6 are resolved. The blockers are mostly
+contract/documentation/security-evidence gaps, not compilation defects. All
+current checks pass (§9).
 
 ## 3. What is ready
 
@@ -201,6 +205,47 @@ These were previously recorded as prototype-only dependencies.
 **Why it blocks:** the project cannot call the workspace a frozen baseline or
 release gate without dependency/license approval.
 
+### B13 — Recorded "do not freeze" decisions conflict with Phase 1 acceptance
+
+`docs/implementation/README.md` currently says not to freeze format v2 or the
+diagnostic schema, while `docs/13-development-roadmap.md` line 73 makes a frozen
+public API/JSON schema a Phase 1 acceptance criterion. Both statements cannot
+govern at once.
+
+**Why it blocks:** the owner must explicitly supersede the recorded decision or
+defer the acceptance criterion. An agent must not silently resolve this conflict.
+
+### B14 — Phase 0 sequencing gate is unresolved
+
+`docs/13-development-roadmap.md` §2 places project-format, effect-registry, and
+driver-profile/ABI freeze in Phase 0. Phase 0 exit approval and those contract
+freeze items are still open.
+
+**Why it blocks:** a Phase 1D freeze signed now would pre-empt or bypass the
+Phase 0 sequencing gate unless the owner explicitly authorizes that order.
+
+### B15 — `EffectTiming` ownership is ambiguous
+
+`docs/06-system-architecture.md` assigns domain effect structural data to
+`nes-domain` and effect execution/tick descriptors to `nes-engine`.
+`docs/07-domain-model.md` says the registry defines effect timing, and Phase 1C
+added `EffectTiming` in `nes-domain`.
+
+**Why it blocks:** if `EffectTiming` carries execution semantics, the domain
+registry duplicates an engine-owned descriptor and creates a boundary conflict.
+The owner/architect must decide whether it is structural metadata or engine
+execution data before the effect registry is frozen.
+
+### B16 — Stale contract names remain in `docs/16`
+
+`docs/16-api-contracts.md` still names `ExportSourceFormat::NesStudioProject`
+and `NesStudioInstrumentPreset`, while `docs/08-project-format.md` records that
+the `nes-studio-*` names were never released and that ChipComposer names are
+authoritative.
+
+**Why it blocks:** a frozen contract set cannot retain superseded identifiers
+without an explicit compatibility/migration rule.
+
 ## 5. Non-blocking findings
 
 1. `ProjectSession` (`session.rs:82`) matches the documented trait, but the
@@ -226,6 +271,15 @@ release gate without dependency/license approval.
    Document canonical equality versus revision equality if consumers rely on it.
 10. Package content hashes are semantic and do not include ZIP metadata; this is
     correct per `docs/08`, but must remain documented as the identity contract.
+11. Project samples store SHA-256 as lowercase hex strings; preset sample
+    references expose `Option<[u8; 32]>` and serialize as hex. The normative docs
+    should state the canonical JSON representation and normalization rule.
+12. Preset format v1 has no migration history. Document explicitly that v1 is the
+    first schema, older versions are rejected, and future versions are rejected
+    until a real migration exists.
+13. The independent architect review could not read `crates/**` or manifests. Its
+    verdict is document/report-based; source-level certification still depends on
+    a full-read-access review or the lead evidence in §9.
 
 ## 6. Owner decisions required
 
@@ -261,10 +315,22 @@ The following are **not decided by this review**:
     scope, crash-durability tests, and the arbitrary-project property test.
 13. **Dependency/license/CI gate:** approve or reject the provisional dependency
     set and require CI/`cargo deny` before baseline.
+14. **Governance/Phase 0 sequencing:** explicitly resolve the "do not freeze"
+    implementation decision versus the Phase 1 acceptance criterion, and decide
+    whether a Phase 1D freeze may precede Phase 0 exit.
+15. **Effect-timing ownership:** decide whether `EffectTiming` is structural
+    metadata in `nes-domain` or execution semantics owned by `nes-engine`, and
+    reconcile `docs/06`/`docs/07` accordingly.
+16. **Hash encoding:** specify canonical project/preset SHA-256 JSON encoding and
+    normalization.
+17. **Preset v1 policy:** approve the first-schema/no-migration policy and future
+    version rejection behavior.
+18. **Stale names:** approve the `NesStudio*` → `ChipComposer` contract-name
+    cleanup in `docs/16` before any freeze statement.
 
 ## 7. Recommended freeze strategy
 
-**Recommended: a scoped freeze after decisions 1–5, 9–12.**
+**Recommended: a scoped freeze after decisions 1–5, 9–12, and 14–18.**
 
 Freeze:
 - typed IDs and canonical project entities (with docs updated to v2);
@@ -299,6 +365,10 @@ Keep provisional:
 10. Add preset package resource/corruption tests.
 11. Add CI (`fmt`, Clippy, tests, docs) and a dependency/license/advisory gate.
 12. Re-run the full verification suite and record the exact commit/fixtures.
+13. Resolve the governance conflict and Phase 0 sequencing decision explicitly.
+14. Record the effect-timing ownership decision and reconcile `docs/06`/`docs/07`.
+15. Specify canonical hash encoding and preset v1 no-migration policy.
+16. Clean up stale `NesStudio*` contract names in `docs/16`.
 
 ## 9. Verification evidence at review time
 
@@ -314,10 +384,16 @@ Keep provisional:
 No GUI, device, MIDI, export, external emulator/ROM, crash-durability,
 fuzz, `cargo deny`, or license audit was run.
 
+The independent Rust Architect review was read-only and document/report-based;
+its profile denied `crates/**` and manifest access. The source inspection and
+command evidence above are the lead review's, not the independent profile's.
+
 ## 10. Conclusion
 
 The Phase 1 implementation is a coherent headless prototype and is close to a
 scoped freeze. A full Phase 1 public-API/JSON freeze is **not** justified yet:
-the diagnostic schema, driver/effect contracts, command growth policy, preset
-store/import contract, export configuration completeness, and security evidence
-still need owner decisions. No freeze is granted by this review.
+the governance/Phase 0 sequencing conflict, diagnostic schema, driver/effect
+contracts (including effect-timing ownership), command growth policy, preset
+store/import contract, export configuration completeness, stale contract names,
+and security evidence still need owner decisions. No freeze is granted by this
+review.

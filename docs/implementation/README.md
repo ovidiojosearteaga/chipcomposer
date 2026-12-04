@@ -32,11 +32,12 @@ for imported preset metadata. The native format is now v2 in the prototype but
 remains pre-freeze.
 
 Phase 1D reviewed the public API and formats. The review verdict is **NOT READY
-for a full Phase 1 freeze**; a scoped freeze is conditionally possible after the
-owner decisions in the Phase 1D report. The main blockers are the partial
-diagnostic schema, incomplete driver/effect contracts, undefined command growth
-policy, preset store/import contract details, incomplete export configuration,
-and missing security/fuzz/license gates.
+for a full Phase 1 freeze**. A scoped freeze may be considered after the owner
+decisions in the Phase 1D report. The main blockers are the governance/Phase 0
+sequencing conflict, the partial diagnostic schema, incomplete driver/effect
+contracts (including effect-timing ownership), undefined command growth policy,
+preset store/import contract details, incomplete export configuration, stale
+contract names, and missing security/fuzz/license gates.
 
 ## Recorded decisions (2026-12-03)
 
