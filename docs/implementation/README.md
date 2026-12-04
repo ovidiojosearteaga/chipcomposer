@@ -9,6 +9,7 @@ not a substitute for the numbered specifications or ADRs.
 |---|---|---|
 | Initial foundation: Domain Walking Skeleton + pulse/triangle APU trace skeleton | **Complete for the declared prototype scope** (pre-gate) | [phase-1-initial-foundation.md](phase-1-initial-foundation.md) |
 | Phase 1B: Persistence boundary + transactional domain session | **Complete for the declared prototype scope** (pre-gate) | [phase-1b-persistence-session.md](phase-1b-persistence-session.md) |
+| Phase 1C: Presets, effect registry, note/timer conversion, format v2 migration, remaining commands | **Complete for the declared prototype scope** (pre-gate) | [phase-1c-domain-completion.md](phase-1c-domain-completion.md) |
 
 The initial foundation is complete as a headless prototype: the workspace builds,
 the domain round-trips a five-channel project through the native package, the
@@ -23,6 +24,12 @@ driver-capability transactions, a sequential migration pipeline, an all-entity
 golden fixture, and a public-consumer round-trip test. It still does not freeze
 project format v1 or approve a production driver/APU.
 
+Phase 1C adds `.chipinst` preset packages and import, note/timer conversion,
+the effect registry and driver effect-support rules, the remaining core
+song/section/pattern/sample commands, and a real project format v1→v2 migration
+for imported preset metadata. The native format is now v2 in the prototype but
+remains pre-freeze.
+
 ## Recorded decisions (2026-12-03)
 
 These are implementation-direction decisions, not ADR approvals or Phase 0
@@ -33,11 +40,15 @@ exit approval.
 | Milestone status | The initial foundation and Phase 1B are **pre-gate prototypes**, not an approved baseline. Phase 0 approval remains open. |
 | APU strategy | The fresh Rust `nes-apu` remains a **trace/fallback skeleton**. ADR-006 and any production APU selection remain open. |
 | Persistence boundary | `ProjectStore` is the consumer boundary, with memory and file stores implemented. `ProjectCodec` remains public but provisional. |
+| Preset boundary | `PresetStore`/`PresetCodec` implement `.chipinst` memory/file packages. Preset import is a concrete `DomainSession` transaction that allocates IDs and remaps samples. |
+| Project format | The prototype writes format v2. v1→v2 adds optional instrument `preset_metadata`; the migration and golden fixture are tested. The format remains pre-freeze. |
+| Effect registry | `EffectRegistry` defines effect metadata; driver profiles list supported effect IDs. Built-in entries cover only specification examples and remain provisional. |
+| Note/timer conversion | Equal-tempered MIDI-note conversion uses the exact region clock and a documented provisional rounding policy. |
 | Session history | Undo/redo uses a bounded snapshot stack (default 256 entries) as a provisional implementation. Sample bytes stay outside the project document. |
 | Driver profile | `DriverProfile` is an injected, minimal, provisional capability description. No FamiStudio profile is approved. |
-| Command surface | Only commands with clear documented semantics are implemented. Song/section/order add-remove, pattern duplication/import, samples, and volume commands remain deferred. |
-| Migration chain | The built-in chain is empty because format v1 is the first implemented schema. The pipeline and failures are tested; real historical steps require golden before/after fixtures. |
-| Project-format freeze | Do **not** freeze v1 yet. The all-entity fixture is a regression artifact, not schema approval. |
+| Command surface | Core song/section/order/pattern/sample commands and preset import are implemented. Section/order reordering, advanced selection/paste operations, and broader metadata editing remain deferred. |
+| Migration chain | Format v1→v2 is implemented and fixture-tested. Preset format v1 is the first preset schema and has no historical migration yet. |
+| Project-format freeze | Do **not** freeze v2 yet. The all-entity fixture is a regression artifact, not schema approval. |
 | Diagnostic schema | Keep the current `Diagnostic` subset provisional; expand it during later validation work. Do not freeze it for GUI/engine/export consumers. |
 | Dependency/license posture | Accept the provisional dependency set for the prototype. Run `cargo deny`/license/advisory review before calling the workspace a baseline or releasing. |
 | External APU conformance | The hand-authored reference trace is accepted for this skeleton. External ROM/emulator conformance remains future work; no hardware-conformance claim. |
@@ -47,18 +58,20 @@ exit approval.
 
 1. Phase 0 exit approval and formal baseline authorization.
 2. ADR-006 production APU selection (TetaNES reuse, fresh Rust, or another path).
-3. Project-format v1 freeze after migrations/presets and contract review.
+3. Project-format v2 freeze after contract review; v1→v2 migration and the golden fixture are implemented but do not authorize the freeze.
 4. Driver-profile/ABI approval and FamiStudio source/binary/license decisions.
 5. Dependency/license/advisory acceptance before baseline or release.
 6. External APU trace/ROM conformance before any hardware-accuracy claim.
 7. Project-owner approval of shared ADRs/contracts where the documents still mark them proposed or provisional.
+8. Preset/effect registry schema freeze and final effect-ID/driver-mapping review.
 
 ## Next milestone
 
-**Phase 1C — close the remaining Phase 1 domain acceptance surface.** Proposed
-scope: the `.chipinst` instrument preset package, timer/note conversion using
-`nes-hardware` with NTSC/PAL tests, the effect/driver capability registry and
-static-rule expansion, the remaining song/section/pattern/sample commands, and a
-final contract/fixture review before any format freeze. The APU frame-counter
-and noise increment may proceed in parallel, but Phase 2 cannot exit until
-ADR-006 and the external conformance gates are resolved.
+**Phase 2A — APU noise channel and frame counter.** Proposed scope: noise
+LFSR/tables/modes, `$4017` frame counter and quarter/half-frame sequencing,
+region tables, trace fixtures, and the beginning of the pinned digital
+conformance corpus. This remains a trace/fallback APU until ADR-006 is resolved.
+
+A contract/freeze review for the Phase 1 public API, format v2, and provisional
+effect/driver profiles remains an approval gate and should run alongside or
+before consumers depend on those surfaces.

@@ -4,6 +4,12 @@
 **Recommended extension:** `.chipcomposer` for projects, `.chipinst` for instrument presets  
 **Primary technologies:** Rust, Serde, JSON, ZIP container, SHA-256 asset hashes; TOML only for application configuration.
 
+> **Pre-freeze implementation note (2026-12-03):** the headless prototype now
+> writes native project format **v2**. Version 2 adds optional instrument
+> `preset_metadata` and has a tested v1→v2 migration. The `.chipinst` preset
+> package is implemented at preset format v1. Neither version is frozen; the
+> normative schema below remains the proposed baseline until contract review.
+
 The earlier planning draft used `.nesstudio`/`.nesinst`, `nes-studio-*` package identifiers, and the `strict_hardware` mode value. Those names were never implemented or released; the pre-implementation format-v1 names are `.chipcomposer`/`.chipinst`, `chipcomposer-*`, and `strict_target`. If prototype data using the former draft names exists, it must be explicitly identified and migrated before format v1 is frozen; no shipped-file compatibility is implied.
 
 ## 1. Requirements and decision

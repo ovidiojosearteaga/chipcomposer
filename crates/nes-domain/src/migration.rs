@@ -13,7 +13,7 @@
 use serde_json::Value;
 
 /// Oldest format version understood by this reader.
-pub const CURRENT_FORMAT_VERSION: u32 = 1;
+pub const CURRENT_FORMAT_VERSION: u32 = 2;
 
 /// Record of a successful migration.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,11 +67,33 @@ pub(crate) struct MigrationStep {
 
 /// Return the built-in migration chain.
 ///
-/// This is intentionally empty for format version 1. Do not add an invented
-/// historical schema here; add the step only when a real released schema must
-/// be migrated.
+/// Format version 1 is the only historical schema. Version 2 adds optional
+/// instrument preset provenance metadata; the step materializes the explicit
+/// `null` default so the migration is deterministic before the current structs
+/// parse the document.
 pub(crate) fn builtin_steps() -> &'static [MigrationStep] {
-    &[]
+    static STEPS: [MigrationStep; 1] = [MigrationStep {
+        from_version: 1,
+        to_version: 2,
+        apply: migrate_v1_to_v2,
+    }];
+    &STEPS
+}
+
+fn migrate_v1_to_v2(mut value: Value) -> Result<Value, String> {
+    let instruments = value
+        .get_mut("instruments")
+        .and_then(Value::as_array_mut)
+        .ok_or_else(|| "version 1 document has no instruments array".to_owned())?;
+    for instrument in instruments {
+        let object = instrument
+            .as_object_mut()
+            .ok_or_else(|| "version 1 instrument is not an object".to_owned())?;
+        object
+            .entry("preset_metadata".to_owned())
+            .or_insert(Value::Null);
+    }
+    Ok(value)
 }
 
 /// Apply the built-in migration chain to a decoded project document.
@@ -135,7 +157,7 @@ pub(crate) fn apply_migration_steps(
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     use super::{
         MigrationError, MigrationStep, apply_migration_steps, builtin_steps, migrate_value,
@@ -157,10 +179,53 @@ mod tests {
 
     #[test]
     fn builtin_chain_accepts_current_version_without_a_report() {
-        let (value, report) = migrate_value(json!({ "version": 1 }), 1, 1).unwrap();
-        assert_eq!(value, json!({ "version": 1 }));
+        let (value, report) = migrate_value(json!({ "version": 2 }), 2, 2).unwrap();
+        assert_eq!(value, json!({ "version": 2 }));
         assert!(report.is_none());
-        assert!(builtin_steps().is_empty());
+        assert_eq!(builtin_steps().len(), 1);
+    }
+
+    #[test]
+    fn version_one_documents_gain_explicit_preset_metadata_default() {
+        let (value, report) = migrate_value(
+            json!({
+                "instruments": [
+                    { "id": 10 },
+                    { "id": 11, "preset_metadata": { "author": "a" } }
+                ]
+            }),
+            1,
+            2,
+        )
+        .unwrap();
+        assert_eq!(value["instruments"][0]["preset_metadata"], Value::Null);
+        assert_eq!(
+            value["instruments"][1]["preset_metadata"]["author"],
+            json!("a")
+        );
+        assert_eq!(
+            report,
+            Some(super::MigrationReport {
+                from_version: 1,
+                to_version: 2
+            })
+        );
+    }
+
+    #[test]
+    fn malformed_version_one_document_is_rejected() {
+        match migrate_value(json!({}), 1, 2) {
+            Ok(_) => panic!("expected a migration failure"),
+            Err(MigrationError::StepFailed {
+                from_version,
+                to_version,
+                ..
+            }) => {
+                assert_eq!(from_version, 1);
+                assert_eq!(to_version, 2);
+            }
+            Err(other) => panic!("unexpected migration error: {other:?}"),
+        }
     }
 
     #[test]

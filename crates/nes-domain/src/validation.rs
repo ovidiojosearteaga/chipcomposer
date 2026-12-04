@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::ids::{FieldId, InstrumentId, PatternId, PeriodIndex, SampleId, SectionId, SongId};
 use crate::instrument::{Instrument, InstrumentParameters, InstrumentSequences, LengthPolicy};
-use crate::pattern::{NoteValue, Pattern};
+use crate::pattern::{NoteValue, Pattern, VolumeOperation};
 use crate::project::{Project, WarningSuppression};
 use crate::sample::DmcSample;
 
@@ -428,6 +428,36 @@ fn validate_patterns(
                 }
             }
 
+            if let Some(volume) = &row.volume {
+                let location = Some(ProjectLocation::Event {
+                    pattern: pattern.id,
+                    row: row.row,
+                    field: FieldId::new("volume"),
+                });
+                if pattern.channel == Channel::Triangle
+                    && matches!(volume, VolumeOperation::Set { .. })
+                {
+                    push(
+                        diagnostics,
+                        "DOMAIN-TRIANGLE-VOLUME",
+                        Severity::Error,
+                        "triangle has no conventional APU volume register",
+                        location.clone(),
+                    );
+                }
+                if let VolumeOperation::Set { value } = volume
+                    && *value > 15
+                {
+                    push(
+                        diagnostics,
+                        "DOMAIN-VOLUME-RANGE",
+                        Severity::Error,
+                        format!("volume {value} is outside 0..=15"),
+                        location,
+                    );
+                }
+            }
+
             let mut previous_column = None;
             for effect in &row.effects {
                 if let Some(previous) = previous_column
@@ -745,118 +775,119 @@ fn validate_samples(diagnostics: &mut Vec<Diagnostic>, project: &Project) {
     let mut folded_paths = BTreeSet::new();
     for sample in &project.samples {
         let location = Some(ProjectLocation::Sample { sample: sample.id });
-        check_sample_path(
+        validate_sample(diagnostics, sample, &location, &mut folded_paths);
+    }
+}
+
+/// Validate one DMC sample's metadata and reference fields.
+///
+/// Shared with preset-package validation so project and preset packages cannot
+/// drift on DMC length, hash, region, rate, or placement legality.
+pub(crate) fn validate_sample(
+    diagnostics: &mut Vec<Diagnostic>,
+    sample: &DmcSample,
+    location: &Option<ProjectLocation>,
+    folded_paths: &mut BTreeSet<String>,
+) {
+    check_sample_path(diagnostics, folded_paths, &sample.source.path, location);
+    if sample.source.path.is_empty() {
+        push(
             diagnostics,
-            &mut folded_paths,
-            &sample.source.path,
-            &location,
+            "DOMAIN-SAMPLE-PATH",
+            Severity::Error,
+            "sample source path must not be empty",
+            location.clone(),
         );
-        if sample.source.path.is_empty() {
+    }
+    if !is_sha256_hex(&sample.source.sha256) {
+        push(
+            diagnostics,
+            "DOMAIN-SAMPLE-HASH",
+            Severity::Error,
+            "sample source SHA-256 must be 64 hexadecimal characters",
+            location.clone(),
+        );
+    }
+    if sample.variants.is_empty() {
+        push(
+            diagnostics,
+            "DOMAIN-SAMPLE-VARIANT-MISSING",
+            Severity::Error,
+            "a DMC sample requires at least one converted variant",
+            location.clone(),
+        );
+    }
+
+    let mut regions = BTreeSet::new();
+    for variant in &sample.variants {
+        check_sample_path(diagnostics, folded_paths, &variant.converted.path, location);
+        if !regions.insert(variant.conversion.region) {
             push(
                 diagnostics,
-                "DOMAIN-SAMPLE-PATH",
+                "DOMAIN-SAMPLE-REGION-DUPLICATE",
                 Severity::Error,
-                "sample source path must not be empty",
+                "a DMC sample may have at most one variant per region",
                 location.clone(),
             );
         }
-        if !is_sha256_hex(&sample.source.sha256) {
+        if !is_sha256_hex(&variant.converted.sha256) {
             push(
                 diagnostics,
                 "DOMAIN-SAMPLE-HASH",
                 Severity::Error,
-                "sample source SHA-256 must be 64 hexadecimal characters",
+                "converted sample SHA-256 must be 64 hexadecimal characters",
                 location.clone(),
             );
         }
-        if sample.variants.is_empty() {
+        if variant.converted.path.is_empty() {
             push(
                 diagnostics,
-                "DOMAIN-SAMPLE-VARIANT-MISSING",
+                "DOMAIN-SAMPLE-PATH",
                 Severity::Error,
-                "a DMC sample requires at least one converted variant",
+                "converted sample path must not be empty",
                 location.clone(),
             );
         }
-
-        let mut regions = BTreeSet::new();
-        for variant in &sample.variants {
-            check_sample_path(
+        let byte_len = variant.converted.byte_len;
+        if !(1..=4081).contains(&byte_len) || (byte_len - 1) % 16 != 0 {
+            push(
                 diagnostics,
-                &mut folded_paths,
-                &variant.converted.path,
-                &location,
+                "DOMAIN-SAMPLE-LENGTH",
+                Severity::Error,
+                format!("converted DMC length {byte_len} is not a legal 16L+1 value in 1..=4081"),
+                location.clone(),
             );
-            if !regions.insert(variant.conversion.region) {
+        }
+        if variant.conversion.target_rate_index.0 > 15 {
+            push(
+                diagnostics,
+                "DOMAIN-SAMPLE-RATE",
+                Severity::Error,
+                "DMC rate index is outside 0..=15",
+                location.clone(),
+            );
+        }
+        if variant.conversion.initial_delta > 127 {
+            push(
+                diagnostics,
+                "DOMAIN-SAMPLE-DELTA",
+                Severity::Error,
+                "DMC initial delta is outside 0..=127",
+                location.clone(),
+            );
+        }
+        for placement in &variant.placements {
+            let address = placement.cpu_address;
+            if !(0xC000..=0xFFC0).contains(&address) || (address - 0xC000) % 64 != 0 {
                 push(
                     diagnostics,
-                    "DOMAIN-SAMPLE-REGION-DUPLICATE",
-                    Severity::Error,
-                    "a DMC sample may have at most one variant per region",
-                    location.clone(),
-                );
-            }
-            if !is_sha256_hex(&variant.converted.sha256) {
-                push(
-                    diagnostics,
-                    "DOMAIN-SAMPLE-HASH",
-                    Severity::Error,
-                    "converted sample SHA-256 must be 64 hexadecimal characters",
-                    location.clone(),
-                );
-            }
-            if variant.converted.path.is_empty() {
-                push(
-                    diagnostics,
-                    "DOMAIN-SAMPLE-PATH",
-                    Severity::Error,
-                    "converted sample path must not be empty",
-                    location.clone(),
-                );
-            }
-            let byte_len = variant.converted.byte_len;
-            if !(1..=4081).contains(&byte_len) || (byte_len - 1) % 16 != 0 {
-                push(
-                    diagnostics,
-                    "DOMAIN-SAMPLE-LENGTH",
+                    "DOMAIN-SAMPLE-PLACEMENT",
                     Severity::Error,
                     format!(
-                        "converted DMC length {byte_len} is not a legal 16L+1 value in 1..=4081"
+                        "DMC CPU address ${address:04X} must be 64-byte aligned in $C000..=$FFC0"
                     ),
                     location.clone(),
                 );
-            }
-            if variant.conversion.target_rate_index.0 > 15 {
-                push(
-                    diagnostics,
-                    "DOMAIN-SAMPLE-RATE",
-                    Severity::Error,
-                    "DMC rate index is outside 0..=15",
-                    location.clone(),
-                );
-            }
-            if variant.conversion.initial_delta > 127 {
-                push(
-                    diagnostics,
-                    "DOMAIN-SAMPLE-DELTA",
-                    Severity::Error,
-                    "DMC initial delta is outside 0..=127",
-                    location.clone(),
-                );
-            }
-            for placement in &variant.placements {
-                let address = placement.cpu_address;
-                if !(0xC000..=0xFFC0).contains(&address) || (address - 0xC000) % 64 != 0 {
-                    push(
-                        diagnostics,
-                        "DOMAIN-SAMPLE-PLACEMENT",
-                        Severity::Error,
-                        format!(
-                            "DMC CPU address ${address:04X} must be 64-byte aligned in $C000..=$FFC0"
-                        ),
-                        location.clone(),
-                    );
-                }
             }
         }
     }

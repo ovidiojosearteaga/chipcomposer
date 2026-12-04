@@ -16,12 +16,27 @@ pub struct Instrument {
     pub name: String,
     /// User tags used for filtering.
     pub tags: Vec<String>,
+    /// Optional metadata carried from an imported/exported preset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preset_metadata: Option<PresetMetadata>,
     /// Channel-family parameters.
     pub parameters: InstrumentParameters,
     /// Optional driver macro sequences.
     pub sequences: InstrumentSequences,
     /// Preserved extension data.
     pub extensions: Extensions,
+}
+
+/// Provenance metadata for an instrument imported from a preset.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PresetMetadata {
+    /// Preset author.
+    pub author: String,
+    /// Free-form description.
+    pub description: String,
+    /// Application/preset tool that created the preset.
+    pub created_with: String,
 }
 
 /// Channel-family instrument parameters.

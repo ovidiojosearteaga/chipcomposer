@@ -7,21 +7,26 @@
 
 #![forbid(unsafe_code)]
 
+mod package;
 mod serde_helpers;
 
 pub mod codec;
 pub mod command;
 pub mod driver;
+pub mod effect;
 pub mod ids;
 pub mod instrument;
 pub mod migration;
 pub mod pattern;
 pub mod persistence;
+pub mod preset;
+pub mod preset_codec;
 pub mod project;
 pub mod sample;
 pub mod session;
 pub mod song;
 pub mod store;
+pub mod timing;
 pub mod validation;
 
 pub use codec::{
@@ -32,6 +37,7 @@ pub use driver::{
     DriverLimits, DriverProfile, DriverProvider, DriverResolutionError, NoteRange,
     StaticDriverProvider, validate_against_driver, validate_project,
 };
+pub use effect::{EffectOperandKind, EffectRegistry, EffectSpec, EffectTiming};
 pub use ids::{
     ArpeggioStep, DutyIndex, FieldId, InstrumentId, MidiNote, PatternId, PeriodIndex, ProjectId,
     RowIndex, SampleId, SectionId, SongId, TickIndex,
@@ -39,7 +45,8 @@ pub use ids::{
 pub use instrument::{
     DmcInstrument, EnvelopeSettings, Instrument, InstrumentKind, InstrumentParameters,
     InstrumentSequences, LengthPolicy, MacroSequence, NoiseInstrument, NoiseMode, NoiseVolumeMode,
-    PulseInstrument, PulseVolumeMode, SweepSettings, TriangleInstrument, TriangleRetriggerPolicy,
+    PresetMetadata, PulseInstrument, PulseVolumeMode, SweepSettings, TriangleInstrument,
+    TriangleRetriggerPolicy,
 };
 pub use migration::{CURRENT_FORMAT_VERSION, MigrationError, MigrationReport};
 pub use pattern::{
@@ -47,6 +54,11 @@ pub use pattern::{
     VolumeOperation,
 };
 pub use persistence::{LoadSource, LoadedProject, ProjectStore, SaveReceipt, SaveTarget};
+pub use preset::{
+    LoadedPreset, PresetError, PresetImportResult, PresetPackage, PresetSampleAsset,
+    PresetSampleReference, PresetStore, import_preset_into, validate_preset,
+};
+pub use preset_codec::{EncodedPreset, FilePresetStore, MemoryPresetStore, PresetCodec};
 pub use project::{
     AccuracyProfile, BaseApuModel, CompositionMode, DriverRef, ExportConfiguration, Extensions,
     HardwareProfile, Project, ProjectMetadata, ValidationPreferences, WarningSuppression,
@@ -61,6 +73,9 @@ pub use song::{
     SongTiming,
 };
 pub use store::{FileProjectStore, MemoryProjectStore};
+pub use timing::{
+    MAX_TIMER, NoteTimer, convert_pulse_note, convert_triangle_note, midi_note_frequency_hz,
+};
 pub use validation::{
     AnalysisStage, Diagnostic, MAX_ORDERS_PER_SONG, MAX_PATTERN_ROWS, ProjectLocation, RuleId,
     RuleLayer, Severity, SuppressionScope, ValidationReport, validate_integrity,

@@ -13,16 +13,20 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::command::{ChangeSet, DomainCommand, EntityRef, InstrumentChange};
 use crate::driver::{DriverProvider, validate_against_driver};
-use crate::ids::{InstrumentId, PatternId, RowIndex, SectionId, SongId};
+use crate::ids::{InstrumentId, PatternId, RowIndex, SampleId, SectionId, SongId};
 use crate::pattern::{Pattern, PatternRow};
+use crate::preset::{PresetError, PresetPackage, import_preset_into};
 use crate::project::{CompositionMode, DriverRef, Project};
-use crate::song::{Section, Song};
+use crate::song::{Section, Song, SongTiming};
 use crate::validation::{
     AnalysisStage, Diagnostic, MAX_PATTERN_ROWS, ProjectLocation, RuleId, RuleLayer, Severity,
     ValidationReport, validate_integrity,
 };
 
 const DEFAULT_HISTORY_LIMIT: usize = 256;
+
+/// Provisional default row count for newly created patterns/order rows.
+const DEFAULT_ROW_COUNT: u32 = 64;
 
 /// Failure to apply a domain transaction.
 #[derive(Debug, thiserror::Error)]
@@ -54,6 +58,9 @@ pub enum DomainError {
         /// Command-specific explanation.
         message: String,
     },
+    /// Preset import failed.
+    #[error(transparent)]
+    Preset(#[from] PresetError),
 }
 
 /// Failure to move through history.
@@ -163,6 +170,52 @@ impl DomainSession {
         }
     }
 
+    /// Import an instrument preset as one atomic transaction.
+    ///
+    /// Embedded samples receive new project-local IDs. Unresolved samples must
+    /// be mapped through `unresolved_samples` to existing project samples.
+    pub fn import_preset(
+        &mut self,
+        preset: PresetPackage,
+        unresolved_samples: &BTreeMap<SampleId, SampleId>,
+    ) -> Result<(ChangeSet, crate::preset::PresetImportResult), DomainError> {
+        let before = self.project.clone();
+        let mut candidate = before.clone();
+        let result = import_preset_into(&mut candidate, preset, unresolved_samples)?;
+        let change = self.commit(before, candidate)?;
+        Ok((change, result))
+    }
+
+    fn commit(
+        &mut self,
+        before: Project,
+        mut candidate: Project,
+    ) -> Result<ChangeSet, DomainError> {
+        if documents_equal(&before, &candidate) {
+            let report = self.validate_candidate(&before)?;
+            return Ok(ChangeSet {
+                before_revision: before.metadata.revision,
+                after_revision: before.metadata.revision,
+                changed: Vec::new(),
+                diagnostics: report.diagnostics,
+            });
+        }
+
+        candidate.metadata.revision = before.metadata.revision.saturating_add(1);
+        let report = self.validate_candidate(&candidate)?;
+        let changed = changed_entities(&before, &candidate);
+        let before_revision = before.metadata.revision;
+        self.project = candidate;
+        self.redo.clear();
+        self.push_undo(before);
+        Ok(ChangeSet {
+            before_revision,
+            after_revision: self.revision(),
+            changed,
+            diagnostics: report.diagnostics,
+        })
+    }
+
     fn validate_candidate(&self, candidate: &Project) -> Result<ValidationReport, DomainError> {
         let mut integrity = validate_integrity(candidate);
         if !integrity.is_valid() {
@@ -229,30 +282,7 @@ impl ProjectSession for DomainSession {
         let before = self.project.clone();
         let mut candidate = before.clone();
         apply_command(&mut candidate, &command)?;
-
-        if documents_equal(&before, &candidate) {
-            let report = self.validate_candidate(&before)?;
-            return Ok(ChangeSet {
-                before_revision: before.metadata.revision,
-                after_revision: before.metadata.revision,
-                changed: Vec::new(),
-                diagnostics: report.diagnostics,
-            });
-        }
-
-        candidate.metadata.revision = before.metadata.revision.saturating_add(1);
-        let report = self.validate_candidate(&candidate)?;
-        let changed = changed_entities(&before, &candidate);
-        let before_revision = before.metadata.revision;
-        self.project = candidate;
-        self.redo.clear();
-        self.push_undo(before);
-        Ok(ChangeSet {
-            before_revision,
-            after_revision: self.revision(),
-            changed,
-            diagnostics: report.diagnostics,
-        })
+        self.commit(before, candidate)
     }
 
     fn undo(&mut self) -> Result<ChangeSet, HistoryError> {
@@ -367,6 +397,18 @@ fn apply_command(project: &mut Project, command: &DomainCommand) -> Result<(), D
             }
             cleanup_row(pattern, *row);
         }
+        DomainCommand::SetVolume {
+            pattern,
+            row,
+            volume,
+        } => {
+            let pattern = pattern_mut(project, *pattern)?;
+            {
+                let row = row_mut(pattern, *row)?;
+                row.volume = volume.clone();
+            }
+            cleanup_row(pattern, *row);
+        }
         DomainCommand::SetEffect {
             pattern,
             row,
@@ -414,6 +456,216 @@ fn apply_command(project: &mut Project, command: &DomainCommand) -> Result<(), D
             pattern.row_count = *rows;
             pattern.rows.retain(|row| row.row.0 < *rows);
         }
+        DomainCommand::CreatePattern {
+            name,
+            channel,
+            rows,
+        } => {
+            if *rows == 0 || *rows > MAX_PATTERN_ROWS {
+                return Err(invalid(format!(
+                    "pattern length {rows} is outside 1..={MAX_PATTERN_ROWS}"
+                )));
+            }
+            let id = PatternId(allocate_id(project)?);
+            project.patterns.push(Pattern {
+                id,
+                name: name.clone(),
+                channel: *channel,
+                row_count: *rows,
+                rows: Vec::new(),
+            });
+        }
+        DomainCommand::DeletePattern { pattern } => {
+            let referenced = project.songs.iter().any(|song| {
+                song.sections.iter().any(|section| {
+                    section
+                        .orders
+                        .iter()
+                        .any(|order| order.cells.contains(&Some(*pattern)))
+                })
+            });
+            if referenced {
+                return Err(invalid(format!(
+                    "pattern {} is still referenced by an order cell",
+                    pattern.0
+                )));
+            }
+            let index = project
+                .patterns
+                .iter()
+                .position(|stored| stored.id == *pattern)
+                .ok_or_else(|| invalid(format!("pattern {} does not exist", pattern.0)))?;
+            project.patterns.remove(index);
+        }
+        DomainCommand::DuplicatePattern { source } => {
+            let source = project
+                .patterns
+                .iter()
+                .find(|pattern| pattern.id == *source)
+                .cloned()
+                .ok_or_else(|| invalid(format!("pattern {} does not exist", source.0)))?;
+            let id = PatternId(allocate_id(project)?);
+            let mut duplicate = source;
+            duplicate.id = id;
+            duplicate.name = format!("{} copy", duplicate.name);
+            project.patterns.push(duplicate);
+        }
+        DomainCommand::SetPatternName { pattern, name } => {
+            pattern_mut(project, *pattern)?.name = name.clone();
+        }
+        DomainCommand::CreateSong { name } => {
+            let song_id = SongId(allocate_id(project)?);
+            let section_id = SectionId(allocate_id(project)?);
+            project.songs.push(Song {
+                id: song_id,
+                name: name.clone(),
+                timing: SongTiming {
+                    ticks_per_row: vec![6],
+                    rows_per_beat: 4,
+                    refresh: crate::song::RefreshProfile::Standard,
+                },
+                sections: vec![Section {
+                    id: section_id,
+                    name: "Main".to_owned(),
+                    color: None,
+                    orders: vec![crate::song::OrderRow {
+                        row_count: DEFAULT_ROW_COUNT,
+                        cells: [None; 5],
+                    }],
+                }],
+                loops: Vec::new(),
+                extensions: BTreeMap::new(),
+            });
+        }
+        DomainCommand::DeleteSong { song } => {
+            let index = project
+                .songs
+                .iter()
+                .position(|stored| stored.id == *song)
+                .ok_or_else(|| invalid(format!("song {} does not exist", song.0)))?;
+            project.songs.remove(index);
+        }
+        DomainCommand::SetSongName { song, name } => {
+            song_mut(project, *song)?.name = name.clone();
+        }
+        DomainCommand::CreateSection { song, name } => {
+            let section_id = SectionId(allocate_id(project)?);
+            song_mut(project, *song)?.sections.push(Section {
+                id: section_id,
+                name: name.clone(),
+                color: None,
+                orders: vec![crate::song::OrderRow {
+                    row_count: DEFAULT_ROW_COUNT,
+                    cells: [None; 5],
+                }],
+            });
+        }
+        DomainCommand::DeleteSection { song, section } => {
+            let stored = song_mut(project, *song)?;
+            if stored
+                .loops
+                .iter()
+                .any(|loop_point| loop_references_section(loop_point, *section))
+            {
+                return Err(invalid(format!(
+                    "section {} is still referenced by a loop",
+                    section.0
+                )));
+            }
+            let index = stored
+                .sections
+                .iter()
+                .position(|candidate| candidate.id == *section)
+                .ok_or_else(|| {
+                    invalid(format!(
+                        "section {} does not exist in song {}",
+                        section.0, song.0
+                    ))
+                })?;
+            stored.sections.remove(index);
+        }
+        DomainCommand::SetSectionName {
+            song,
+            section,
+            name,
+        } => {
+            section_mut(project, *song, *section)?.name = name.clone();
+        }
+        DomainCommand::CreateOrderRow {
+            song,
+            section,
+            row_count,
+        } => {
+            if *row_count == 0 || *row_count > MAX_PATTERN_ROWS {
+                return Err(invalid(format!(
+                    "order row length {row_count} is outside 1..={MAX_PATTERN_ROWS}"
+                )));
+            }
+            section_mut(project, *song, *section)?
+                .orders
+                .push(crate::song::OrderRow {
+                    row_count: *row_count,
+                    cells: [None; 5],
+                });
+        }
+        DomainCommand::DeleteOrderRow {
+            song,
+            section,
+            order,
+        } => {
+            let stored = song_mut(project, *song)?;
+            if stored
+                .loops
+                .iter()
+                .any(|loop_point| loop_references_order(loop_point, *section, *order))
+            {
+                return Err(invalid(format!(
+                    "order row {order} is still referenced by a loop"
+                )));
+            }
+            let section = stored
+                .sections
+                .iter_mut()
+                .find(|candidate| candidate.id == *section)
+                .ok_or_else(|| {
+                    invalid(format!(
+                        "section {} does not exist in song {}",
+                        section.0, song.0
+                    ))
+                })?;
+            if *order as usize >= section.orders.len() {
+                return Err(invalid(format!("order row {order} does not exist")));
+            }
+            section.orders.remove(*order as usize);
+        }
+        DomainCommand::ImportSample { sample } => {
+            let id = SampleId(allocate_id(project)?);
+            let mut imported = sample.clone();
+            imported.id = id;
+            project.samples.push(imported);
+        }
+        DomainCommand::DeleteSample { sample } => {
+            let referenced = project.instruments.iter().any(|instrument| {
+                matches!(
+                    &instrument.parameters,
+                    crate::instrument::InstrumentParameters::Dmc {
+                        instrument: crate::instrument::DmcInstrument { sample: used, .. }
+                    } if used == sample
+                )
+            });
+            if referenced {
+                return Err(invalid(format!(
+                    "sample {} is still referenced by a DMC instrument",
+                    sample.0
+                )));
+            }
+            let index = project
+                .samples
+                .iter()
+                .position(|stored| stored.id == *sample)
+                .ok_or_else(|| invalid(format!("sample {} does not exist", sample.0)))?;
+            project.samples.remove(index);
+        }
         DomainCommand::SetOrderPattern {
             song,
             section,
@@ -457,6 +709,9 @@ fn apply_command(project: &mut Project, command: &DomainCommand) -> Result<(), D
             match change {
                 InstrumentChange::Name(name) => instrument.name = name.clone(),
                 InstrumentChange::Tags(tags) => instrument.tags = tags.clone(),
+                InstrumentChange::PresetMetadata(metadata) => {
+                    instrument.preset_metadata = metadata.clone();
+                }
                 InstrumentChange::Parameters(parameters) => {
                     instrument.parameters = parameters.clone();
                 }
@@ -479,6 +734,42 @@ fn invalid(message: impl Into<String>) -> DomainError {
     DomainError::InvalidCommand {
         message: message.into(),
     }
+}
+
+fn allocate_id(project: &mut Project) -> Result<u32, DomainError> {
+    let id = project.next_id;
+    project.next_id = id
+        .checked_add(1)
+        .ok_or_else(|| invalid("project-local ID space is exhausted"))?;
+    Ok(id)
+}
+
+fn loop_references_section(loop_point: &crate::song::LoopPoint, section: SectionId) -> bool {
+    if loop_point.target.section == section {
+        return true;
+    }
+    match &loop_point.scope {
+        crate::song::LoopScope::Section { section: scope }
+        | crate::song::LoopScope::Order { section: scope, .. } => *scope == section,
+        crate::song::LoopScope::Song => false,
+    }
+}
+
+fn loop_references_order(
+    loop_point: &crate::song::LoopPoint,
+    section: SectionId,
+    order: u32,
+) -> bool {
+    if loop_point.target.section == section && loop_point.target.order >= order {
+        return true;
+    }
+    matches!(
+        &loop_point.scope,
+        crate::song::LoopScope::Order {
+            section: scope_section,
+            order: scope_order,
+        } if *scope_section == section && *scope_order >= order
+    )
 }
 
 fn pattern_mut(project: &mut Project, id: PatternId) -> Result<&mut Pattern, DomainError> {

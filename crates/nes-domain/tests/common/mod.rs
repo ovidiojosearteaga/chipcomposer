@@ -52,6 +52,17 @@ pub fn driver_profile() -> DriverProfile {
             lowest: MidiNote(24),
             highest: MidiNote(96),
         }),
+        supported_effects: [
+            "pitch.slide_up",
+            "pitch.slide_down",
+            "pitch.bend",
+            "x.example.none",
+            "x.example.word",
+            "x.example.pair",
+        ]
+        .into_iter()
+        .map(|id| nes_domain::EffectId(id.to_owned()))
+        .collect(),
         limits: DriverLimits {
             max_songs: 16,
             max_pattern_rows: 1024,
@@ -59,6 +70,55 @@ pub fn driver_profile() -> DriverProfile {
             max_instruments: 64,
             max_samples: 64,
         },
+    }
+}
+
+/// A registry containing the provisional built-ins plus the fixture's custom
+/// example effects.
+pub fn effect_registry() -> nes_domain::EffectRegistry {
+    let mut registry = nes_domain::EffectRegistry::with_provisional_builtins();
+    let channels: std::collections::BTreeSet<Channel> = Channel::ALL.into_iter().collect();
+    for (id, mnemonic, operand) in [
+        ("x.example.none", "XNO", nes_domain::EffectOperandKind::None),
+        ("x.example.word", "XWD", nes_domain::EffectOperandKind::Word),
+        ("x.example.pair", "XPR", nes_domain::EffectOperandKind::Pair),
+    ] {
+        registry.insert(nes_domain::EffectSpec {
+            id: nes_domain::EffectId(id.to_owned()),
+            mnemonic: mnemonic.to_owned(),
+            operand,
+            channels: channels.clone(),
+            timing: nes_domain::EffectTiming::Immediate,
+            description: "fixture-only example effect".to_owned(),
+        });
+    }
+    registry
+}
+
+/// A simple pulse preset used by session/package tests.
+pub fn pulse_preset() -> nes_domain::PresetPackage {
+    nes_domain::PresetPackage {
+        name: "Imported Lead".to_owned(),
+        tags: vec!["lead".to_owned(), "imported".to_owned()],
+        channel: Channel::Pulse1,
+        metadata: nes_domain::PresetMetadata {
+            author: "ChipComposer".to_owned(),
+            description: "imported preset".to_owned(),
+            created_with: "ChipComposer 0.1.0".to_owned(),
+        },
+        parameters: InstrumentParameters::Pulse {
+            instrument: PulseInstrument {
+                duty: nes_domain::DutyIndex(2),
+                volume_mode: PulseVolumeMode::Constant { volume: 15 },
+                sweep: None,
+                length: LengthPolicy {
+                    halt: false,
+                    index: None,
+                },
+            },
+        },
+        sequences: empty_sequences(),
+        sample_assets: Vec::new(),
     }
 }
 
@@ -121,11 +181,11 @@ pub fn all_entities_project() -> Project {
                     EffectEvent {
                         column: 1,
                         effect: EffectId("pitch.slide_down".to_owned()),
-                        operand: EffectOperand::Word(0x1234),
+                        operand: EffectOperand::Byte(1),
                     },
                     EffectEvent {
                         column: 2,
-                        effect: EffectId("volume.set".to_owned()),
+                        effect: EffectId("x.example.pair".to_owned()),
                         operand: EffectOperand::Pair { high: 1, low: 2 },
                     },
                     EffectEvent {
@@ -136,6 +196,17 @@ pub fn all_entities_project() -> Project {
                 ],
             },
             PatternRow {
+                row: RowIndex(4),
+                note: None,
+                instrument: None,
+                volume: None,
+                effects: vec![EffectEvent {
+                    column: 0,
+                    effect: EffectId("x.example.word".to_owned()),
+                    operand: EffectOperand::Word(0x1234),
+                }],
+            },
+            PatternRow {
                 row: RowIndex(8),
                 note: Some(note(
                     NoteValue::Chromatic { midi: MidiNote(67) },
@@ -143,11 +214,18 @@ pub fn all_entities_project() -> Project {
                 )),
                 instrument: None,
                 volume: Some(VolumeOperation::Set { value: 9 }),
-                effects: vec![EffectEvent {
-                    column: 0,
-                    effect: EffectId("pitch.slide_up".to_owned()),
-                    operand: EffectOperand::None,
-                }],
+                effects: vec![
+                    EffectEvent {
+                        column: 0,
+                        effect: EffectId("pitch.slide_up".to_owned()),
+                        operand: EffectOperand::Byte(2),
+                    },
+                    EffectEvent {
+                        column: 1,
+                        effect: EffectId("x.example.none".to_owned()),
+                        operand: EffectOperand::None,
+                    },
+                ],
             },
         ],
     };
@@ -266,6 +344,11 @@ pub fn all_entities_project() -> Project {
         id: InstrumentId(40),
         name: "Pulse Lead".to_owned(),
         tags: vec!["lead".to_owned(), "bright".to_owned()],
+        preset_metadata: Some(nes_domain::PresetMetadata {
+            author: "ChipComposer".to_owned(),
+            description: "Golden lead preset".to_owned(),
+            created_with: "ChipComposer 0.1.0".to_owned(),
+        }),
         parameters: InstrumentParameters::Pulse {
             instrument: PulseInstrument {
                 duty: nes_domain::DutyIndex(2),
@@ -318,6 +401,7 @@ pub fn all_entities_project() -> Project {
         id: InstrumentId(41),
         name: "Triangle Bass".to_owned(),
         tags: vec!["bass".to_owned()],
+        preset_metadata: None,
         parameters: InstrumentParameters::Triangle {
             instrument: TriangleInstrument {
                 linear_counter: 127,
@@ -337,6 +421,7 @@ pub fn all_entities_project() -> Project {
         id: InstrumentId(42),
         name: "Noise Hat".to_owned(),
         tags: vec!["percussion".to_owned()],
+        preset_metadata: None,
         parameters: InstrumentParameters::Noise {
             instrument: NoiseInstrument {
                 mode: NoiseMode::Short,
@@ -361,6 +446,7 @@ pub fn all_entities_project() -> Project {
         id: InstrumentId(43),
         name: "DMC Kick".to_owned(),
         tags: vec!["percussion".to_owned()],
+        preset_metadata: None,
         parameters: InstrumentParameters::Dmc {
             instrument: DmcInstrument {
                 sample: SampleId(60),
@@ -376,6 +462,7 @@ pub fn all_entities_project() -> Project {
         id: InstrumentId(44),
         name: "Pulse Sequence".to_owned(),
         tags: Vec::new(),
+        preset_metadata: None,
         parameters: InstrumentParameters::Pulse {
             instrument: PulseInstrument {
                 duty: nes_domain::DutyIndex(1),

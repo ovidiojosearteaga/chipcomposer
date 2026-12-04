@@ -1,11 +1,11 @@
 mod common;
 
-use common::{all_entities_project, driver_profile, fixture_assets};
+use common::{all_entities_project, driver_profile, effect_registry, fixture_assets};
 use nes_domain::{
     LoadSource, MemoryProjectStore, ProjectStore, SaveTarget, validate_integrity, validate_project,
 };
 
-const FIXTURE: &str = include_str!("fixtures/all_entities_v1.json");
+const FIXTURE: &str = include_str!("fixtures/all_entities_v2.json");
 
 fn store_with_assets() -> MemoryProjectStore {
     let mut store = MemoryProjectStore::new();
@@ -35,6 +35,11 @@ fn golden_fixture_is_structurally_valid() {
 
     let target = validate_project(&project, &driver_profile());
     assert!(target.is_valid(), "{target:?}");
+
+    let registry = effect_registry();
+    let effects = registry.validate(&project);
+    assert!(effects.is_valid(), "{effects:?}");
+    assert!(effects.diagnostics.is_empty(), "{effects:?}");
 }
 
 #[test]
@@ -82,6 +87,6 @@ fn regenerate_golden_fixture() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests")
         .join("fixtures")
-        .join("all_entities_v1.json");
+        .join("all_entities_v2.json");
     std::fs::write(path, text).unwrap();
 }

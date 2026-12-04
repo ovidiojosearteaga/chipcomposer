@@ -4,9 +4,10 @@ use std::collections::BTreeMap;
 
 use common::{PAL_BYTES, all_entities_project, fixture_assets};
 use nes_domain::{
-    FileProjectStore, LoadSource, MemoryProjectStore, MigrationError, ProjectLoadError,
-    ProjectStore, SaveTarget,
+    FileProjectStore, LoadSource, MemoryProjectStore, MigrationError, MigrationReport,
+    ProjectLoadError, ProjectStore, SaveTarget,
 };
+use sha2::{Digest, Sha256};
 
 fn memory_store() -> MemoryProjectStore {
     let mut store = MemoryProjectStore::new();
@@ -25,28 +26,52 @@ fn file_store() -> FileProjectStore {
 }
 
 fn rewrite_entries(package: &[u8], replacements: &BTreeMap<String, Vec<u8>>) -> Vec<u8> {
-    use std::io::{Read, Write};
+    let mut entries = read_entries(package);
+    for (name, bytes) in replacements {
+        entries.insert(name.clone(), bytes.clone());
+    }
+    write_entries(&entries)
+}
+
+fn read_entries(package: &[u8]) -> BTreeMap<String, Vec<u8>> {
+    use std::io::Read;
 
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(package)).unwrap();
+    let mut entries = BTreeMap::new();
+    for index in 0..archive.len() {
+        let mut entry = archive.by_index(index).unwrap();
+        let name = entry.name().unwrap().into_owned();
+        let mut bytes = Vec::new();
+        entry.read_to_end(&mut bytes).unwrap();
+        entries.insert(name, bytes);
+    }
+    entries
+}
+
+fn write_entries(entries: &BTreeMap<String, Vec<u8>>) -> Vec<u8> {
+    use std::io::Write;
+
     let mut rebuilt = Vec::new();
     {
         let options = zip::write::SimpleFileOptions::default()
             .compression_method(zip::CompressionMethod::Deflated);
         let mut writer = zip::ZipWriter::new(std::io::Cursor::new(&mut rebuilt));
-        for index in 0..archive.len() {
-            let mut entry = archive.by_index(index).unwrap();
-            let name = entry.name().unwrap().into_owned();
-            let mut bytes = Vec::new();
-            entry.read_to_end(&mut bytes).unwrap();
-            if let Some(replacement) = replacements.get(&name) {
-                bytes = replacement.clone();
-            }
+        for (name, bytes) in entries {
             writer.start_file(name, options).unwrap();
-            writer.write_all(&bytes).unwrap();
+            writer.write_all(bytes).unwrap();
         }
         writer.finish().unwrap();
     }
     rebuilt
+}
+
+fn refresh_checksums(entries: &mut BTreeMap<String, Vec<u8>>) {
+    let text = entries
+        .iter()
+        .filter(|(name, _)| *name != "manifest.json" && *name != "checksums.sha256")
+        .map(|(name, bytes)| format!("{}  {}\n", hex::encode(Sha256::digest(bytes)), name))
+        .collect::<String>();
+    entries.insert("checksums.sha256".to_owned(), text.into_bytes());
 }
 
 #[test]
@@ -170,4 +195,59 @@ fn invalid_project_is_not_saved() {
         other => panic!("expected an invalid project, got {other:?}"),
     }
     assert!(store.package_bytes().is_none());
+}
+
+#[test]
+fn legacy_v1_package_migrates_to_current_format() {
+    let project = all_entities_project();
+    let mut store = memory_store();
+    store.save(&project, SaveTarget::Memory).unwrap();
+    let package = store.package_bytes().unwrap().to_vec();
+    let mut entries = read_entries(&package);
+
+    let mut document: serde_json::Value =
+        serde_json::from_slice(entries.get("project.json").unwrap()).unwrap();
+    for instrument in document["instruments"].as_array_mut().unwrap() {
+        instrument
+            .as_object_mut()
+            .unwrap()
+            .remove("preset_metadata");
+    }
+    entries.insert(
+        "project.json".to_owned(),
+        serde_json::to_vec_pretty(&document).unwrap(),
+    );
+
+    let mut manifest: serde_json::Value =
+        serde_json::from_slice(entries.get("manifest.json").unwrap()).unwrap();
+    manifest["format_version"] = serde_json::json!(1);
+    manifest["minimum_reader_version"] = serde_json::json!(1);
+    entries.insert(
+        "manifest.json".to_owned(),
+        serde_json::to_vec_pretty(&manifest).unwrap(),
+    );
+    refresh_checksums(&mut entries);
+    let legacy_package = write_entries(&entries);
+
+    let loaded = store.load(LoadSource::Bytes(legacy_package)).unwrap();
+    assert_eq!(
+        loaded.migration,
+        Some(MigrationReport {
+            from_version: 1,
+            to_version: 2
+        })
+    );
+    assert!(
+        loaded
+            .project
+            .instruments
+            .iter()
+            .all(|instrument| instrument.preset_metadata.is_none())
+    );
+
+    store.save(&loaded.project, SaveTarget::Memory).unwrap();
+    let migrated_package = store.package_bytes().unwrap().to_vec();
+    let reloaded = store.load(LoadSource::Bytes(migrated_package)).unwrap();
+    assert!(reloaded.migration.is_none());
+    assert_eq!(reloaded.project, loaded.project);
 }

@@ -10,6 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use nes_hardware::{Channel, Region};
 
 use crate::ids::MidiNote;
+use crate::pattern::EffectId;
 use crate::project::{DriverRef, Project};
 use crate::validation::{
     AnalysisStage, Diagnostic, ProjectLocation, RuleId, RuleLayer, Severity, ValidationReport,
@@ -66,6 +67,8 @@ pub struct DriverProfile {
     pub supports_custom_refresh: bool,
     /// Optional driver note range; `None` means no additional range rule.
     pub note_range: Option<NoteRange>,
+    /// Effect IDs the exact driver version can execute.
+    pub supported_effects: BTreeSet<EffectId>,
     /// Driver software/resource limits.
     pub limits: DriverLimits,
 }
@@ -235,6 +238,22 @@ pub fn validate_against_driver(project: &Project, target: &DriverProfile) -> Val
                             pattern: pattern.id,
                             row: row.row,
                             field: crate::ids::FieldId::new("note"),
+                        }),
+                    );
+                }
+            }
+        }
+        for row in &pattern.rows {
+            for effect in &row.effects {
+                if !target.supported_effects.contains(&effect.effect) {
+                    push_driver(
+                        &mut diagnostics,
+                        "DRV-EFFECT",
+                        format!("driver does not support effect `{}`", effect.effect.0),
+                        Some(ProjectLocation::Event {
+                            pattern: pattern.id,
+                            row: row.row,
+                            field: crate::ids::FieldId::new(format!("effect:{}", effect.column)),
                         }),
                     );
                 }

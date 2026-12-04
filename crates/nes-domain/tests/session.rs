@@ -1,6 +1,8 @@
 mod common;
 
-use common::{all_entities_project, driver_profile};
+use std::collections::BTreeMap;
+
+use common::{all_entities_project, driver_profile, pulse_preset};
 use nes_domain::{
     Articulation, CompositionMode, DomainCommand, DomainError, DomainSession, EffectEvent,
     EffectId, EffectOperand, HistoryError, InstrumentChange, InstrumentId, MidiNote, NoteEvent,
@@ -379,6 +381,286 @@ fn history_limit_bounds_undo_and_redo() {
 }
 
 #[test]
+fn preset_import_is_atomic_and_undoable() {
+    let mut session = composer_session();
+    let original = canonical(session.project().clone());
+    let next_id = session.project().next_id;
+
+    let (change, result) = session
+        .import_preset(pulse_preset(), &BTreeMap::new())
+        .expect("pulse preset imports");
+    assert_eq!(result.instrument.0, next_id);
+    assert_eq!(session.project().next_id, next_id + 1);
+    assert!(
+        change
+            .changed
+            .contains(&nes_domain::EntityRef::Instrument(result.instrument))
+    );
+    assert_eq!(session.project().instruments.len(), 6);
+    assert_eq!(
+        session
+            .project()
+            .instruments
+            .last()
+            .unwrap()
+            .preset_metadata,
+        Some(nes_domain::PresetMetadata {
+            author: "ChipComposer".to_owned(),
+            description: "imported preset".to_owned(),
+            created_with: "ChipComposer 0.1.0".to_owned(),
+        })
+    );
+
+    session.undo().unwrap();
+    assert_eq!(canonical(session.project().clone()), original);
+}
+
+#[test]
+fn pattern_create_duplicate_rename_and_guarded_delete() {
+    let mut session = composer_session();
+    let before = canonical(session.project().clone());
+
+    let change = session
+        .apply(DomainCommand::CreatePattern {
+            name: "New".to_owned(),
+            channel: nes_hardware::Channel::Pulse1,
+            rows: 16,
+        })
+        .unwrap();
+    let created = change
+        .changed
+        .iter()
+        .find_map(|entity| match entity {
+            nes_domain::EntityRef::Pattern(id) => Some(*id),
+            _ => None,
+        })
+        .expect("new pattern is reported");
+    assert_eq!(session.project().patterns.last().unwrap().id, created);
+
+    session
+        .apply(DomainCommand::SetPatternName {
+            pattern: created,
+            name: "Renamed".to_owned(),
+        })
+        .unwrap();
+    assert_eq!(session.project().patterns.last().unwrap().name, "Renamed");
+
+    session
+        .apply(DomainCommand::DuplicatePattern { source: created })
+        .unwrap();
+    assert_eq!(session.project().patterns.len(), 7);
+
+    session
+        .apply(DomainCommand::DeletePattern { pattern: created })
+        .unwrap();
+    assert_eq!(session.project().patterns.len(), 6);
+
+    // Pattern 4 is referenced by both songs and must not be deletable.
+    match session.apply(DomainCommand::DeletePattern {
+        pattern: PatternId(4),
+    }) {
+        Err(DomainError::InvalidCommand { message }) => {
+            assert!(message.contains("referenced"));
+        }
+        other => panic!("expected a referenced-pattern rejection, got {other:?}"),
+    }
+
+    while session.can_undo() {
+        session.undo().unwrap();
+    }
+    assert_eq!(canonical(session.project().clone()), before);
+}
+
+#[test]
+fn song_section_and_order_commands_are_transactional() {
+    let mut session = composer_session();
+    let before = canonical(session.project().clone());
+
+    session
+        .apply(DomainCommand::CreateSong {
+            name: "Third".to_owned(),
+        })
+        .unwrap();
+    let song = session.project().songs.last().expect("new song exists").id;
+    assert_eq!(session.project().songs.last().unwrap().name, "Third");
+    assert_eq!(session.project().songs.last().unwrap().sections.len(), 1);
+    assert_eq!(
+        session.project().songs.last().unwrap().sections[0]
+            .orders
+            .len(),
+        1
+    );
+
+    session
+        .apply(DomainCommand::SetSongName {
+            song,
+            name: "Renamed Song".to_owned(),
+        })
+        .unwrap();
+    session
+        .apply(DomainCommand::CreateSection {
+            song,
+            name: "Bridge".to_owned(),
+        })
+        .unwrap();
+    let section = session
+        .project()
+        .songs
+        .last()
+        .unwrap()
+        .sections
+        .last()
+        .unwrap()
+        .id;
+    session
+        .apply(DomainCommand::SetSectionName {
+            song,
+            section,
+            name: "Renamed Section".to_owned(),
+        })
+        .unwrap();
+    session
+        .apply(DomainCommand::CreateOrderRow {
+            song,
+            section,
+            row_count: 16,
+        })
+        .unwrap();
+    session
+        .apply(DomainCommand::DeleteOrderRow {
+            song,
+            section,
+            order: 1,
+        })
+        .unwrap();
+    session
+        .apply(DomainCommand::DeleteSection { song, section })
+        .unwrap();
+
+    // The fixture's first song section is still referenced by loops.
+    match session.apply(DomainCommand::DeleteSection {
+        song: nes_domain::SongId(2),
+        section: nes_domain::SectionId(3),
+    }) {
+        Err(DomainError::InvalidCommand { message }) => {
+            assert!(message.contains("loop"));
+        }
+        other => panic!("expected a loop-reference rejection, got {other:?}"),
+    }
+
+    while session.can_undo() {
+        session.undo().unwrap();
+    }
+    assert_eq!(canonical(session.project().clone()), before);
+}
+
+#[test]
+fn delete_order_row_rejects_a_loop_target() {
+    let mut session = composer_session();
+    let revision = session.revision();
+    match session.apply(DomainCommand::DeleteOrderRow {
+        song: nes_domain::SongId(2),
+        section: nes_domain::SectionId(3),
+        order: 0,
+    }) {
+        Err(DomainError::InvalidCommand { message }) => {
+            assert!(message.contains("loop"));
+        }
+        other => panic!("expected a loop-reference rejection, got {other:?}"),
+    }
+    assert_eq!(session.revision(), revision);
+    assert!(!session.can_undo());
+}
+
+#[test]
+fn sample_import_allocates_a_new_id_and_delete_is_guarded() {
+    let mut session = composer_session();
+    let mut sample = session.project().samples[0].clone();
+    sample.source.path = "imports/kick/source.wav".to_owned();
+    for (index, variant) in sample.variants.iter_mut().enumerate() {
+        variant.converted.path = format!("imports/kick/{index}.dmc");
+    }
+
+    let change = session
+        .apply(DomainCommand::ImportSample { sample })
+        .unwrap();
+    let imported = change
+        .changed
+        .iter()
+        .find_map(|entity| match entity {
+            nes_domain::EntityRef::Sample(id) => Some(*id),
+            _ => None,
+        })
+        .expect("imported sample is reported");
+    assert_eq!(imported.0, 100);
+    assert_eq!(session.project().samples.len(), 2);
+
+    match session.apply(DomainCommand::DeleteSample {
+        sample: nes_domain::SampleId(60),
+    }) {
+        Err(DomainError::InvalidCommand { message }) => {
+            assert!(message.contains("referenced"));
+        }
+        other => panic!("expected a referenced-sample rejection, got {other:?}"),
+    }
+
+    session
+        .apply(DomainCommand::DeleteSample { sample: imported })
+        .unwrap();
+    assert_eq!(session.project().samples.len(), 1);
+}
+
+#[test]
+fn volume_edits_are_undoable() {
+    let mut session = composer_session();
+    let original = canonical(session.project().clone());
+    session
+        .apply(DomainCommand::SetVolume {
+            pattern: PatternId(4),
+            row: RowIndex(3),
+            volume: Some(nes_domain::VolumeOperation::Set { value: 7 }),
+        })
+        .unwrap();
+    session.undo().unwrap();
+    assert_eq!(canonical(session.project().clone()), original);
+}
+
+#[test]
+fn triangle_volume_and_out_of_range_volume_are_rejected() {
+    let mut session = composer_session();
+    match session.apply(DomainCommand::SetVolume {
+        pattern: PatternId(6),
+        row: RowIndex(3),
+        volume: Some(nes_domain::VolumeOperation::Set { value: 7 }),
+    }) {
+        Err(DomainError::Integrity { report }) => {
+            assert!(
+                report
+                    .errors()
+                    .any(|diagnostic| diagnostic.rule_id.0 == "DOMAIN-TRIANGLE-VOLUME")
+            );
+        }
+        other => panic!("expected a triangle-volume rejection, got {other:?}"),
+    }
+
+    match session.apply(DomainCommand::SetVolume {
+        pattern: PatternId(4),
+        row: RowIndex(3),
+        volume: Some(nes_domain::VolumeOperation::Set { value: 16 }),
+    }) {
+        Err(DomainError::Integrity { report }) => {
+            assert!(
+                report
+                    .errors()
+                    .any(|diagnostic| diagnostic.rule_id.0 == "DOMAIN-VOLUME-RANGE")
+            );
+        }
+        other => panic!("expected a volume-range rejection, got {other:?}"),
+    }
+    assert!(!session.can_undo());
+}
+
+#[test]
 fn no_op_command_does_not_create_history() {
     let mut session = composer_session();
     let revision = session.revision();
@@ -488,7 +770,7 @@ fn order_row_limit_is_a_driver_error() {
 
 proptest! {
     #[test]
-    fn applied_note_edits_are_undone_exactly(row in 0u32..16, midi in 0u8..128) {
+    fn applied_note_edits_are_undone_exactly(row in 1u32..16, midi in 0u8..128) {
         let mut session = composer_session();
         let original = canonical(session.project().clone());
         session

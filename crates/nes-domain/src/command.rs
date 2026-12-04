@@ -7,10 +7,11 @@
 
 use nes_hardware::Channel;
 
-use crate::ids::{InstrumentId, PatternId, RowIndex, SectionId, SongId};
+use crate::ids::{InstrumentId, PatternId, RowIndex, SampleId, SectionId, SongId};
 use crate::instrument::{InstrumentParameters, InstrumentSequences};
-use crate::pattern::{EffectEvent, NoteEvent};
+use crate::pattern::{EffectEvent, NoteEvent, VolumeOperation};
 use crate::project::{CompositionMode, DriverRef};
+use crate::sample::DmcSample;
 use crate::song::{LoopPoint, SongTiming};
 use crate::validation::Diagnostic;
 
@@ -36,6 +37,15 @@ pub enum DomainCommand {
         /// New instrument, or `None`.
         instrument: Option<InstrumentId>,
     },
+    /// Set or clear the volume operation at one pattern row.
+    SetVolume {
+        /// Target pattern.
+        pattern: PatternId,
+        /// Target row.
+        row: RowIndex,
+        /// New volume operation, or `None`.
+        volume: Option<VolumeOperation>,
+    },
     /// Set or clear one ordered effect column at a pattern row.
     SetEffect {
         /// Target pattern.
@@ -53,6 +63,100 @@ pub enum DomainCommand {
         pattern: PatternId,
         /// New row count.
         rows: u32,
+    },
+    /// Create a reusable empty pattern.
+    CreatePattern {
+        /// Display name.
+        name: String,
+        /// Pattern channel.
+        channel: Channel,
+        /// Initial row count.
+        rows: u32,
+    },
+    /// Delete a pattern that is not referenced by any order cell.
+    DeletePattern {
+        /// Target pattern.
+        pattern: PatternId,
+    },
+    /// Duplicate a pattern as independent content.
+    DuplicatePattern {
+        /// Source pattern.
+        source: PatternId,
+    },
+    /// Rename a pattern.
+    SetPatternName {
+        /// Target pattern.
+        pattern: PatternId,
+        /// New name.
+        name: String,
+    },
+    /// Create a song with one section and one empty order row.
+    CreateSong {
+        /// Display name.
+        name: String,
+    },
+    /// Delete a song.
+    DeleteSong {
+        /// Target song.
+        song: SongId,
+    },
+    /// Rename a song.
+    SetSongName {
+        /// Target song.
+        song: SongId,
+        /// New name.
+        name: String,
+    },
+    /// Create a section with one empty order row.
+    CreateSection {
+        /// Target song.
+        song: SongId,
+        /// Display name.
+        name: String,
+    },
+    /// Delete a section that has no loop references.
+    DeleteSection {
+        /// Target song.
+        song: SongId,
+        /// Target section.
+        section: SectionId,
+    },
+    /// Rename a section.
+    SetSectionName {
+        /// Target song.
+        song: SongId,
+        /// Target section.
+        section: SectionId,
+        /// New name.
+        name: String,
+    },
+    /// Append one empty order row to a section.
+    CreateOrderRow {
+        /// Target song.
+        song: SongId,
+        /// Target section.
+        section: SectionId,
+        /// Initial row count.
+        row_count: u32,
+    },
+    /// Delete an order row that has no loop references.
+    DeleteOrderRow {
+        /// Target song.
+        song: SongId,
+        /// Target section.
+        section: SectionId,
+        /// Order-row index.
+        order: u32,
+    },
+    /// Import one DMC sample with a newly allocated project ID.
+    ImportSample {
+        /// Sample metadata and asset references.
+        sample: DmcSample,
+    },
+    /// Delete a sample that is not referenced by a DMC instrument.
+    DeleteSample {
+        /// Target sample.
+        sample: SampleId,
     },
     /// Set or clear one channel pattern reference in an order cell.
     SetOrderPattern {
@@ -125,6 +229,8 @@ pub enum InstrumentChange {
     Name(String),
     /// Replace tags.
     Tags(Vec<String>),
+    /// Replace or clear preset provenance metadata.
+    PresetMetadata(Option<crate::instrument::PresetMetadata>),
     /// Replace channel-family parameters.
     Parameters(InstrumentParameters),
     /// Replace driver macro sequences.

@@ -37,6 +37,7 @@ fn fixture() -> (Project, ProjectCodec) {
         id: InstrumentId(10),
         name: "Pulse Lead".to_owned(),
         tags: vec!["lead".to_owned()],
+        preset_metadata: None,
         parameters: InstrumentParameters::Pulse {
             instrument: PulseInstrument {
                 duty: nes_domain::DutyIndex(2),
@@ -55,6 +56,7 @@ fn fixture() -> (Project, ProjectCodec) {
         id: InstrumentId(14),
         name: "Pulse Harmony".to_owned(),
         tags: vec!["harmony".to_owned()],
+        preset_metadata: None,
         parameters: InstrumentParameters::Pulse {
             instrument: PulseInstrument {
                 duty: nes_domain::DutyIndex(1),
@@ -73,6 +75,7 @@ fn fixture() -> (Project, ProjectCodec) {
         id: InstrumentId(11),
         name: "Triangle Bass".to_owned(),
         tags: vec!["bass".to_owned()],
+        preset_metadata: None,
         parameters: InstrumentParameters::Triangle {
             instrument: TriangleInstrument {
                 linear_counter: 127,
@@ -91,6 +94,7 @@ fn fixture() -> (Project, ProjectCodec) {
         id: InstrumentId(12),
         name: "Noise Hat".to_owned(),
         tags: vec!["percussion".to_owned()],
+        preset_metadata: None,
         parameters: InstrumentParameters::Noise {
             instrument: NoiseInstrument {
                 mode: NoiseMode::Normal,
@@ -108,6 +112,7 @@ fn fixture() -> (Project, ProjectCodec) {
         id: InstrumentId(13),
         name: "DMC Kick".to_owned(),
         tags: vec!["percussion".to_owned()],
+        preset_metadata: None,
         parameters: InstrumentParameters::Dmc {
             instrument: DmcInstrument {
                 sample: SampleId(20),

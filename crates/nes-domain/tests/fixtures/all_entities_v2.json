@@ -164,13 +164,13 @@
               "column": 1,
               "effect": "pitch.slide_down",
               "operand": {
-                "type": "word",
-                "value": 4660
+                "type": "byte",
+                "value": 1
               }
             },
             {
               "column": 2,
-              "effect": "volume.set",
+              "effect": "x.example.pair",
               "operand": {
                 "type": "pair",
                 "value": {
@@ -185,6 +185,22 @@
               "operand": {
                 "type": "signed",
                 "value": -4
+              }
+            }
+          ]
+        },
+        {
+          "row": 4,
+          "note": null,
+          "instrument": null,
+          "volume": null,
+          "effects": [
+            {
+              "column": 0,
+              "effect": "x.example.word",
+              "operand": {
+                "type": "word",
+                "value": 4660
               }
             }
           ]
@@ -207,6 +223,14 @@
             {
               "column": 0,
               "effect": "pitch.slide_up",
+              "operand": {
+                "type": "byte",
+                "value": 2
+              }
+            },
+            {
+              "column": 1,
+              "effect": "x.example.none",
               "operand": {
                 "type": "none"
               }
@@ -372,6 +396,11 @@
         "lead",
         "bright"
       ],
+      "preset_metadata": {
+        "author": "ChipComposer",
+        "description": "Golden lead preset",
+        "created_with": "ChipComposer 0.1.0"
+      },
       "parameters": {
         "type": "pulse",
         "instrument": {

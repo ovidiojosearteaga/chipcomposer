@@ -8,15 +8,17 @@ This repository currently contains headless implementation increments:
 
 - `nes-hardware` — canonical region/channel/clock/timer tables and conversions.
 - `nes-domain` — canonical project model, structural validation, `.chipcomposer`
-  package codec, `ProjectStore` memory/file persistence, sequential migration
-  plumbing, and a transactional `ProjectSession` with bounded undo/redo and
-  Strict/Composer driver-capability transactions.
+  package codec, `ProjectStore` memory/file persistence, sequential project
+  migrations, `.chipinst` preset packages and import, a transactional
+  `ProjectSession` with bounded undo/redo, Strict/Composer driver and effect
+  capability checks, and note/timer conversion.
 - `nes-apu` — cycle-stamped Pulse 1/Pulse 2/Triangle register trace skeleton.
 
 GUI, sequencing/compiler, audio output, MIDI, export, noise, DMC, frame counter,
 mixer, and PCM rendering are not implemented yet. See
 `docs/13-development-roadmap.md`, `docs/implementation/phase-1-initial-foundation.md`,
-and `docs/implementation/phase-1b-persistence-session.md`.
+`docs/implementation/phase-1b-persistence-session.md`, and
+`docs/implementation/phase-1c-domain-completion.md`.
 
 ## Verification
 
