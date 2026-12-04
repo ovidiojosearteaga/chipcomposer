@@ -61,8 +61,10 @@ resolve ADR-006.
 Phase 2B adds the `nes-engine` manual-timeline scheduler, transport commands,
 looping, seek, offline rendering/sink, prepared real-time context, and the
 isolated `nes-audio-output` CPAL adapter with bounded callback conversion and a
-fixed command queue. Domain song compilation and full device recovery remain
-future work.
+fixed command queue. It also adds Trace/BandLimitedBox4 rendering modes and
+allocation-counter guards for steady-state engine/device conversion. Domain song
+compilation, full device recovery, external conformance, and a verified
+sinc/band-limited renderer remain future work.
 
 ## Recorded decisions (2026-12-03)
 
