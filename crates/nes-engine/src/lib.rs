@@ -1,0 +1,29 @@
+//! Headless NES sequencing and rendering engine.
+//!
+//! Phase 2B provides an immutable manual register-log timeline, a manually
+//! stepped engine context, bounded transport commands, offline rendering, and a
+//! prepared real-time context. Domain song compilation and the CPAL adapter are
+//! separate layers; `nes-engine` has no GUI or device dependency.
+
+#![forbid(unsafe_code)]
+
+pub mod command;
+pub mod context;
+pub mod render;
+pub mod timeline;
+
+pub use command::{CommandQueue, CommandSource, NullCommandSource, TransportCommand};
+pub use context::{
+    EngineContext, EngineContextFactory, PrepareError, PreparedRealtimeContext,
+    RealtimePrepareConfig, TimelineContext, TimelineContextFactory, TimelineIdentity,
+};
+pub use render::{
+    MAX_RENDER_FRAMES, RenderError, RenderRequest, RenderResult, RenderSink, RenderSinkError,
+    RenderSummary, render_offline, render_to_sink,
+};
+pub use timeline::{
+    ApuOperation, ApuOperationKind, DmcMemoryImage, Timeline, TimelineBuilder, TimelineError,
+};
+
+/// Engine/timeline contract version.
+pub const ENGINE_VERSION: u32 = 1;

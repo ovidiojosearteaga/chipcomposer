@@ -15,16 +15,21 @@ This repository currently contains headless implementation increments:
 - `nes-apu` — cycle-stamped Pulse 1/Pulse 2/Triangle/Noise/DMC trace path with
   an automatic `$4017` frame counter, nonlinear mixer, and integer mono PCM
   rendering.
+- `nes-engine` — immutable manual register-log timelines, bounded transport
+  commands, offline rendering, and prepared real-time contexts.
+- `nes-audio-output` — isolated CPAL adapter with bounded mono-to-device format
+  conversion and a fixed command queue.
 
-GUI, sequencing/compiler, audio output, MIDI, and export are not implemented
+GUI, sequencing/compiler domain compilation, MIDI, and export are not implemented
 yet. See `docs/13-development-roadmap.md`,
 `docs/implementation/phase-1-initial-foundation.md`,
 `docs/implementation/phase-1b-persistence-session.md`,
 `docs/implementation/phase-1c-domain-completion.md`,
 `docs/implementation/phase-1d-api-format-freeze-review.md`,
 `docs/implementation/phase-1e-freeze-remediation.md`,
-`docs/implementation/phase-2a-noise-frame-counter.md`, and
-`docs/implementation/phase-2a-dmc-mixer-pcm.md`.
+`docs/implementation/phase-2a-noise-frame-counter.md`,
+`docs/implementation/phase-2a-dmc-mixer-pcm.md`, and
+`docs/implementation/phase-2b-headless-engine-audio-output.md`.
 
 ## Verification
 

@@ -1,0 +1,268 @@
+//! CPAL output adapter for canonical NesEngine mono PCM.
+//!
+//! This crate owns OS device discovery, stream configuration, callback format
+//! conversion, and device error reporting. It must not leak CPAL types into the
+//! domain/engine/APU contracts.
+
+#![forbid(unsafe_code)]
+
+mod format;
+
+pub use format::{AudioSampleFormat, DeviceFormatConverter, NegotiatedAudioFormat, OutputSample};
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU8, Ordering};
+
+use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use nes_engine::{
+    CommandSource, EngineContext, EngineContextFactory, RealtimePrepareConfig, Timeline,
+    TimelineIdentity, TransportCommand,
+};
+
+/// Callback scratch size; larger host callbacks are processed in bounded chunks.
+pub const MAX_CALLBACK_FRAMES: usize = 8_192;
+
+/// Audio output configuration.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AudioOutputConfig {
+    /// Optional output device name. `None` uses the default output device.
+    pub device: Option<String>,
+    /// Optional requested sample rate. `None` uses the device default.
+    pub requested_sample_rate: Option<u32>,
+    /// Optional requested buffer size hint.
+    pub requested_buffer_frames: Option<u32>,
+}
+
+/// Atomic device-error codes reported by the CPAL error callback.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum DeviceErrorCode {
+    /// CPAL reported a stream/device error.
+    StreamError = 1,
+}
+
+/// Output adapter failure.
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum AudioOutputError {
+    /// No matching output device exists.
+    #[error("no matching output device")]
+    NoDevice,
+    /// The device exposes no suitable stream configuration.
+    #[error("no suitable output stream configuration")]
+    NoStreamConfig,
+    /// CPAL device enumeration/configuration error.
+    #[error("audio device error: {0}")]
+    Device(String),
+    /// CPAL stream construction error.
+    #[error("audio stream build error: {0}")]
+    BuildStream(String),
+    /// The engine preparation failed.
+    #[error(transparent)]
+    Prepare(#[from] nes_engine::PrepareError),
+    /// The selected sample format is unsupported.
+    #[error("unsupported output sample format")]
+    UnsupportedSampleFormat,
+}
+
+/// Failure to submit a transport command from the control thread.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum SubmitError {
+    /// The bounded command queue is full.
+    #[error("audio command queue is full")]
+    Full,
+}
+
+/// A live CPAL stream and its negotiated format.
+pub struct AudioStreamHandle {
+    _stream: cpal::Stream,
+    identity: TimelineIdentity,
+    format: NegotiatedAudioFormat,
+    device_error: Arc<AtomicU8>,
+    commands: rtrb::Producer<TransportCommand>,
+}
+
+impl AudioStreamHandle {
+    /// Negotiate a device, prepare the engine context, and start output.
+    pub fn start<F: EngineContextFactory>(
+        config: &AudioOutputConfig,
+        timeline: Box<Timeline>,
+        factory: F,
+    ) -> Result<Self, AudioOutputError> {
+        let host = cpal::default_host();
+        let device = match &config.device {
+            Some(name) => host
+                .output_devices()
+                .map_err(|error| AudioOutputError::Device(error.to_string()))?
+                .find(|device| device.to_string() == *name)
+                .ok_or(AudioOutputError::NoDevice)?,
+            None => host
+                .default_output_device()
+                .ok_or(AudioOutputError::NoDevice)?,
+        };
+
+        let supported = choose_config(&device, config.requested_sample_rate)?;
+        let sample_format = supported.sample_format();
+        let mut stream_config = supported.config();
+        if let Some(frames) = config.requested_buffer_frames {
+            stream_config.buffer_size = cpal::BufferSize::Fixed(frames);
+        }
+        let negotiated = NegotiatedAudioFormat {
+            sample_rate: stream_config.sample_rate,
+            channels: stream_config.channels,
+            sample_format: AudioSampleFormat::from_cpal(sample_format)
+                .ok_or(AudioOutputError::UnsupportedSampleFormat)?,
+        };
+        let prepared = factory.prepare(
+            timeline,
+            &RealtimePrepareConfig {
+                sample_rate: negotiated.sample_rate,
+                loop_enabled: true,
+            },
+        )?;
+        let identity = prepared.identity;
+        let context = prepared.context;
+        let (command_producer, command_consumer) = rtrb::RingBuffer::new(64);
+        let error_code = Arc::new(AtomicU8::new(0));
+        let error_flag = error_code.clone();
+        let err_fn = move |_error| {
+            error_flag.store(DeviceErrorCode::StreamError as u8, Ordering::Relaxed);
+        };
+
+        let stream = match sample_format {
+            cpal::SampleFormat::I16 => build_stream::<i16>(
+                &device,
+                &stream_config,
+                negotiated,
+                context,
+                command_consumer,
+                err_fn,
+            )?,
+            cpal::SampleFormat::U16 => build_stream::<u16>(
+                &device,
+                &stream_config,
+                negotiated,
+                context,
+                command_consumer,
+                err_fn,
+            )?,
+            cpal::SampleFormat::F32 => build_stream::<f32>(
+                &device,
+                &stream_config,
+                negotiated,
+                context,
+                command_consumer,
+                err_fn,
+            )?,
+            _ => return Err(AudioOutputError::UnsupportedSampleFormat),
+        };
+        stream
+            .play()
+            .map_err(|error| AudioOutputError::BuildStream(error.to_string()))?;
+        Ok(Self {
+            _stream: stream,
+            identity,
+            format: negotiated,
+            device_error: error_code,
+            commands: command_producer,
+        })
+    }
+
+    /// Negotiated device format.
+    pub fn negotiated_format(&self) -> NegotiatedAudioFormat {
+        self.format
+    }
+
+    /// Identity of the prepared timeline.
+    pub fn identity(&self) -> TimelineIdentity {
+        self.identity
+    }
+
+    /// Submit one fixed-size transport command to the callback queue.
+    pub fn submit(&mut self, command: TransportCommand) -> Result<(), SubmitError> {
+        self.commands.push(command).map_err(|_| SubmitError::Full)
+    }
+
+    /// Last device error code, or `None` when healthy.
+    pub fn device_error(&self) -> Option<DeviceErrorCode> {
+        match self.device_error.load(Ordering::Relaxed) {
+            value if value == DeviceErrorCode::StreamError as u8 => {
+                Some(DeviceErrorCode::StreamError)
+            }
+            _ => None,
+        }
+    }
+
+    /// Pause the CPAL stream.
+    pub fn pause(&self) -> Result<(), AudioOutputError> {
+        self._stream
+            .pause()
+            .map_err(|error| AudioOutputError::Device(error.to_string()))
+    }
+
+    /// Resume the CPAL stream.
+    pub fn play(&self) -> Result<(), AudioOutputError> {
+        self._stream
+            .play()
+            .map_err(|error| AudioOutputError::Device(error.to_string()))
+    }
+}
+
+fn choose_config(
+    device: &cpal::Device,
+    requested_rate: Option<u32>,
+) -> Result<cpal::SupportedStreamConfig, AudioOutputError> {
+    if let Some(rate) = requested_rate {
+        let ranges = device
+            .supported_output_configs()
+            .map_err(|error| AudioOutputError::Device(error.to_string()))?;
+        for range in ranges {
+            if range.min_sample_rate() <= rate && rate <= range.max_sample_rate() {
+                return Ok(range.with_sample_rate(rate));
+            }
+        }
+        return Err(AudioOutputError::NoStreamConfig);
+    }
+    device
+        .default_output_config()
+        .map_err(|error| AudioOutputError::Device(error.to_string()))
+}
+
+struct RingCommandSource {
+    consumer: rtrb::Consumer<TransportCommand>,
+}
+
+impl CommandSource for RingCommandSource {
+    fn pop_command(&mut self) -> Option<TransportCommand> {
+        self.consumer.pop().ok()
+    }
+}
+
+fn build_stream<T>(
+    device: &cpal::Device,
+    stream_config: &cpal::StreamConfig,
+    format: NegotiatedAudioFormat,
+    context: Box<dyn EngineContext>,
+    command_consumer: rtrb::Consumer<TransportCommand>,
+    err_fn: impl FnMut(cpal::Error) + Send + 'static,
+) -> Result<cpal::Stream, AudioOutputError>
+where
+    T: cpal::SizedSample + OutputSample + 'static,
+{
+    let mut converter = DeviceFormatConverter::new(MAX_CALLBACK_FRAMES, format.channels);
+    let mut engine = context;
+    let mut commands = RingCommandSource {
+        consumer: command_consumer,
+    };
+    device
+        .build_output_stream(
+            *stream_config,
+            move |data: &mut [T], _info: &cpal::OutputCallbackInfo| {
+                converter.render_into_with_commands(&mut *engine, data, &mut commands);
+            },
+            err_fn,
+            None,
+        )
+        .map_err(|error| AudioOutputError::BuildStream(error.to_string()))
+}

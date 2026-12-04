@@ -14,6 +14,7 @@ not a substitute for the numbered specifications or ADRs.
 | Phase 1E: Freeze remediation | **Remediation complete; freeze NOT granted** | [phase-1e-freeze-remediation.md](phase-1e-freeze-remediation.md) |
 | Phase 2A: Noise channel + automatic frame counter | **Complete for the declared prototype APU scope** (pre-gate) | [phase-2a-noise-frame-counter.md](phase-2a-noise-frame-counter.md) |
 | Phase 2A: DMC, nonlinear mixer, and integer PCM | **Complete for the declared prototype APU scope** (pre-gate) | [phase-2a-dmc-mixer-pcm.md](phase-2a-dmc-mixer-pcm.md) |
+| Phase 2B: Headless engine and CPAL adapter | **Complete for the declared prototype scope** (pre-gate) | [phase-2b-headless-engine-audio-output.md](phase-2b-headless-engine-audio-output.md) |
 
 The initial foundation is complete as a headless prototype: the workspace builds,
 the domain round-trips a five-channel project through the native package, the
@@ -57,6 +58,12 @@ memory/DMA hooks, the versioned nonlinear mixer, integer mono PCM rendering, and
 a self-golden register/PCM fixture. It remains a trace/fallback APU and does not
 resolve ADR-006.
 
+Phase 2B adds the `nes-engine` manual-timeline scheduler, transport commands,
+looping, seek, offline rendering/sink, prepared real-time context, and the
+isolated `nes-audio-output` CPAL adapter with bounded callback conversion and a
+fixed command queue. Domain song compilation and full device recovery remain
+future work.
+
 ## Recorded decisions (2026-12-03)
 
 These are implementation-direction decisions, not ADR approvals or Phase 0
@@ -80,6 +87,7 @@ exit approval.
 | Phase 1E remediation | Canonical `preset_metadata: null`, non-exhaustive growth policy, effect-registry transaction validation, preset asset-path remapping, JSON/entity limits, expanded tests, CI, and `cargo deny` are implemented. The freeze remains **NOT granted**. |
 | CI/dependency gate | `.github/workflows/ci.yml` and a provisional `deny.toml` exist; local `cargo deny check` passes. The project license itself remains undecided. |
 | APU noise/frame counter | Noise LFSR/modes/tables and the automatic `$4017` frame counter are implemented as a pre-gate trace/fallback path. Initial LFSR=1 and the 3/4-cycle write delay are labeled deterministic skeleton policies. |
+| Engine/audio output | `nes-engine` provides a manual immutable timeline, bounded transport commands, offline/RT contexts, and block-invariant rendering. `nes-audio-output` is the isolated CPAL 0.18.2 adapter. Domain song compilation, checkpoint seek, and device recovery remain future work. |
 | Diagnostic schema | Keep the current `Diagnostic` subset provisional; expand it during later validation work. Do not freeze it for GUI/engine/export consumers. |
 | Dependency/license posture | Accept the provisional dependency set for the prototype. Run `cargo deny`/license/advisory review before calling the workspace a baseline or releasing. |
 | External APU conformance | The hand-authored reference trace is accepted for this skeleton. External ROM/emulator conformance remains future work; no hardware-conformance claim. |
@@ -98,11 +106,11 @@ exit approval.
 
 ## Next milestone
 
-**Phase 2B — headless sequencer/renderer.** Proposed scope: independent
-tick/register-log scheduler and fixture format, transport/scopes/loops/seek,
-manual timeline execution, immutable preallocated RT context with bounded
-command/event queues, offline rendering, and block-partition equivalence.
+**Phase 3 — Audio Core and Domain integration.** Compile canonical project songs
+into immutable engine timelines, connect note/instrument/effect/timing/loop
+semantics, add snapshot identity/replacement, playback commands/events, and
+strict direct-engine vs target-driver fixtures.
 
-The CPAL adapter (`nes-audio-output`) follows only after dependency/device gates
-and remains isolated from domain/APU/engine. The APU stays a trace/fallback path
-until ADR-006 and external conformance gates are resolved.
+The Phase 1 freeze decisions and external APU conformance gates remain open.
+Phase 2 is complete for the declared prototype scope but is not a production
+accuracy claim.

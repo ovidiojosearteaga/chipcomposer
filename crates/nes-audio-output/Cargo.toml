@@ -1,0 +1,18 @@
+[package]
+name = "nes-audio-output"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+nes-engine.workspace = true
+cpal.workspace = true
+rtrb.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+nes-hardware.workspace = true

@@ -3,6 +3,8 @@ members = [
     "crates/nes-hardware",
     "crates/nes-domain",
     "crates/nes-apu",
+    "crates/nes-engine",
+    "crates/nes-audio-output",
 ]
 resolver = "3"
 
@@ -23,6 +25,10 @@ tempfile = "3.27"
 proptest = "1.9"
 
 nes-hardware = { version = "0.1.0", path = "crates/nes-hardware" }
+nes-apu = { version = "0.1.0", path = "crates/nes-apu" }
+nes-engine = { version = "0.1.0", path = "crates/nes-engine" }
+cpal = "0.18.2"
+rtrb = "0.4.1"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

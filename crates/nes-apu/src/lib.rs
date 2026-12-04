@@ -270,6 +270,11 @@ impl<M: DmcMemory, D: DmaObserver> Apu<M, D> {
         )
     }
 
+    /// Current canonical mono PCM sample without advancing time.
+    pub fn current_sample(&self) -> i16 {
+        self.mix_sample()
+    }
+
     /// Write an APU register at a CPU-cycle timestamp.
     ///
     /// Implemented registers are `$4000`–`$4008`, `$400A`–`$4013`, `$4015`, and

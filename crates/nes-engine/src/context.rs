@@ -1,0 +1,320 @@
+//! Headless engine context and prepared real-time handoff.
+
+use std::sync::Arc;
+
+use nes_apu::{Apu, DmcMemory, NullDmaObserver};
+use nes_hardware::{Region, cpu_clock_rate};
+
+use crate::command::{CommandSource, TransportCommand};
+use crate::timeline::{ApuOperationKind, Timeline};
+
+const COMMAND_BUDGET: usize = 16;
+
+/// Engine processing contract used by offline and real-time adapters.
+pub trait EngineContext: Send {
+    /// Render exactly one mono signed-16-bit sample per output frame.
+    ///
+    /// Implementations must drain at most a fixed command budget and must not
+    /// allocate or perform unbounded catch-up work.
+    fn process_mono_frames(&mut self, output_frames: &mut [i16], commands: &mut dyn CommandSource);
+}
+
+/// Realtime preparation configuration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RealtimePrepareConfig {
+    /// Canonical output sample rate.
+    pub sample_rate: u32,
+    /// Initial timeline loop state.
+    pub loop_enabled: bool,
+}
+
+/// Stable identity of a prepared timeline context.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TimelineIdentity {
+    /// Timeline content hash.
+    pub content_hash: [u8; 32],
+    /// Canonical output sample rate.
+    pub sample_rate: u32,
+    /// Hardware region.
+    pub region: Region,
+}
+
+/// Fully allocated context ready for the audio callback.
+pub struct PreparedRealtimeContext {
+    /// Identity of the prepared timeline.
+    pub identity: TimelineIdentity,
+    /// Boxed context; allocation occurs before handoff.
+    pub context: Box<dyn EngineContext>,
+}
+
+/// Preparation failure.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum PrepareError {
+    /// The selected sample rate must be positive.
+    #[error("sample rate must be greater than zero")]
+    InvalidSampleRate,
+}
+
+/// Control-thread context factory.
+pub trait EngineContextFactory {
+    /// Prepare all callback-owned state off-RT.
+    fn prepare(
+        &self,
+        timeline: Box<Timeline>,
+        config: &RealtimePrepareConfig,
+    ) -> Result<PreparedRealtimeContext, PrepareError>;
+}
+
+/// Default timeline context factory.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct TimelineContextFactory;
+
+impl EngineContextFactory for TimelineContextFactory {
+    fn prepare(
+        &self,
+        timeline: Box<Timeline>,
+        config: &RealtimePrepareConfig,
+    ) -> Result<PreparedRealtimeContext, PrepareError> {
+        if config.sample_rate == 0 {
+            return Err(PrepareError::InvalidSampleRate);
+        }
+        let identity = TimelineIdentity {
+            content_hash: timeline.content_hash(),
+            sample_rate: config.sample_rate,
+            region: timeline.region(),
+        };
+        Ok(PreparedRealtimeContext {
+            identity,
+            context: Box::new(TimelineContext::new(
+                *timeline,
+                config.sample_rate,
+                config.loop_enabled,
+            )),
+        })
+    }
+}
+
+#[derive(Debug, Clone)]
+struct SliceDmcMemory {
+    base_address: u16,
+    bytes: Arc<[u8]>,
+}
+
+impl SliceDmcMemory {
+    fn empty() -> Self {
+        Self {
+            base_address: 0,
+            bytes: Arc::from([]),
+        }
+    }
+}
+
+impl DmcMemory for SliceDmcMemory {
+    fn read_dmc(&mut self, cpu_address: u16) -> u8 {
+        let Some(offset) = cpu_address.checked_sub(self.base_address) else {
+            return 0;
+        };
+        self.bytes.get(usize::from(offset)).copied().unwrap_or(0)
+    }
+}
+
+/// Manually stepped engine context over one immutable timeline.
+pub struct TimelineContext {
+    timeline: Timeline,
+    apu: Apu<SliceDmcMemory, NullDmaObserver>,
+    sample_rate: u32,
+    render_phase: u64,
+    operation_index: usize,
+    iteration: u64,
+    loop_enabled: bool,
+    paused: bool,
+    panic: bool,
+}
+
+impl TimelineContext {
+    /// Construct a context at cycle zero.
+    pub fn new(timeline: Timeline, sample_rate: u32, loop_enabled: bool) -> Self {
+        let sample_rate = sample_rate.max(1);
+        let apu = Self::make_apu(&timeline, sample_rate);
+        Self {
+            timeline,
+            apu,
+            sample_rate,
+            render_phase: 0,
+            operation_index: 0,
+            iteration: 0,
+            loop_enabled,
+            paused: false,
+            panic: false,
+        }
+    }
+
+    /// Current absolute CPU cycle.
+    pub fn position_cycle(&self) -> u64 {
+        self.apu.last_cycle()
+    }
+
+    /// Seek with deterministic voice reset (`ResetVoices` policy).
+    pub fn seek(&mut self, cycle: u64) {
+        self.reset_to(cycle);
+    }
+
+    /// Whether transport is paused.
+    pub fn is_paused(&self) -> bool {
+        self.paused
+    }
+
+    /// Whether panic silence is active.
+    pub fn is_panic(&self) -> bool {
+        self.panic
+    }
+
+    fn make_apu(timeline: &Timeline, sample_rate: u32) -> Apu<SliceDmcMemory, NullDmaObserver> {
+        let memory = timeline
+            .dmc_memory()
+            .map(|memory| SliceDmcMemory {
+                base_address: memory.base_address,
+                bytes: memory.bytes.clone(),
+            })
+            .unwrap_or_else(SliceDmcMemory::empty);
+        Apu::with_dmc_memory_and_sample_rate(
+            timeline.region(),
+            memory,
+            NullDmaObserver,
+            sample_rate,
+        )
+    }
+
+    fn reset_to(&mut self, cycle: u64) {
+        self.apu = Self::make_apu(&self.timeline, self.sample_rate);
+        let _ = self.apu.advance_to(cycle);
+        self.render_phase = 0;
+        self.reposition_operations(cycle);
+    }
+
+    fn reposition_operations(&mut self, cycle: u64) {
+        let loop_end = self.timeline.loop_end_cycle();
+        let loop_enabled = self.loop_enabled && loop_end.is_some();
+        self.iteration = if loop_enabled {
+            cycle / loop_end.unwrap_or(1)
+        } else {
+            0
+        };
+        self.operation_index = self.timeline.operations().partition_point(|operation| {
+            let absolute = if loop_enabled {
+                loop_end.unwrap_or(1) * self.iteration + operation.cpu_cycle
+            } else {
+                operation.cpu_cycle
+            };
+            absolute < cycle
+        });
+    }
+
+    fn next_operation_cycle(&self) -> Option<u64> {
+        let operation = self.timeline.operations().get(self.operation_index)?;
+        let base = if self.loop_enabled {
+            match self.timeline.loop_end_cycle() {
+                Some(end) => end * self.iteration,
+                None => 0,
+            }
+        } else {
+            0
+        };
+        Some(base + operation.cpu_cycle)
+    }
+
+    fn advance_operation(&mut self) {
+        self.operation_index += 1;
+        if self.operation_index >= self.timeline.operations().len()
+            && self.loop_enabled
+            && self.timeline.loop_end_cycle().is_some()
+        {
+            self.iteration += 1;
+            self.operation_index = 0;
+        }
+    }
+
+    fn apply_operation(&mut self) {
+        let Some(operation) = self.timeline.operations().get(self.operation_index) else {
+            return;
+        };
+        let cycle = self.next_operation_cycle().unwrap_or(self.apu.last_cycle());
+        let kind = operation.kind.clone();
+        match kind {
+            ApuOperationKind::Write { address, value } => {
+                let _ = self.apu.write_register(cycle, address, value);
+            }
+            ApuOperationKind::ReadStatus { open_bus } => {
+                let _ = self.apu.read_register(cycle, 0x4015, open_bus);
+            }
+        }
+    }
+
+    fn process_frame(&mut self) -> i16 {
+        let clock = cpu_clock_rate(self.timeline.region());
+        let denominator = u64::from(clock.denominator()) * u64::from(self.sample_rate);
+        let total = self.render_phase.saturating_add(clock.numerator_hz());
+        let cycles = total / denominator;
+        self.render_phase = total % denominator;
+        let target = self.apu.last_cycle().saturating_add(cycles);
+
+        while let Some(operation_cycle) = self.next_operation_cycle() {
+            if operation_cycle > target {
+                break;
+            }
+            if operation_cycle < self.apu.last_cycle() {
+                self.advance_operation();
+                continue;
+            }
+            let _ = self.apu.advance_to(operation_cycle);
+            self.apply_operation();
+            self.advance_operation();
+        }
+        let _ = self.apu.advance_to(target);
+        self.apu.current_sample()
+    }
+
+    fn apply_command(&mut self, command: TransportCommand) {
+        match command {
+            TransportCommand::Play => {
+                self.paused = false;
+                self.panic = false;
+            }
+            TransportCommand::Pause => self.paused = true,
+            TransportCommand::Stop => {
+                self.reset_to(0);
+                self.paused = true;
+            }
+            TransportCommand::Seek { cycle } => {
+                self.reset_to(cycle);
+            }
+            TransportCommand::SetLoop { enabled } => {
+                self.loop_enabled = enabled;
+                self.reposition_operations(self.apu.last_cycle());
+            }
+            TransportCommand::PanicSilence => {
+                self.panic = true;
+                self.paused = true;
+            }
+        }
+    }
+}
+
+impl EngineContext for TimelineContext {
+    fn process_mono_frames(&mut self, output_frames: &mut [i16], commands: &mut dyn CommandSource) {
+        for _ in 0..COMMAND_BUDGET {
+            let Some(command) = commands.pop_command() else {
+                break;
+            };
+            self.apply_command(command);
+        }
+        if self.paused || self.panic {
+            output_frames.fill(0);
+            return;
+        }
+        for sample in output_frames {
+            *sample = self.process_frame();
+        }
+    }
+}
