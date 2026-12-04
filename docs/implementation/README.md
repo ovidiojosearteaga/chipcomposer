@@ -72,8 +72,10 @@ notes, hardware instrument parameters, DMC samples, grooves, initial strict
 effects, instrument volume/duty/arpeggio/pitch macros, and order/section/song
 loop ranges; compilation identity/content hashes; a parity comparator scaffold;
 a thread-safe mock playback controller with generation-safe replacement; and a
-public headless consumer test. Target-driver parity, checkpoint seek, and a real
-CPAL-backed controller remain open, so Mandatory Milestone 3 is not fully met.
+public headless consumer test. Replay-from-start seek and trace-parity
+scaffolding are present. Target-driver parity, full checkpoint serialization,
+and a real CPAL-backed controller remain open, so Mandatory Milestone 3 is not
+fully met.
 
 ## Recorded decisions (2026-12-03)
 

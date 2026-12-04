@@ -12,10 +12,12 @@ pub enum TransportCommand {
     Pause,
     /// Pause and reset transport to the timeline start.
     Stop,
-    /// Seek with deterministic voice reset.
+    /// Seek to an absolute CPU cycle.
     Seek {
         /// Absolute CPU cycle destination.
         cycle: u64,
+        /// Seek policy.
+        policy: crate::context::SeekPolicy,
     },
     /// Enable/disable timeline looping.
     SetLoop {

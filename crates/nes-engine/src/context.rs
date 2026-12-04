@@ -10,6 +10,16 @@ use crate::timeline::{ApuOperationKind, Timeline};
 
 const COMMAND_BUDGET: usize = 16;
 
+/// Seek policy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum SeekPolicy {
+    /// Reset voices at the destination (deterministic but may differ from play-through).
+    ResetVoices,
+    /// Replay the timeline from the start without rendering to reconstruct play-through state.
+    ReplayFromStart,
+}
+
 /// Engine processing contract used by offline and real-time adapters.
 pub trait EngineContext: Send {
     /// Render exactly one mono signed-16-bit sample per output frame.
@@ -172,7 +182,31 @@ impl TimelineContext {
 
     /// Seek with deterministic voice reset (`ResetVoices` policy).
     pub fn seek(&mut self, cycle: u64) {
-        self.reset_to(cycle);
+        self.seek_with_policy(cycle, SeekPolicy::ResetVoices);
+    }
+
+    /// Seek using the selected policy.
+    pub fn seek_with_policy(&mut self, cycle: u64, policy: SeekPolicy) {
+        match policy {
+            SeekPolicy::ResetVoices => self.reset_to(cycle),
+            SeekPolicy::ReplayFromStart => self.replay_to(cycle),
+        }
+    }
+
+    fn replay_to(&mut self, cycle: u64) {
+        self.reset_to(0);
+        while let Some(operation_cycle) = self.next_operation_cycle() {
+            if operation_cycle > cycle {
+                break;
+            }
+            if self.apu.advance_to(operation_cycle).is_err() {
+                break;
+            }
+            self.apply_operation();
+            self.advance_operation();
+        }
+        let _ = self.apu.advance_to(cycle);
+        self.render_phase = 0;
     }
 
     /// Whether transport is paused.
@@ -183,6 +217,11 @@ impl TimelineContext {
     /// Whether panic silence is active.
     pub fn is_panic(&self) -> bool {
         self.panic
+    }
+
+    /// Digital APU snapshot for deterministic seek/parity tests.
+    pub fn digital_state(&self) -> nes_apu::ApuDigitalState {
+        self.apu.digital_state()
     }
 
     fn make_apu(timeline: &Timeline, sample_rate: u32) -> Apu<SliceDmcMemory, NullDmaObserver> {
@@ -329,8 +368,8 @@ impl TimelineContext {
                 self.reset_to(0);
                 self.paused = true;
             }
-            TransportCommand::Seek { cycle } => {
-                self.reset_to(cycle);
+            TransportCommand::Seek { cycle, policy } => {
+                self.seek_with_policy(cycle, policy);
             }
             TransportCommand::SetLoop { enabled } => {
                 self.loop_enabled = enabled;

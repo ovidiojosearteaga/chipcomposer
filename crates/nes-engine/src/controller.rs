@@ -45,10 +45,12 @@ pub enum PlaybackCommand {
     Pause,
     /// Stop and reset to scope start.
     Stop,
-    /// Seek with deterministic voice reset.
+    /// Seek to an absolute CPU cycle.
     Seek {
         /// Absolute CPU cycle destination.
         cycle: u64,
+        /// Seek policy.
+        policy: crate::context::SeekPolicy,
     },
     /// Enable/disable looping.
     SetLoop {

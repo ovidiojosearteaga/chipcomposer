@@ -41,6 +41,9 @@ checkpoint seek, and the real CPAL-backed playback controller remain open.
 - Added `compare_traces` scaffolding: a missing target trace reports
   `MissingTarget` and never claims parity; matching/diverging target traces are
   explicit.
+- Added seek policies: `ResetVoices` and deterministic `ReplayFromStart`
+  reconstruction. Replay seek matches play-through APU state in tests; full
+  checkpoint serialization remains open.
 - Added a mockable `PlaybackController` contract with:
   - bounded command submission;
   - replacement reservation/generation handling;
@@ -74,7 +77,9 @@ checkpoint seek, and the real CPAL-backed playback controller remain open.
 - Timelines truncate unreachable sections after a selected loop end; this is
   musically correct for the loop but means a later section is not compiled into
   that looped snapshot.
-- Checkpoint/reconstruction seek and a real CPAL-backed controller remain open.
+- Full checkpoint serialization/restore remains open; `ReplayFromStart` is the
+  current deterministic reconstruction path. A real CPAL-backed controller
+  remains open.
 
 ## 2. Verification
 
@@ -82,7 +87,7 @@ checkpoint seek, and the real CPAL-backed playback controller remain open.
 |---|---|
 | `cargo fmt --all -- --check` | Passed. |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Passed. |
-| `cargo test --workspace --locked` | **204 passed, 0 failed, 1 ignored**. |
+| `cargo test --workspace --locked` | **205 passed, 0 failed, 1 ignored**. |
 | `cargo build --workspace --locked` | Passed. |
 | `cargo doc --workspace --no-deps --locked` | Passed. |
 | `cargo deny check` | Passed for the current dependency set. |

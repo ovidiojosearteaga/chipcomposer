@@ -22,7 +22,7 @@ pub use compiler::{
 };
 pub use context::{
     EngineContext, EngineContextFactory, PrepareError, PreparedRealtimeContext,
-    RealtimePrepareConfig, TimelineContext, TimelineContextFactory, TimelineIdentity,
+    RealtimePrepareConfig, SeekPolicy, TimelineContext, TimelineContextFactory, TimelineIdentity,
 };
 pub use controller::{
     CancelOutcome, EngineEvent, EventDrain, MockPlaybackController, PlaybackCommand,

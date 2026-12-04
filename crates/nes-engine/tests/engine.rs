@@ -123,7 +123,10 @@ fn pause_play_stop_and_seek_update_transport_state() {
     assert_eq!(context.position_cycle(), 0);
 
     let mut queue = CommandQueue::new(8);
-    assert!(queue.push(TransportCommand::Seek { cycle: 50_000 }));
+    assert!(queue.push(TransportCommand::Seek {
+        cycle: 50_000,
+        policy: nes_engine::SeekPolicy::ResetVoices,
+    }));
     context.process_mono_frames(&mut output, &mut queue);
     assert_eq!(context.position_cycle(), 50_000);
 }
@@ -278,4 +281,20 @@ fn band_limited_engine_mode_is_distinct_and_block_invariant() {
         }
     }
     assert_eq!(manual, band_limited);
+}
+
+#[test]
+fn replay_seek_reconstructs_play_through_state() {
+    let timeline = timeline(None);
+    let mut played = TimelineContext::new(timeline.clone(), 44_100, false);
+    let mut commands = NullCommandSource;
+    let mut output = [0i16; 128];
+    played.process_mono_frames(&mut output, &mut commands);
+    let cycle = played.position_cycle();
+    let expected = played.digital_state();
+
+    let mut sought = TimelineContext::new(timeline, 44_100, false);
+    sought.seek_with_policy(cycle, nes_engine::SeekPolicy::ReplayFromStart);
+    assert_eq!(sought.position_cycle(), cycle);
+    assert_eq!(sought.digital_state(), expected);
 }
