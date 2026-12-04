@@ -10,7 +10,7 @@ ChipComposer is a native desktop music composition application for the original 
 - **Primary language:** Rust is mandatory for all application, domain, audio, sequencing, GUI, MIDI, export, and verification logic.
 - **Core architecture:** Audio Core First. The NES Audio Core and NES Music Domain are headless and must not depend on the GUI.
 - **NES runtime exception:** NSF/game playback requires a separate 6502 target artifact. This does not change Rust's status as the desktop implementation language.
-- **Implementation state at last inspection:** no Cargo workspace, Rust source, or CI configuration was present. The repository has specifications, audit documents, a README, `AGENTS.md`, and a visual asset. Re-check the tree before assuming this snapshot remains current.
+- **Implementation state at last inspection:** a Cargo workspace now exists with `nes-hardware`, `nes-domain`, and `nes-apu`. It is a pre-gate prototype; GUI, sequencing/compiler, audio output, MIDI, export, and CI configuration are not present. See `docs/implementation/README.md` and re-check the tree before assuming this snapshot remains current.
 
 ## B. Source of Truth and Documentation
 
@@ -61,7 +61,7 @@ Rules:
 ## C. Mandatory Technology Rules
 
 - Use Rust for all first-party application code. Do not introduce another primary language, runtime, or framework without explicit human approval and an ADR.
-- `docs/06-system-architecture.md` proposes an eight-crate workspace; `docs/17-architecture-decision-records.md` defines “Accepted” as recommended for approval. No Cargo workspace or approval record exists in the repository, so actual owner approval is unknown. Verify manifests and obtain confirmation before creating or freezing crate boundaries; do not treat the proposed layout as approved solely because it is listed here.
+- `docs/06-system-architecture.md` proposes an eight-crate workspace; `docs/17-architecture-decision-records.md` defines “Accepted” as recommended for approval. A three-crate prototype workspace (`nes-hardware`, `nes-domain`, `nes-apu`) now exists, but the full eight-crate layout and owner approval remain unconfirmed. Verify manifests and obtain confirmation before creating or freezing further crate boundaries; do not treat the proposed layout as approved solely because it is listed here.
 - Pin the toolchain with `rust-toolchain.toml` once the workspace exists. Keep a committed `Cargo.lock`; use `--locked` in verification.
 - Prefer small, maintained, Rust-native dependencies. Verify license, maintenance, platform support, transitive native dependencies, and real-time behavior before adoption.
 - Pin third-party versions deliberately; do not use floating branches or assume research-snapshot versions (`docs/18-rust-technology-stack.md`) are approved.

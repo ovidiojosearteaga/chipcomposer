@@ -270,7 +270,7 @@ Architect-raised decisions and dispositions:
 4. **Load-time validation / untrusted input** — load-time integrity validation is implemented and tested. Compression-ratio/ZIP-bomb, JSON depth/entity-count ceilings, duplicate/case-colliding paths, and atomic failure injection remain gaps.
 5. **Validation diagnostic contract** — `Diagnostic` is explicitly a forward-compatible subset, and `validate_integrity` is not frozen. Shared-schema expansion remains a contract decision.
 
-Architect follow-ups addressed in this remediation: dependency diagram corrected; `ApuError`/state snapshots made `#[non_exhaustive]`; `advance_to` inclusivity/error non-mutation documented and tested; extensions tested at documented scopes; path/case/compression-ratio/load-time/atomic-failure tests added; `#![forbid(unsafe_code)]` and no non-test `unwrap`/`expect` confirmed by source search. Remaining follow-ups: duplicate-entry test construction, symlink-entry test, JSON depth/entity-count ceilings, and crash-durability scope.
+The owner recorded a direction for these decisions on 2026-12-03; see §12. Architect follow-ups addressed in this remediation: dependency diagram corrected; `ApuError`/state snapshots made `#[non_exhaustive]`; `advance_to` inclusivity/error non-mutation documented and tested; extensions tested at documented scopes; path/case/compression-ratio/load-time/atomic-failure tests added; `#![forbid(unsafe_code)]` and no non-test `unwrap`/`expect` confirmed by source search. Remaining follow-ups: duplicate-entry test construction, symlink-entry test, JSON depth/entity-count ceilings, and crash-durability scope.
 
 ## 9. Permission limitations
 
@@ -325,7 +325,28 @@ Architect follow-ups addressed in this remediation: dependency diagram corrected
 prototype. It should not be cited as Phase 0 approval, Phase 1 acceptance, an
 approved project-format freeze, or external APU conformance.
 
-## 12. Recommended next milestone
+## 12. Recorded decisions (2026-12-03)
+
+These are implementation-direction decisions recorded with project-owner
+direction. They are not ADR approvals or Phase 0 exit approval.
+
+| Decision | Recorded direction |
+|---|---|
+| Milestone status | Initial foundation is a **pre-gate prototype**, not an approved baseline. Phase 0 approval remains open. |
+| APU strategy | Fresh Rust `nes-apu` remains a **trace/fallback skeleton**. ADR-006 and any production APU selection remain open. |
+| Persistence boundary | Adopt `ProjectStore` in Phase 1B; keep `ProjectCodec` internal/provisional and add memory/file stores. Not implemented yet. |
+| Project-format freeze | Do not freeze v1 yet. Freeze after migrations, presets, and golden fixtures are proven. |
+| Diagnostic schema | Keep the current `Diagnostic` subset provisional; expand it during Phase 1B Strict/Composer and driver validation. Do not freeze it for GUI/engine/export consumers. |
+| Dependency/license posture | Accept the provisional dependency set for the prototype. Run `cargo deny`/license/advisory review before calling the workspace a baseline or releasing. |
+| External APU conformance | Hand-authored reference trace is accepted for this skeleton. External ROM/emulator conformance remains future work; no hardware-conformance claim. |
+| Stale status docs | Authorized and updated: `docs/README.md` and `AGENTS.md` now reflect the three-crate prototype. |
+
+**Remaining approval gates:** Phase 0 exit approval; ADR-006 production APU
+selection; format-v1 freeze; dependency/license/advisory acceptance; external
+APU conformance; and any shared ADRs/contracts still marked proposed or
+provisional.
+
+## 13. Recommended next milestone
 
 Resolve the open contract decisions and complete the Phase 1 persistence/transaction boundary before broadening the APU:
 

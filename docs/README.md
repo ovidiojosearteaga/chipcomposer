@@ -1,10 +1,10 @@
 # ChipComposer Technical Blueprint
 
-This directory is the research, product, hardware, UX, Rust architecture, verification, and delivery blueprint for **ChipComposer**. It is a planning deliverable only: no application implementation or dependencies have been added.
+This directory is the research, product, hardware, UX, Rust architecture, verification, and delivery blueprint for **ChipComposer**. A first headless prototype now exists under `crates/`; see [Implementation Status](implementation/README.md). The numbered specifications remain the written baseline and are not approved merely because implementation exists.
 
 **Research baseline:** 2026-12-01  
 **Primary implementation language:** Rust (mandatory)  
-**Repository starting point:** greenfield except for the root two-line README. A supplied visual reference became available during the review at `assets/a_wide_screenshot_of_a_dark_themed_music_tracker_d.png`; it remains unchanged and informs the UX direction.
+**Repository starting point:** greenfield except for the root README; a first headless prototype now exists under `crates/`. A supplied visual reference became available during the review at `assets/a_wide_screenshot_of_a_dark_themed_music_tracker_d.png`; it remains unchanged and informs the UX direction.
 
 ## 1. Recommended reading order
 
