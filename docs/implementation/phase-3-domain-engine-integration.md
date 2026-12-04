@@ -1,12 +1,12 @@
-# Phase 3 — Domain→Engine Headless Compiler Completion
+# Phase 3 — Domain→Engine Prototype Integration
 
 **Date:** 2026-12-03
 **Scope:** Compile canonical project songs into immutable engine timelines, add
-identity/content hashes, a mockable playback controller surface, and a public
-headless consumer workflow.
-**Status:** **Phase 3 headless compiler completion complete for the declared
-prototype scope; Mandatory Milestone 3 is NOT fully met.** Target-driver parity,
-checkpoint seek, and the real CPAL-backed playback controller remain open.
+identity/content hashes, checkpoint/replay seek, mock and CPAL-backed playback
+controllers, parity scaffolding, and a public headless consumer workflow.
+**Status:** **Phase 3 prototype integration complete for the declared scope;
+Mandatory Milestone 3 is NOT fully met.** Target-driver parity and real-device
+recovery/latency evidence remain open.
 
 ## 1. Implemented
 
@@ -42,8 +42,9 @@ checkpoint seek, and the real CPAL-backed playback controller remain open.
   `MissingTarget` and never claims parity; matching/diverging target traces are
   explicit.
 - Added seek policies: `ResetVoices` and deterministic `ReplayFromStart`
-  reconstruction. Replay seek matches play-through APU state in tests; full
-  checkpoint serialization remains open.
+  reconstruction. Replay seek matches play-through APU state in tests.
+- Added opaque full context checkpoints (`TimelineCheckpoint`) capturing APU,
+  transport/render state; restore resume is PCM/state identical in tests.
 - Added a mockable `PlaybackController` contract with:
   - bounded command submission;
   - replacement reservation/generation handling;
@@ -52,9 +53,12 @@ checkpoint seek, and the real CPAL-backed playback controller remain open.
   - bounded important-event draining.
 - Added `MockPlaybackController` with scripted state, command recording,
   full-queue injection, event injection, and replacement bookkeeping.
-- The mock is thread-safe and CPAL-free; it is the GUI test seam. A real
-  CPAL-backed controller remains to be implemented in `nes-audio-output`/GUI
-  integration.
+- The mock is thread-safe and CPAL-free; it is the GUI test seam.
+- Added `CpalPlaybackController` in `nes-audio-output`: CPAL stream, bounded
+  command queue, generation-safe replacement queue, retirement/reclamation
+  queue, callback event channel, atomic position/transport, and device-error
+  flag. Replacement swap/cancel/retirement are unit-tested; real-device
+  playback and device-loss/xrun recovery were not executable here.
 
 ### 1.3 Public headless consumer workflow
 
@@ -77,9 +81,10 @@ checkpoint seek, and the real CPAL-backed playback controller remain open.
 - Timelines truncate unreachable sections after a selected loop end; this is
   musically correct for the loop but means a later section is not compiled into
   that looped snapshot.
-- Full checkpoint serialization/restore remains open; `ReplayFromStart` is the
-  current deterministic reconstruction path. A real CPAL-backed controller
-  remains open.
+- Real-device playback, device-loss/xrun recovery, and latency baselines were
+  not executed. Retirement queue overflow handling is a residual RT risk.
+- Target-driver encoding and an exported trace corpus remain absent; the parity
+  comparator reports `MissingTarget` until one exists.
 
 ## 2. Verification
 
@@ -87,7 +92,7 @@ checkpoint seek, and the real CPAL-backed playback controller remain open.
 |---|---|
 | `cargo fmt --all -- --check` | Passed. |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Passed. |
-| `cargo test --workspace --locked` | **205 passed, 0 failed, 1 ignored**. |
+| `cargo test --workspace --locked` | **209 passed, 0 failed, 1 ignored**. |
 | `cargo build --workspace --locked` | Passed. |
 | `cargo doc --workspace --no-deps --locked` | Passed. |
 | `cargo deny check` | Passed for the current dependency set. |
@@ -98,8 +103,10 @@ checkpoint seek, and the real CPAL-backed playback controller remain open.
   effect registry execution remains open.
 - No target `DriverProfile`/ABI encoding, exported-driver fixture, or
   direct-vs-exported semantic comparison.
-- No checkpoint/snapshot seek; engine seek is `ResetVoices` only.
-- No real `PlaybackController` backed by CPAL; only the mock contract.
+- Real CPAL device playback, device-loss/xrun recovery, and latency baselines
+  were not executable in this environment.
+- Retirement-queue overflow can still drop a context on the callback; a fully
+  allocation-free reclamation path needs further work.
 - Loop scopes are compiled for order/section/song; later unreachable sections
   are truncated. Pattern-local playback scopes remain a transport concern.
 - No GUI integration or public application workflow.
@@ -109,7 +116,8 @@ checkpoint seek, and the real CPAL-backed playback controller remain open.
 
 ## 4. Next
 
-Expand Phase 3 with the remaining effect-registry execution, checkpoint seek, a
-CPAL-backed controller, and a real direct-vs-target-driver fixture corpus.
+Expand Phase 3 with the remaining effect-registry execution and a real
+direct-vs-target-driver fixture corpus; run CPAL device-loss/xrun/latency tests
+on reference hardware.
 Phase 4 GUI work can begin against the mock controller only after the controller
 and compiler contracts are reviewed.

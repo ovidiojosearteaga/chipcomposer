@@ -94,3 +94,18 @@ fn steady_state_device_conversion_allocates_nothing() {
     });
     assert_eq!(info.count_total, 0);
 }
+
+#[test]
+fn cpal_controller_fails_closed_for_unknown_device() {
+    use nes_audio_output::CpalPlaybackController;
+    let timeline = Timeline::builder(Region::Ntsc).build().unwrap();
+    let config = AudioOutputConfig {
+        device: Some("chipcomposer-no-such-controller-device".to_owned()),
+        ..AudioOutputConfig::default()
+    };
+    match CpalPlaybackController::start(&config, Box::new(timeline), TimelineContextFactory) {
+        Err(AudioOutputError::NoDevice) => {}
+        Ok(_) => panic!("unexpectedly opened a controller device"),
+        Err(other) => panic!("expected no-device error, got {other:?}"),
+    }
+}

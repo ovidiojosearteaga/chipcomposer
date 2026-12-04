@@ -6,8 +6,10 @@
 
 #![forbid(unsafe_code)]
 
+mod controller;
 mod format;
 
+pub use controller::CpalPlaybackController;
 pub use format::{AudioSampleFormat, DeviceFormatConverter, NegotiatedAudioFormat, OutputSample};
 
 use std::sync::Arc;

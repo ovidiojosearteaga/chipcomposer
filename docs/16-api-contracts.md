@@ -250,9 +250,9 @@ The compiler resolves note-to-timer conversion, groove/tick timing, effect progr
 > hardware instrument parameters, DMC samples, grooves, four initial effects,
 > instrument volume/duty/arpeggio/pitch macros, and order/section/song loop
 > ranges. Other effect-registry entries, checkpoint seek, and target-driver
-> encoding remain open. The mock `PlaybackController` is implemented; a
-> CPAL-backed real controller and a real target/direct fixture corpus are not yet
-> present. No direct-vs-exported parity claim is made.
+> encoding remain open. Mock and CPAL-backed `PlaybackController` implementations
+> are present; real-device recovery/latency evidence and a real target/direct
+> fixture corpus are not yet present. No direct-vs-exported parity claim is made.
 
 ## 6. Offline engine contract
 

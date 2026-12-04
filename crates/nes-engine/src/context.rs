@@ -27,6 +27,11 @@ pub trait EngineContext: Send {
     /// Implementations must drain at most a fixed command budget and must not
     /// allocate or perform unbounded catch-up work.
     fn process_mono_frames(&mut self, output_frames: &mut [i16], commands: &mut dyn CommandSource);
+
+    /// Latest processed CPU cycle, when the context exposes one.
+    fn position_cycle(&self) -> u64 {
+        0
+    }
 }
 
 /// Realtime preparation configuration.
@@ -132,6 +137,26 @@ impl DmcMemory for SliceDmcMemory {
     }
 }
 
+/// Opaque full checkpoint of a manually stepped timeline context.
+#[derive(Clone)]
+pub struct TimelineCheckpoint {
+    apu: Apu<SliceDmcMemory, NullDmaObserver>,
+    render_phase: u64,
+    operation_index: usize,
+    iteration: u64,
+    loop_enabled: bool,
+    rendering_mode: RenderingMode,
+    paused: bool,
+    panic: bool,
+}
+
+impl TimelineCheckpoint {
+    /// Absolute CPU cycle captured by this checkpoint.
+    pub fn cycle(&self) -> u64 {
+        self.apu.last_cycle()
+    }
+}
+
 /// Manually stepped engine context over one immutable timeline.
 pub struct TimelineContext {
     timeline: Timeline,
@@ -222,6 +247,32 @@ impl TimelineContext {
     /// Digital APU snapshot for deterministic seek/parity tests.
     pub fn digital_state(&self) -> nes_apu::ApuDigitalState {
         self.apu.digital_state()
+    }
+
+    /// Capture complete APU/transport/render state.
+    pub fn checkpoint(&self) -> TimelineCheckpoint {
+        TimelineCheckpoint {
+            apu: self.apu.clone(),
+            render_phase: self.render_phase,
+            operation_index: self.operation_index,
+            iteration: self.iteration,
+            loop_enabled: self.loop_enabled,
+            rendering_mode: self.rendering_mode,
+            paused: self.paused,
+            panic: self.panic,
+        }
+    }
+
+    /// Restore a previously captured checkpoint exactly.
+    pub fn restore_checkpoint(&mut self, checkpoint: TimelineCheckpoint) {
+        self.apu = checkpoint.apu;
+        self.render_phase = checkpoint.render_phase;
+        self.operation_index = checkpoint.operation_index;
+        self.iteration = checkpoint.iteration;
+        self.loop_enabled = checkpoint.loop_enabled;
+        self.rendering_mode = checkpoint.rendering_mode;
+        self.paused = checkpoint.paused;
+        self.panic = checkpoint.panic;
     }
 
     fn make_apu(timeline: &Timeline, sample_rate: u32) -> Apu<SliceDmcMemory, NullDmaObserver> {
@@ -384,6 +435,10 @@ impl TimelineContext {
 }
 
 impl EngineContext for TimelineContext {
+    fn position_cycle(&self) -> u64 {
+        self.position_cycle()
+    }
+
     fn process_mono_frames(&mut self, output_frames: &mut [i16], commands: &mut dyn CommandSource) {
         for _ in 0..COMMAND_BUDGET {
             let Some(command) = commands.pop_command() else {

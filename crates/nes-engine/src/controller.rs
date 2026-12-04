@@ -109,6 +109,9 @@ pub enum SubmitError {
     /// The controller is closed.
     #[error("playback controller is closed")]
     Closed,
+    /// The command is not supported by this controller.
+    #[error("playback command is not supported")]
+    Unsupported,
 }
 
 /// Replacement permit failure.
@@ -146,6 +149,18 @@ pub struct ReplaceError {
 #[derive(Debug)]
 pub struct ReplacementPermit {
     generation: u64,
+}
+
+impl ReplacementPermit {
+    /// Construct a permit for a controller implementation.
+    pub const fn new(generation: u64) -> Self {
+        Self { generation }
+    }
+
+    /// Reserved generation.
+    pub const fn generation(&self) -> u64 {
+        self.generation
+    }
 }
 
 impl std::fmt::Debug for ReplaceError {

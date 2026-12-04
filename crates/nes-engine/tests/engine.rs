@@ -298,3 +298,26 @@ fn replay_seek_reconstructs_play_through_state() {
     assert_eq!(sought.position_cycle(), cycle);
     assert_eq!(sought.digital_state(), expected);
 }
+
+#[test]
+fn checkpoint_restore_resumes_exactly() {
+    let timeline = timeline(None);
+    let mut context = TimelineContext::new(timeline, 44_100, false);
+    let mut commands = NullCommandSource;
+    let mut before = vec![0i16; 128];
+    context.process_mono_frames(&mut before, &mut commands);
+    let checkpoint = context.checkpoint();
+    let checkpoint_state = context.digital_state();
+    assert_eq!(checkpoint.cycle(), context.position_cycle());
+
+    let mut expected_next = vec![0i16; 256];
+    context.process_mono_frames(&mut expected_next, &mut commands);
+    let resumed_state = context.digital_state();
+
+    context.restore_checkpoint(checkpoint);
+    assert_eq!(context.digital_state(), checkpoint_state);
+    let mut actual_next = vec![0i16; 256];
+    context.process_mono_frames(&mut actual_next, &mut commands);
+    assert_eq!(actual_next, expected_next);
+    assert_eq!(context.digital_state(), resumed_state);
+}

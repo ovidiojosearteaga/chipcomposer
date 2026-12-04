@@ -15,7 +15,7 @@ not a substitute for the numbered specifications or ADRs.
 | Phase 2A: Noise channel + automatic frame counter | **Complete for the declared prototype APU scope** (pre-gate) | [phase-2a-noise-frame-counter.md](phase-2a-noise-frame-counter.md) |
 | Phase 2A: DMC, nonlinear mixer, and integer PCM | **Complete for the declared prototype APU scope** (pre-gate) | [phase-2a-dmc-mixer-pcm.md](phase-2a-dmc-mixer-pcm.md) |
 | Phase 2B: Headless engine and CPAL adapter | **Complete for the declared prototype scope** (pre-gate) | [phase-2b-headless-engine-audio-output.md](phase-2b-headless-engine-audio-output.md) |
-| Phase 3: Domain→engine compiler, macros, loops, identity, mock controller, consumer workflow | **Headless compiler slice complete; Mandatory Milestone 3 not fully met** | [phase-3-domain-engine-integration.md](phase-3-domain-engine-integration.md) |
+| Phase 3: Domain→engine compiler, macros, loops, checkpoint, mock/CPAL controllers, consumer workflow | **Prototype integration complete; Mandatory Milestone 3 not fully met** | [phase-3-domain-engine-integration.md](phase-3-domain-engine-integration.md) |
 
 The initial foundation is complete as a headless prototype: the workspace builds,
 the domain round-trips a five-channel project through the native package, the
@@ -72,10 +72,10 @@ notes, hardware instrument parameters, DMC samples, grooves, initial strict
 effects, instrument volume/duty/arpeggio/pitch macros, and order/section/song
 loop ranges; compilation identity/content hashes; a parity comparator scaffold;
 a thread-safe mock playback controller with generation-safe replacement; and a
-public headless consumer test. Replay-from-start seek and trace-parity
-scaffolding are present. Target-driver parity, full checkpoint serialization,
-and a real CPAL-backed controller remain open, so Mandatory Milestone 3 is not
-fully met.
+public headless consumer test. Replay-from-start seek, full context
+checkpoint/restore, trace-parity scaffolding, and a CPAL-backed controller are
+present. Target-driver parity and real-device recovery/latency evidence remain
+open, so Mandatory Milestone 3 is not fully met.
 
 ## Recorded decisions (2026-12-03)
 
