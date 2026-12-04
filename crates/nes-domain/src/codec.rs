@@ -18,8 +18,11 @@ use sha2::{Digest, Sha256};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
+pub use crate::migration::MigrationReport;
+use crate::migration::{MigrationError, migrate_value};
+pub use crate::persistence::{LoadedProject, SaveReceipt};
 use crate::project::Project;
-use crate::validation::{Diagnostic, ValidationReport, validate_integrity};
+use crate::validation::{ValidationReport, validate_integrity};
 
 const FORMAT: &str = "chipcomposer-project";
 const FORMAT_VERSION: u32 = 1;
@@ -38,35 +41,6 @@ pub struct EncodedProject {
     pub bytes: Vec<u8>,
     /// Semantic content hash (not compressed ZIP bytes).
     pub content_hash: [u8; 32],
-}
-
-/// Receipt for an atomic file save.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SaveReceipt {
-    /// Number of package bytes written.
-    pub bytes_written: u64,
-    /// Semantic content hash.
-    pub content_hash: [u8; 32],
-}
-
-/// Result of loading a package.
-#[derive(Debug, Clone, PartialEq)]
-pub struct LoadedProject {
-    /// Parsed canonical project.
-    pub project: Project,
-    /// Migration details when an older schema was upgraded.
-    pub migration: Option<MigrationReport>,
-    /// Non-blocking integrity warnings.
-    pub warnings: Vec<Diagnostic>,
-}
-
-/// A schema migration record.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MigrationReport {
-    /// Source format version.
-    pub from_version: u32,
-    /// Destination format version.
-    pub to_version: u32,
 }
 
 /// In-memory asset store plus package codec.
@@ -183,7 +157,7 @@ impl ProjectCodec {
 
     /// Decode a package, replacing the codec's asset map.
     pub fn decode(&mut self, bytes: &[u8]) -> Result<LoadedProject, ProjectLoadError> {
-        self.assets.clear();
+        let mut assets = BTreeMap::<String, Vec<u8>>::new();
         let mut archive = ZipArchive::new(Cursor::new(bytes))?;
         if archive.len() > MAX_ENTRIES {
             return Err(ProjectLoadError::TooManyEntries {
@@ -277,7 +251,13 @@ impl ProjectCodec {
                 .ok_or_else(|| ProjectLoadError::MissingEntry {
                     path: PROJECT_FILE.to_owned(),
                 })?;
-        let project: Project = serde_json::from_slice(project_bytes)?;
+        let (project, migration) = if manifest.format_version == FORMAT_VERSION {
+            (serde_json::from_slice(project_bytes)?, None)
+        } else {
+            let value: serde_json::Value = serde_json::from_slice(project_bytes)?;
+            let (value, migration) = migrate_value(value, manifest.format_version, FORMAT_VERSION)?;
+            (serde_json::from_value(value)?, migration)
+        };
 
         let checksum_bytes =
             entries
@@ -325,17 +305,18 @@ impl ProjectCodec {
                     actual: hex::encode(actual),
                 });
             }
-            self.assets.insert(path.clone(), asset_bytes.clone());
+            assets.insert(path.clone(), asset_bytes.clone());
         }
 
         let report = validate_integrity(&project);
         if !report.is_valid() {
             return Err(ProjectLoadError::InvalidProject { report });
         }
+        self.assets = assets;
         let warnings = report.warnings().cloned().collect();
         Ok(LoadedProject {
             project,
-            migration: None,
+            migration,
             warnings,
         })
     }
@@ -347,6 +328,18 @@ impl ProjectCodec {
         target: &Path,
     ) -> Result<SaveReceipt, ProjectSaveError> {
         let encoded = self.encode(project)?;
+        self.write_encoded_atomic(&encoded, target)
+    }
+
+    /// Atomically replace `target` with already encoded package bytes.
+    ///
+    /// This keeps validation/encoding single-pass for stores that need the
+    /// encoded bytes for both an in-memory cache and a file target.
+    pub fn write_encoded_atomic(
+        &self,
+        encoded: &EncodedProject,
+        target: &Path,
+    ) -> Result<SaveReceipt, ProjectSaveError> {
         let parent = target
             .parent()
             .filter(|parent| !parent.as_os_str().is_empty())
@@ -442,6 +435,9 @@ pub enum ProjectLoadError {
     /// JSON decoding failure.
     #[error("project JSON error: {0}")]
     Json(#[from] serde_json::Error),
+    /// Project schema migration failure.
+    #[error(transparent)]
+    Migration(#[from] MigrationError),
     /// The package is not a ChipComposer project.
     #[error("unsupported project format `{format}`")]
     UnsupportedFormat {
