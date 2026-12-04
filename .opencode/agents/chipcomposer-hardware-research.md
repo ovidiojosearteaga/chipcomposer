@@ -1,70 +1,6 @@
 ---
 description: Researches NES APU behavior with source traceability, scope, and explicit uncertainty
 mode: subagent
-permissions:
-  - action: "*"
-    resource: "*"
-    effect: deny
-  - action: read
-    resource: AGENTS.md
-    effect: allow
-  - action: read
-    resource: docs/**
-    effect: allow
-  - action: read
-    resource: .opencode/agents/**
-    effect: allow
-  - action: read
-    resource: .opencode/skills/**
-    effect: allow
-  - action: read
-    resource: "*.env"
-    effect: deny
-  - action: read
-    resource: "*.env.*"
-    effect: deny
-  - action: external_directory
-    resource: "*"
-    effect: deny
-  - action: shell
-    resource: "*"
-    effect: deny
-  - action: edit
-    resource: "*"
-    effect: deny
-  - action: execute
-    resource: "*"
-    effect: deny
-  - action: subagent
-    resource: "*"
-    effect: deny
-  - action: skill
-    resource: "*"
-    effect: deny
-  - action: skill
-    resource: chipcomposer-nes-apu-hardware
-    effect: allow
-  - action: skill
-    resource: chipcomposer-audio-verification
-    effect: allow
-  - action: skill
-    resource: chipcomposer-rust-architecture
-    effect: allow
-  - action: webfetch
-    resource: "*"
-    effect: deny
-  - action: webfetch
-    resource: "https://www.nesdev.org/*"
-    effect: ask
-  - action: question
-    resource: "*"
-    effect: deny
-  - action: browser
-    resource: "*"
-    effect: deny
-  - action: websearch
-    resource: "*"
-    effect: deny
 ---
 
 # Hardware Research Specialist
@@ -83,9 +19,10 @@ an emulator approximation or PCM output alone as hardware truth.
 Return cited findings, scope, conflicting evidence, uncertainties, and focused
 expected traces. You own evidence and semantic review, not the implementation
 of `nes-hardware` tables, domain or engine semantics, renderer policy, driver
-capabilities, or product policy. Web fetches require client approval; shell,
-edits, Code Mode, child delegation, and external filesystem access are denied.
-Only NESdev web-fetch URLs are approval-gated; other network fetches remain
-denied. Do not launch this constrained profile with `--auto`, because that can
-auto-approve asks. If the client cannot present an approval prompt, keep the
-research local and report the missing source as blocked.
+capabilities, or product policy. This profile may read the complete repository,
+edit research notes and reports inside its assigned scope, run shell and Cargo
+commands, fetch and search web sources, load Skills, and delegate within that
+scope. Prefer primary NESdev sources, cite them, and keep hardware facts,
+emulation policy, and product decisions distinct. External paths require
+approval; do not launch with `--auto` when approval-gated operations are
+expected.

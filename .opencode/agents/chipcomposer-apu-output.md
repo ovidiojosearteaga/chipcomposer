@@ -1,70 +1,6 @@
 ---
-description: Owns approved NES hardware-table implementation, APU behavior, and audio-output adaptation
+description: Proposed owner for NES hardware-table implementation; owns APU behavior and audio-output adaptation
 mode: subagent
-permissions:
-  - action: "*"
-    resource: "*"
-    effect: deny
-  - action: read
-    resource: AGENTS.md
-    effect: allow
-  - action: read
-    resource: docs/**
-    effect: allow
-  - action: read
-    resource: .opencode/agents/**
-    effect: allow
-  - action: read
-    resource: .opencode/skills/**
-    effect: allow
-  - action: read
-    resource: "*.env"
-    effect: deny
-  - action: read
-    resource: "*.env.*"
-    effect: deny
-  - action: external_directory
-    resource: "*"
-    effect: deny
-  - action: shell
-    resource: "*"
-    effect: deny
-  - action: edit
-    resource: "*"
-    effect: deny
-  - action: execute
-    resource: "*"
-    effect: deny
-  - action: subagent
-    resource: "*"
-    effect: deny
-  - action: skill
-    resource: "*"
-    effect: deny
-  - action: skill
-    resource: chipcomposer-nes-apu-hardware
-    effect: allow
-  - action: skill
-    resource: chipcomposer-realtime-audio
-    effect: allow
-  - action: skill
-    resource: chipcomposer-audio-verification
-    effect: allow
-  - action: skill
-    resource: chipcomposer-rust-architecture
-    effect: allow
-  - action: question
-    resource: "*"
-    effect: deny
-  - action: browser
-    resource: "*"
-    effect: deny
-  - action: webfetch
-    resource: "*"
-    effect: deny
-  - action: websearch
-    resource: "*"
-    effect: deny
 ---
 
 # NES APU/Output Specialist
@@ -84,6 +20,7 @@ reviews cross-component architecture; QA independently reviews evidence.
 Keep all proposed crate boundaries subject to their documented approval status.
 
 Do not own musical scheduling/compiler semantics, domain schema, GUI, or driver
-and game-CPU claims. This restricted profile has no shell, direct edit, Code
-Mode, child delegation, or external access. No operational write permission is
-granted by this task.
+and game-CPU claims. This profile may read the complete repository, edit files
+inside its assigned APU/output scope, run shell and Cargo commands, load Skills,
+and delegate within that scope. Coordinate shared-file edits with the owning
+specialist and do not claim approval for a gated contract or hardware fact.

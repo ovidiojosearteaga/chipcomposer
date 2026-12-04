@@ -1,0 +1,92 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+
+  // Shared development policy for every ChipComposer agent.
+  //
+  // The broad allow is intentional: ordinary repository work must not stop for
+  // per-operation approval. The narrow rules below add guardrails. Rules are
+  // ordered and the last matching rule wins.
+  "permissions": [
+    { "action": "*", "resource": "*", "effect": "allow" },
+
+    // Protect credentials. `.env.example` remains readable as a template.
+    { "action": "read", "resource": "*.env", "effect": "deny" },
+    { "action": "read", "resource": "*.env.*", "effect": "deny" },
+    { "action": "read", "resource": "*.env.example", "effect": "allow" },
+
+    // Shell commands do not use the `read` action. Gate the obvious ways to
+    // print or copy an environment file; this is a prompt, not a secrecy
+    // boundary, because arbitrary interpreters and dynamic commands can still
+    // access files with the host user's privileges.
+    { "action": "shell", "resource": "cat *.env*", "effect": "ask" },
+    { "action": "shell", "resource": "head *.env*", "effect": "ask" },
+    { "action": "shell", "resource": "tail *.env*", "effect": "ask" },
+    { "action": "shell", "resource": "less *.env*", "effect": "ask" },
+    { "action": "shell", "resource": "more *.env*", "effect": "ask" },
+    { "action": "shell", "resource": "bat *.env*", "effect": "ask" },
+    { "action": "shell", "resource": "sed * .env*", "effect": "ask" },
+    { "action": "shell", "resource": "awk * .env*", "effect": "ask" },
+    { "action": "shell", "resource": "grep * .env*", "effect": "ask" },
+    { "action": "shell", "resource": "cp *.env* *", "effect": "ask" },
+    { "action": "shell", "resource": "scp *.env* *", "effect": "ask" },
+    { "action": "shell", "resource": "rsync * .env*", "effect": "ask" },
+
+    // The active project workspace is fully accessible. Paths outside it
+    // require an explicit approval. This is a permission prompt, not an
+    // operating-system sandbox.
+    { "action": "external_directory", "resource": "*", "effect": "ask" },
+
+    // History, remote, and destructive Git operations.
+    { "action": "shell", "resource": "git commit *", "effect": "ask" },
+    { "action": "shell", "resource": "git -C * commit *", "effect": "ask" },
+    { "action": "shell", "resource": "git push *", "effect": "ask" },
+    { "action": "shell", "resource": "git -C * push *", "effect": "ask" },
+    { "action": "shell", "resource": "git reset *", "effect": "ask" },
+    { "action": "shell", "resource": "git -C * reset *", "effect": "ask" },
+    { "action": "shell", "resource": "git clean *", "effect": "ask" },
+    { "action": "shell", "resource": "git -C * clean *", "effect": "ask" },
+    { "action": "shell", "resource": "git rebase *", "effect": "ask" },
+    { "action": "shell", "resource": "git -C * rebase *", "effect": "ask" },
+    { "action": "shell", "resource": "git checkout -- *", "effect": "ask" },
+    { "action": "shell", "resource": "git restore *", "effect": "ask" },
+    { "action": "shell", "resource": "git switch --discard-changes *", "effect": "ask" },
+    { "action": "shell", "resource": "git branch -D *", "effect": "ask" },
+    { "action": "shell", "resource": "git tag -d *", "effect": "ask" },
+    { "action": "shell", "resource": "git stash drop *", "effect": "ask" },
+    { "action": "shell", "resource": "git stash clear", "effect": "ask" },
+    { "action": "shell", "resource": "git config --global *", "effect": "ask" },
+
+    // Destructive bulk deletion or overwrite.
+    { "action": "shell", "resource": "rm -rf *", "effect": "ask" },
+    { "action": "shell", "resource": "rm -fr *", "effect": "ask" },
+    { "action": "shell", "resource": "rm -r *", "effect": "ask" },
+    { "action": "shell", "resource": "rm -R *", "effect": "ask" },
+    { "action": "shell", "resource": "rm -fR *", "effect": "ask" },
+    { "action": "shell", "resource": "rm -Rf *", "effect": "ask" },
+    { "action": "shell", "resource": "rm --recursive *", "effect": "ask" },
+    { "action": "shell", "resource": "find * -delete*", "effect": "ask" },
+    { "action": "shell", "resource": "dd *", "effect": "ask" },
+    { "action": "shell", "resource": "truncate *", "effect": "ask" },
+    { "action": "shell", "resource": "shred *", "effect": "ask" },
+    { "action": "shell", "resource": "mv -f *", "effect": "ask" },
+
+    // System-wide installation or configuration changes.
+    { "action": "shell", "resource": "sudo *", "effect": "ask" },
+    { "action": "shell", "resource": "apt *", "effect": "ask" },
+    { "action": "shell", "resource": "apt-get *", "effect": "ask" },
+    { "action": "shell", "resource": "dpkg *", "effect": "ask" },
+    { "action": "shell", "resource": "dnf *", "effect": "ask" },
+    { "action": "shell", "resource": "yum *", "effect": "ask" },
+    { "action": "shell", "resource": "pacman *", "effect": "ask" },
+    { "action": "shell", "resource": "zypper *", "effect": "ask" },
+    { "action": "shell", "resource": "brew *", "effect": "ask" },
+    { "action": "shell", "resource": "snap *", "effect": "ask" },
+    { "action": "shell", "resource": "flatpak *", "effect": "ask" },
+    { "action": "shell", "resource": "systemctl *", "effect": "ask" },
+    { "action": "shell", "resource": "service *", "effect": "ask" },
+    { "action": "shell", "resource": "cargo install *", "effect": "ask" },
+    { "action": "shell", "resource": "npm install -g *", "effect": "ask" },
+    { "action": "shell", "resource": "pnpm add -g *", "effect": "ask" },
+    { "action": "shell", "resource": "yarn global *", "effect": "ask" }
+  ]
+}

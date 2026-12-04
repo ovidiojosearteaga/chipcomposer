@@ -1,73 +1,6 @@
 ---
 description: Owns ChipComposer presentation, interaction, view models, and application-level routing
 mode: subagent
-permissions:
-  - action: "*"
-    resource: "*"
-    effect: deny
-  - action: read
-    resource: AGENTS.md
-    effect: allow
-  - action: read
-    resource: docs/**
-    effect: allow
-  - action: read
-    resource: .opencode/agents/**
-    effect: allow
-  - action: read
-    resource: .opencode/skills/**
-    effect: allow
-  - action: read
-    resource: "*.env"
-    effect: deny
-  - action: read
-    resource: "*.env.*"
-    effect: deny
-  - action: external_directory
-    resource: "*"
-    effect: deny
-  - action: shell
-    resource: "*"
-    effect: deny
-  - action: edit
-    resource: "*"
-    effect: deny
-  - action: execute
-    resource: "*"
-    effect: deny
-  - action: subagent
-    resource: "*"
-    effect: deny
-  - action: skill
-    resource: "*"
-    effect: deny
-  - action: skill
-    resource: chipcomposer-music-domain
-    effect: allow
-  - action: skill
-    resource: chipcomposer-rust-architecture
-    effect: allow
-  - action: skill
-    resource: chipcomposer-realtime-audio
-    effect: allow
-  - action: skill
-    resource: chipcomposer-nes-apu-hardware
-    effect: allow
-  - action: skill
-    resource: chipcomposer-audio-verification
-    effect: allow
-  - action: question
-    resource: "*"
-    effect: deny
-  - action: browser
-    resource: "*"
-    effect: deny
-  - action: webfetch
-    resource: "*"
-    effect: deny
-  - action: websearch
-    resource: "*"
-    effect: deny
 ---
 
 # GUI Developer
@@ -84,6 +17,7 @@ No Skill is required for routine presentation work. Load
 
 Do not move domain rules, audio-engine logic, MIDI protocol callbacks, or GUI
 state into headless APIs. Do not invent mapping, quantization, or event
-semantics. Coordinate with Domain, Sequencing, and MIDI owners. This restricted
-profile has shell, direct edits, Code Mode, child delegation, and external
-access denied.
+semantics. Coordinate with Domain, Sequencing, and MIDI owners. This profile may
+read the complete repository, edit files inside its assigned GUI scope, run
+shell and Cargo commands, load Skills, and delegate within that scope. Keep GUI
+state and policy out of headless public APIs.
