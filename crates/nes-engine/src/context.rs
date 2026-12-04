@@ -209,44 +209,58 @@ impl TimelineContext {
     }
 
     fn reposition_operations(&mut self, cycle: u64) {
-        let loop_end = self.timeline.loop_end_cycle();
-        let loop_enabled = self.loop_enabled && loop_end.is_some();
-        self.iteration = if loop_enabled {
-            cycle / loop_end.unwrap_or(1)
-        } else {
-            0
-        };
-        self.operation_index = self.timeline.operations().partition_point(|operation| {
-            let absolute = if loop_enabled {
-                loop_end.unwrap_or(1) * self.iteration + operation.cpu_cycle
+        if let Some((start, end)) = self.timeline.loop_range()
+            && self.loop_enabled
+        {
+            let length = end - start;
+            let relative = if cycle >= end {
+                self.iteration = 1 + (cycle - end) / length;
+                start + (cycle - end) % length
             } else {
-                operation.cpu_cycle
+                self.iteration = 0;
+                cycle
             };
-            absolute < cycle
-        });
+            self.operation_index = self
+                .timeline
+                .operations()
+                .partition_point(|operation| operation.cpu_cycle < relative);
+        } else {
+            self.iteration = 0;
+            self.operation_index = self
+                .timeline
+                .operations()
+                .partition_point(|operation| operation.cpu_cycle < cycle);
+        }
     }
 
     fn next_operation_cycle(&self) -> Option<u64> {
         let operation = self.timeline.operations().get(self.operation_index)?;
-        let base = if self.loop_enabled {
-            match self.timeline.loop_end_cycle() {
-                Some(end) => end * self.iteration,
-                None => 0,
+        match (self.timeline.loop_range(), self.loop_enabled) {
+            (Some((start, end)), true) => {
+                let length = end - start;
+                let base = if self.iteration == 0 {
+                    0
+                } else {
+                    self.iteration * length
+                };
+                Some(base + operation.cpu_cycle)
             }
-        } else {
-            0
-        };
-        Some(base + operation.cpu_cycle)
+            _ => Some(operation.cpu_cycle),
+        }
     }
 
     fn advance_operation(&mut self) {
         self.operation_index += 1;
         if self.operation_index >= self.timeline.operations().len()
             && self.loop_enabled
-            && self.timeline.loop_end_cycle().is_some()
+            && let Some((start, end)) = self.timeline.loop_range()
         {
             self.iteration += 1;
-            self.operation_index = 0;
+            let _ = end;
+            self.operation_index = self
+                .timeline
+                .operations()
+                .partition_point(|operation| operation.cpu_cycle < start);
         }
     }
 

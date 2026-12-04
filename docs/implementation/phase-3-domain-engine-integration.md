@@ -1,12 +1,12 @@
-# Phase 3 — Domain→Engine Integration (Initial Slice)
+# Phase 3 — Domain→Engine Headless Compiler Completion
 
 **Date:** 2026-12-03
 **Scope:** Compile canonical project songs into immutable engine timelines, add
 identity/content hashes, a mockable playback controller surface, and a public
 headless consumer workflow.
-**Status:** **Initial Phase 3 slice complete for the declared prototype scope;
-Mandatory Milestone 3 is NOT fully met.** Instrument macros, target-driver
-parity, checkpoint seek, and the real playback controller remain open.
+**Status:** **Phase 3 headless compiler completion complete for the declared
+prototype scope; Mandatory Milestone 3 is NOT fully met.** Target-driver parity,
+checkpoint seek, and the real CPAL-backed playback controller remain open.
 
 ## 1. Implemented
 
@@ -25,7 +25,10 @@ parity, checkpoint seek, and the real playback controller remain open.
   - shared/reused patterns and instruments;
   - initial strict effects `pitch.slide_up`, `pitch.slide_down`, `pitch.bend`,
     and `volume.set`;
-  - a supported whole-song loop when its target is the first row.
+  - instrument volume/duty/arpeggio/pitch macro sequences, including loop and
+    release points;
+  - order, section, and song loop scopes compiled to a timeline loop range,
+    with unreachable later sections truncated at the loop end.
 - DMC samples are selected by active region and copied into an immutable
   preloaded memory image. Missing assets/variants/placements, illegal lengths,
   and overlaps are typed compile errors.
@@ -35,6 +38,9 @@ parity, checkpoint seek, and the real playback controller remain open.
 
 ### 1.2 Playback controller surface
 
+- Added `compare_traces` scaffolding: a missing target trace reports
+  `MissingTarget` and never claims parity; matching/diverging target traces are
+  explicit.
 - Added a mockable `PlaybackController` contract with:
   - bounded command submission;
   - replacement reservation/generation handling;
@@ -61,13 +67,14 @@ parity, checkpoint seek, and the real playback controller remain open.
 
 ### 1.4 Explicit semantic gaps
 
-- Instrument macro sequences are not executed; they produce
-  `COMPILER-MACRO-UNSUPPORTED` warnings.
-- Only a whole-song loop targeting the first row is represented at the timeline
-  level; other loop scopes produce warnings and are not silently approximated.
 - Unknown/custom effects are rejected by the strict compiler subset.
-- No target-driver encoding or exported-vs-direct fixture comparison exists yet;
-  no parity claim is made.
+- No target-driver encoding or real exported-trace fixture exists yet; the
+  parity comparator intentionally reports `MissingTarget` until a target trace
+  is supplied. No parity claim is made.
+- Timelines truncate unreachable sections after a selected loop end; this is
+  musically correct for the loop but means a later section is not compiled into
+  that looped snapshot.
+- Checkpoint/reconstruction seek and a real CPAL-backed controller remain open.
 
 ## 2. Verification
 
@@ -75,21 +82,21 @@ parity, checkpoint seek, and the real playback controller remain open.
 |---|---|
 | `cargo fmt --all -- --check` | Passed. |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Passed. |
-| `cargo test --workspace --locked` | **201 passed, 0 failed, 1 ignored**. |
+| `cargo test --workspace --locked` | **204 passed, 0 failed, 1 ignored**. |
 | `cargo build --workspace --locked` | Passed. |
 | `cargo doc --workspace --no-deps --locked` | Passed. |
 | `cargo deny check` | Passed for the current dependency set. |
 
 ## 3. Retained limitations / Mandatory Milestone 3 gaps
 
-- No complete instrument macro/effect runtime; only initial hardware parameters
-  and the four named effects compile.
+- The initial strict effect set is limited to four named effects; broader
+  effect registry execution remains open.
 - No target `DriverProfile`/ABI encoding, exported-driver fixture, or
   direct-vs-exported semantic comparison.
 - No checkpoint/snapshot seek; engine seek is `ResetVoices` only.
 - No real `PlaybackController` backed by CPAL; only the mock contract.
-- Loop/scopes are a single whole-song case; order/section/pattern scopes await
-  compiler expansion.
+- Loop scopes are compiled for order/section/song; later unreachable sections
+  are truncated. Pattern-local playback scopes remain a transport concern.
 - No GUI integration or public application workflow.
 - The compiler uses standard refresh/region assumptions and must be revisited
   when the driver profile is approved.
@@ -97,7 +104,7 @@ parity, checkpoint seek, and the real playback controller remain open.
 
 ## 4. Next
 
-Expand Phase 3 with macro/effect execution, complete loop/scope compilation,
-checkpoint seek, a CPAL-backed controller, and direct-vs-target-driver fixtures.
+Expand Phase 3 with the remaining effect-registry execution, checkpoint seek, a
+CPAL-backed controller, and a real direct-vs-target-driver fixture corpus.
 Phase 4 GUI work can begin against the mock controller only after the controller
 and compiler contracts are reviewed.

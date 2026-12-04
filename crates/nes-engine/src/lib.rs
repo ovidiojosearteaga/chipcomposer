@@ -11,6 +11,7 @@ pub mod command;
 pub mod compiler;
 pub mod context;
 pub mod controller;
+pub mod parity;
 pub mod render;
 pub mod timeline;
 
@@ -29,6 +30,7 @@ pub use controller::{
     ReserveError, SubmitError, TransportState,
 };
 pub use nes_apu::RenderingMode;
+pub use parity::{ParityStatus, TraceParity, compare_traces};
 pub use render::{
     MAX_RENDER_FRAMES, RenderError, RenderRequest, RenderResult, RenderSink, RenderSinkError,
     RenderSummary, render_offline, render_to_sink,

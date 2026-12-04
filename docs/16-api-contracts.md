@@ -248,9 +248,10 @@ The compiler resolves note-to-timer conversion, groove/tick timing, effect progr
 
 > **Pre-freeze implementation note:** the initial engine compiler covers notes,
 > hardware instrument parameters, DMC samples, grooves, four initial effects,
-> and a whole-song loop targeting the first row. Macro sequences, other loop
-> scopes, checkpoint seek, and target-driver encoding remain open. The mock
-> `PlaybackController` is implemented; a CPAL-backed real controller is not yet
+> instrument volume/duty/arpeggio/pitch macros, and order/section/song loop
+> ranges. Other effect-registry entries, checkpoint seek, and target-driver
+> encoding remain open. The mock `PlaybackController` is implemented; a
+> CPAL-backed real controller and a real target/direct fixture corpus are not yet
 > present. No direct-vs-exported parity claim is made.
 
 ## 6. Offline engine contract

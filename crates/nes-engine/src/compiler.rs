@@ -6,14 +6,14 @@
 //! checkpoint seek, and target-driver encoding are intentionally deferred and
 //! reported as diagnostics/limitations.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use nes_domain::{
     AnalysisStage, BaseApuModel, DmcInstrument, DriverRef, EffectEvent, EffectOperand, Instrument,
-    InstrumentId, InstrumentParameters, LengthPolicy, NoteValue, Pattern, PatternId, Project,
-    PulseInstrument, PulseVolumeMode, RowIndex, RuleId, RuleLayer, SampleId, Severity, Song,
-    SongId, TriangleInstrument, VolumeOperation, convert_pulse_note, convert_triangle_note,
-    validate_integrity,
+    InstrumentId, InstrumentParameters, LengthPolicy, MacroSequence, NoteValue, Pattern, PatternId,
+    Project, PulseInstrument, PulseVolumeMode, RowIndex, RuleId, RuleLayer, SampleId, SectionId,
+    Severity, Song, SongId, TriangleInstrument, VolumeOperation, convert_pulse_note,
+    convert_triangle_note, validate_integrity,
 };
 use nes_hardware::{Channel, Region, cpu_clock_rate};
 use sha2::{Digest, Sha256};
@@ -254,16 +254,19 @@ pub fn compile_song(
         enabled_bits: 0x0F,
         timers: [0; 5],
         active_instruments: [None; 5],
-        warned_macros: BTreeSet::new(),
+        macros: std::array::from_fn(|_| None),
         row_effects: std::array::from_fn(|_| Vec::new()),
         clock_numerator: clock.numerator_hz(),
         tick_denominator,
         tick_phase: 0,
         current_cycle: 0,
         ordinal: 0,
+        section_ranges: BTreeMap::new(),
+        order_ranges: BTreeMap::new(),
+        row_cycles: BTreeMap::new(),
     };
     compiler.run()?;
-    let duration_cycles = compiler.current_cycle;
+    let mut duration_cycles = compiler.current_cycle;
     let mut builder = compiler.builder;
     let mut diagnostics = compiler.diagnostics;
 
@@ -271,20 +274,25 @@ pub fn compile_song(
         builder.dmc_memory(memory.base_address, memory.bytes);
     }
 
-    let loop_supported = song_loop_supported(song);
-    if song
-        .loops
-        .iter()
-        .any(|loop_point| matches!(loop_point.scope, nes_domain::LoopScope::Song))
-        && !loop_supported
-    {
+    let loop_range = select_loop(
+        song,
+        &compiler.order_ranges,
+        &compiler.section_ranges,
+        &compiler.row_cycles,
+        duration_cycles,
+    );
+    if !song.loops.is_empty() && loop_range.is_none() {
         diagnostics.push(diagnostic(
             "COMPILER-LOOP-UNSUPPORTED",
-            "only a whole-song loop targeting the first row is compiled in this increment",
+            "loop target could not be mapped to a compiled timeline range",
         ));
     }
-    if loop_supported && duration_cycles > 0 {
-        builder.loop_end_cycle(duration_cycles);
+    if let Some((start, end)) = loop_range
+        && start < end
+    {
+        builder.loop_range(start, end);
+        builder.truncate_after(end);
+        duration_cycles = end;
     }
     let timeline = builder
         .build()
@@ -315,6 +323,14 @@ pub fn compile_song(
     })
 }
 
+#[derive(Debug, Clone)]
+struct MacroRuntime {
+    instrument: InstrumentId,
+    base_note: Option<u8>,
+    tick: u64,
+    release_tick: Option<u64>,
+}
+
 struct Compiler<'a> {
     project: &'a Project,
     song: &'a Song,
@@ -327,13 +343,16 @@ struct Compiler<'a> {
     enabled_bits: u8,
     timers: [u16; 5],
     active_instruments: [Option<InstrumentId>; 5],
-    warned_macros: BTreeSet<InstrumentId>,
+    macros: [Option<MacroRuntime>; 5],
     row_effects: [Vec<EffectEvent>; 5],
     clock_numerator: u64,
     tick_denominator: u64,
     tick_phase: u64,
     current_cycle: u64,
     ordinal: u64,
+    section_ranges: BTreeMap<SectionId, (u64, u64)>,
+    order_ranges: BTreeMap<(SectionId, u32), (u64, u64)>,
+    row_cycles: BTreeMap<(SectionId, u32, u32), u64>,
 }
 
 impl Compiler<'_> {
@@ -341,8 +360,12 @@ impl Compiler<'_> {
         self.builder.write(0, 0x4017, 0x40); // inhibit frame IRQ in APU-only playback
         self.builder.write(0, 0x4015, self.enabled_bits);
         for section in &self.song.sections {
-            for order in &section.orders {
+            let section_start = self.current_cycle;
+            for (order_index, order) in section.orders.iter().enumerate() {
+                let order_start = self.current_cycle;
                 for row in 0..order.row_count {
+                    self.row_cycles
+                        .insert((section.id, order_index as u32, row), self.current_cycle);
                     let ticks = self
                         .song
                         .timing
@@ -384,10 +407,17 @@ impl Compiler<'_> {
                             let effects = self.row_effects[channel.index()].clone();
                             self.apply_effects(&effects, channel)?;
                         }
+                        self.apply_macros()?;
                         self.advance_tick()?;
                     }
                 }
+                self.order_ranges.insert(
+                    (section.id, order_index as u32),
+                    (order_start, self.current_cycle),
+                );
             }
+            self.section_ranges
+                .insert(section.id, (section_start, self.current_cycle));
         }
         Ok(())
     }
@@ -411,7 +441,9 @@ impl Compiler<'_> {
                 });
             }
             self.active_instruments[channel.index()] = Some(instrument_id);
-            self.warn_macros(instrument);
+            if let Some(runtime) = &mut self.macros[channel.index()] {
+                runtime.instrument = instrument_id;
+            }
         }
         let instrument_id = self.active_instruments[channel.index()];
         let instrument = instrument_id.and_then(|id| self.instruments.get(&id).copied());
@@ -434,8 +466,16 @@ impl Compiler<'_> {
         row: RowIndex,
     ) -> Result<(), CompileError> {
         match value {
-            NoteValue::Cut | NoteValue::Release => {
+            NoteValue::Cut => {
                 self.cut(channel, instrument);
+                self.macros[channel.index()] = None;
+                Ok(())
+            }
+            NoteValue::Release => {
+                self.cut(channel, instrument);
+                if let Some(runtime) = &mut self.macros[channel.index()] {
+                    runtime.release_tick = Some(runtime.tick);
+                }
                 Ok(())
             }
             NoteValue::Chromatic { midi } => {
@@ -472,6 +512,7 @@ impl Compiler<'_> {
                         });
                     }
                 }
+                self.start_macro(channel, instrument, Some(midi.0));
                 Ok(())
             }
             NoteValue::Noise { period } => {
@@ -485,6 +526,7 @@ impl Compiler<'_> {
                     });
                 };
                 self.write_noise(noise, period.0);
+                self.start_macro(channel, instrument, None);
                 Ok(())
             }
             NoteValue::Dmc { rate } => {
@@ -497,6 +539,7 @@ impl Compiler<'_> {
                     });
                 };
                 self.write_dmc(dmc, rate.0)?;
+                self.macros[channel.index()] = None;
                 Ok(())
             }
         }
@@ -516,7 +559,7 @@ impl Compiler<'_> {
                 if let Some(InstrumentParameters::Pulse { instrument: pulse }) =
                     instrument.map(|instrument| &instrument.parameters)
                 {
-                    self.write_pulse_control(channel, pulse, Some(*value));
+                    self.write_pulse_control(channel, pulse, Some(*value), None);
                 }
             }
             Channel::Noise => {
@@ -568,7 +611,7 @@ impl Compiler<'_> {
         } else {
             0x4004
         };
-        self.write_pulse_control(channel, pulse, None);
+        self.write_pulse_control(channel, pulse, None, None);
         let sweep = pulse.sweep.as_ref();
         let sweep_value = sweep.map_or(0, |sweep| {
             (u8::from(sweep.enabled) << 7)
@@ -588,6 +631,7 @@ impl Compiler<'_> {
         channel: Channel,
         pulse: &PulseInstrument,
         volume_override: Option<u8>,
+        duty_override: Option<u8>,
     ) {
         let (constant, low, envelope_loop) = match &pulse.volume_mode {
             PulseVolumeMode::Constant { volume } => (true, *volume, false),
@@ -598,8 +642,8 @@ impl Compiler<'_> {
         };
         let (constant, low) = volume_override.map_or((constant, low), |value| (true, value));
         let halt = pulse.length.halt || envelope_loop;
-        let value =
-            (pulse.duty.0 << 6) | (u8::from(halt) << 5) | (u8::from(constant) << 4) | (low & 0x0F);
+        let duty = duty_override.unwrap_or(pulse.duty.0) & 0x03;
+        let value = (duty << 6) | (u8::from(halt) << 5) | (u8::from(constant) << 4) | (low & 0x0F);
         let address = if channel == Channel::Pulse1 {
             0x4000
         } else {
@@ -746,20 +790,119 @@ impl Compiler<'_> {
         Ok(())
     }
 
-    fn warn_macros(&mut self, instrument: &Instrument) {
-        let has_macro = instrument.sequences.volume.is_some()
-            || instrument.sequences.duty.is_some()
-            || instrument.sequences.arpeggio.is_some()
-            || instrument.sequences.pitch.is_some();
-        if has_macro && self.warned_macros.insert(instrument.id) {
-            self.diagnostics.push(diagnostic(
-                "COMPILER-MACRO-UNSUPPORTED",
-                format!(
-                    "instrument {} macro sequences are not executed by compiler {COMPILER_VERSION}",
-                    instrument.id.0
-                ),
-            ));
+    fn start_macro(&mut self, channel: Channel, instrument: &Instrument, base_note: Option<u8>) {
+        let sequences = &instrument.sequences;
+        let has_macro = sequences.volume.is_some()
+            || sequences.duty.is_some()
+            || sequences.arpeggio.is_some()
+            || sequences.pitch.is_some();
+        self.macros[channel.index()] = has_macro.then_some(MacroRuntime {
+            instrument: instrument.id,
+            base_note,
+            tick: 0,
+            release_tick: None,
+        });
+    }
+
+    fn apply_macros(&mut self) -> Result<(), CompileError> {
+        for channel in Channel::ALL {
+            let Some(runtime) = self.macros[channel.index()].clone() else {
+                continue;
+            };
+            let Some(instrument) = self.instruments.get(&runtime.instrument).copied() else {
+                continue;
+            };
+            let sequences = &instrument.sequences;
+            let volume = macro_value(&sequences.volume, runtime.tick, runtime.release_tick);
+            let duty = macro_value(&sequences.duty, runtime.tick, runtime.release_tick);
+            let arpeggio = macro_value(&sequences.arpeggio, runtime.tick, runtime.release_tick);
+            let pitch = macro_value(&sequences.pitch, runtime.tick, runtime.release_tick);
+
+            match (channel, &instrument.parameters) {
+                (Channel::Pulse1 | Channel::Pulse2, InstrumentParameters::Pulse { instrument }) => {
+                    let volume = if matches!(
+                        instrument.volume_mode,
+                        PulseVolumeMode::HardwareEnvelope { .. }
+                    ) {
+                        None
+                    } else {
+                        volume
+                    };
+                    if volume.is_some() || duty.is_some() {
+                        self.write_pulse_control(
+                            channel,
+                            instrument,
+                            volume,
+                            duty.map(|duty| duty.0),
+                        );
+                    }
+                    self.apply_pitch_macro(channel, &runtime, arpeggio, pitch)?;
+                }
+                (Channel::Triangle, InstrumentParameters::Triangle { .. }) => {
+                    self.apply_pitch_macro(channel, &runtime, arpeggio, pitch)?;
+                }
+                (Channel::Noise, InstrumentParameters::Noise { instrument }) => {
+                    let volume = if matches!(
+                        instrument.volume_mode,
+                        nes_domain::NoiseVolumeMode::HardwareEnvelope { .. }
+                    ) {
+                        None
+                    } else {
+                        volume
+                    };
+                    if volume.is_some() {
+                        self.write_noise_control(instrument, volume);
+                    }
+                }
+                _ => {}
+            }
+            if let Some(runtime) = &mut self.macros[channel.index()] {
+                runtime.tick = runtime.tick.saturating_add(1);
+            }
         }
+        Ok(())
+    }
+
+    fn apply_pitch_macro(
+        &mut self,
+        channel: Channel,
+        runtime: &MacroRuntime,
+        arpeggio: Option<nes_domain::ArpeggioStep>,
+        pitch: Option<i16>,
+    ) -> Result<(), CompileError> {
+        let offset = i16::from(arpeggio.map_or(0, |step| step.0)) + pitch.unwrap_or(0);
+        if offset == 0 {
+            return Ok(());
+        }
+        let Some(base_note) = runtime.base_note else {
+            return Ok(());
+        };
+        let note = i16::from(base_note) + offset;
+        if !(0..=127).contains(&note) {
+            return Ok(());
+        }
+        let note = nes_domain::MidiNote(note as u8);
+        let timer = match channel {
+            Channel::Pulse1 | Channel::Pulse2 => {
+                convert_pulse_note(self.project.hardware.model.region(), note).timer
+            }
+            Channel::Triangle => {
+                convert_triangle_note(self.project.hardware.model.region(), note).timer
+            }
+            _ => None,
+        };
+        let Some(timer) = timer else {
+            return Ok(());
+        };
+        self.timers[channel.index()] = timer;
+        let base = match channel {
+            Channel::Pulse1 => 0x4000,
+            Channel::Pulse2 => 0x4004,
+            Channel::Triangle => 0x4008,
+            _ => return Ok(()),
+        };
+        self.write_timer(base, timer);
+        Ok(())
     }
 
     fn advance_tick(&mut self) -> Result<(), CompileError> {
@@ -878,18 +1021,6 @@ fn length_high(length: &LengthPolicy) -> u8 {
     (length.index.unwrap_or(0) & 0x1F) << 3
 }
 
-fn song_loop_supported(song: &Song) -> bool {
-    let Some(first_section) = song.sections.first() else {
-        return false;
-    };
-    song.loops.iter().any(|loop_point| {
-        matches!(loop_point.scope, nes_domain::LoopScope::Song)
-            && loop_point.target.section == first_section.id
-            && loop_point.target.order == 0
-            && loop_point.target.row.0 == 0
-    })
-}
-
 fn diagnostic(rule: &str, message: impl Into<String>) -> nes_domain::Diagnostic {
     nes_domain::Diagnostic::new(
         RuleId::new(rule),
@@ -916,4 +1047,104 @@ fn identity_hash(
     hasher.update(refresh_hz.to_le_bytes());
     hasher.update(timeline_hash);
     hasher.finalize().into()
+}
+
+fn macro_value<T: Copy>(
+    sequence: &Option<MacroSequence<T>>,
+    tick: u64,
+    release_tick: Option<u64>,
+) -> Option<T> {
+    let sequence = sequence.as_ref()?;
+    if sequence.steps.is_empty() {
+        return None;
+    }
+    let speed = u64::from(sequence.speed_ticks.max(1));
+    let index = if let Some(release_tick) = release_tick {
+        let start = sequence.release_point.unwrap_or(0) as usize;
+        let offset = ((tick.saturating_sub(release_tick)) / speed) as usize;
+        (start + offset).min(sequence.steps.len() - 1)
+    } else {
+        let raw = (tick / speed) as usize;
+        if raw < sequence.steps.len() {
+            raw
+        } else if let Some(loop_point) = sequence.loop_point {
+            let start = loop_point as usize;
+            if start < sequence.steps.len() {
+                let span = sequence.steps.len() - start;
+                start + (raw - start) % span
+            } else {
+                sequence.steps.len() - 1
+            }
+        } else {
+            sequence.steps.len() - 1
+        }
+    };
+    sequence.steps.get(index).copied()
+}
+
+fn select_loop(
+    song: &Song,
+    order_ranges: &BTreeMap<(SectionId, u32), (u64, u64)>,
+    section_ranges: &BTreeMap<SectionId, (u64, u64)>,
+    row_cycles: &BTreeMap<(SectionId, u32, u32), u64>,
+    song_end: u64,
+) -> Option<(u64, u64)> {
+    for loop_point in &song.loops {
+        if let nes_domain::LoopScope::Order { section, order } = &loop_point.scope
+            && let Some((_, end)) = order_ranges.get(&(*section, *order))
+            && let Some(start) = row_cycles.get(&(
+                loop_point.target.section,
+                loop_point.target.order,
+                loop_point.target.row.0,
+            ))
+        {
+            return Some((*start, *end));
+        }
+    }
+    for loop_point in &song.loops {
+        if let nes_domain::LoopScope::Section { section } = &loop_point.scope
+            && let Some((_, end)) = section_ranges.get(section)
+            && let Some(start) = row_cycles.get(&(
+                loop_point.target.section,
+                loop_point.target.order,
+                loop_point.target.row.0,
+            ))
+        {
+            return Some((*start, *end));
+        }
+    }
+    for loop_point in &song.loops {
+        if matches!(loop_point.scope, nes_domain::LoopScope::Song)
+            && let Some(start) = row_cycles.get(&(
+                loop_point.target.section,
+                loop_point.target.order,
+                loop_point.target.row.0,
+            ))
+        {
+            return Some((*start, song_end));
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use nes_domain::MacroSequence;
+
+    use super::macro_value;
+
+    #[test]
+    fn macro_value_clamps_loops_and_uses_release_point() {
+        let sequence = MacroSequence {
+            steps: vec![10u8, 20, 30],
+            loop_point: Some(1),
+            release_point: Some(2),
+            speed_ticks: 2,
+        };
+        assert_eq!(macro_value(&Some(sequence.clone()), 0, None), Some(10));
+        assert_eq!(macro_value(&Some(sequence.clone()), 2, None), Some(20));
+        assert_eq!(macro_value(&Some(sequence.clone()), 4, None), Some(30));
+        assert_eq!(macro_value(&Some(sequence.clone()), 6, None), Some(20));
+        assert_eq!(macro_value(&Some(sequence), 8, Some(6)), Some(30));
+    }
 }

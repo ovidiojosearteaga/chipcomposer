@@ -62,7 +62,7 @@ pub struct Timeline {
     region: Region,
     operations: Vec<ApuOperation>,
     dmc_memory: Option<DmcMemoryImage>,
-    loop_end_cycle: Option<u64>,
+    loop_range: Option<(u64, u64)>,
 }
 
 impl Timeline {
@@ -72,7 +72,7 @@ impl Timeline {
             region,
             operations: Vec::new(),
             dmc_memory: None,
-            loop_end_cycle: None,
+            loop_range: None,
         }
     }
 
@@ -91,10 +91,19 @@ impl Timeline {
         self.dmc_memory.as_ref()
     }
 
-    /// Optional loop length. When enabled, operations repeat every this many
-    /// CPU cycles while APU state continues.
+    /// Optional loop range `[start, end)` in CPU cycles.
+    pub fn loop_range(&self) -> Option<(u64, u64)> {
+        self.loop_range
+    }
+
+    /// Optional loop start cycle.
+    pub fn loop_start_cycle(&self) -> Option<u64> {
+        self.loop_range.map(|(start, _)| start)
+    }
+
+    /// Optional loop end cycle.
     pub fn loop_end_cycle(&self) -> Option<u64> {
-        self.loop_end_cycle
+        self.loop_range.map(|(_, end)| end)
     }
 
     /// Versioned content hash of the timeline and DMC image.
@@ -102,8 +111,10 @@ impl Timeline {
         let mut hasher = Sha256::new();
         hasher.update(b"chipcomposer-engine-timeline-v1\n");
         hasher.update(self.region.as_str().as_bytes());
-        hasher.update(self.loop_end_cycle.unwrap_or(0).to_le_bytes());
-        hasher.update([u8::from(self.loop_end_cycle.is_some())]);
+        let (loop_start, loop_end) = self.loop_range.unwrap_or((0, 0));
+        hasher.update(loop_start.to_le_bytes());
+        hasher.update(loop_end.to_le_bytes());
+        hasher.update([u8::from(self.loop_range.is_some())]);
         match &self.dmc_memory {
             Some(memory) => {
                 hasher.update([1u8]);
@@ -155,7 +166,7 @@ pub struct TimelineBuilder {
     region: Region,
     operations: Vec<ApuOperation>,
     dmc_memory: Option<DmcMemoryImage>,
-    loop_end_cycle: Option<u64>,
+    loop_range: Option<(u64, u64)>,
 }
 
 impl TimelineBuilder {
@@ -183,16 +194,31 @@ impl TimelineBuilder {
         self
     }
 
-    /// Set the repeating loop length in CPU cycles.
+    /// Set the repeating loop range in CPU cycles.
+    pub fn loop_range(&mut self, start: u64, end: u64) -> &mut Self {
+        self.loop_range = Some((start, end));
+        self
+    }
+
+    /// Set a whole-timeline loop length in CPU cycles.
     pub fn loop_end_cycle(&mut self, cycle: u64) -> &mut Self {
-        self.loop_end_cycle = Some(cycle);
+        self.loop_range = Some((0, cycle));
+        self
+    }
+
+    /// Discard operations at or after `cycle`.
+    ///
+    /// Used when a loop range makes later arrangement sections unreachable.
+    pub fn truncate_after(&mut self, cycle: u64) -> &mut Self {
+        self.operations
+            .retain(|operation| operation.cpu_cycle < cycle);
         self
     }
 
     /// Validate, sort, and freeze the timeline.
     pub fn build(mut self) -> Result<Timeline, TimelineError> {
-        if let Some(loop_end) = self.loop_end_cycle {
-            if loop_end == 0 {
+        if let Some((loop_start, loop_end)) = self.loop_range {
+            if loop_end == 0 || loop_start >= loop_end {
                 return Err(TimelineError::LoopEndZero);
             }
             if let Some(operation) = self
@@ -211,7 +237,7 @@ impl TimelineBuilder {
             region: self.region,
             operations: self.operations,
             dmc_memory: self.dmc_memory,
-            loop_end_cycle: self.loop_end_cycle,
+            loop_range: self.loop_range,
         })
     }
 }

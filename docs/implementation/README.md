@@ -15,7 +15,7 @@ not a substitute for the numbered specifications or ADRs.
 | Phase 2A: Noise channel + automatic frame counter | **Complete for the declared prototype APU scope** (pre-gate) | [phase-2a-noise-frame-counter.md](phase-2a-noise-frame-counter.md) |
 | Phase 2A: DMC, nonlinear mixer, and integer PCM | **Complete for the declared prototype APU scope** (pre-gate) | [phase-2a-dmc-mixer-pcm.md](phase-2a-dmc-mixer-pcm.md) |
 | Phase 2B: Headless engine and CPAL adapter | **Complete for the declared prototype scope** (pre-gate) | [phase-2b-headless-engine-audio-output.md](phase-2b-headless-engine-audio-output.md) |
-| Phase 3: Domain→engine compiler, identity, mock controller, consumer workflow | **Initial slice complete; Mandatory Milestone 3 not fully met** | [phase-3-domain-engine-integration.md](phase-3-domain-engine-integration.md) |
+| Phase 3: Domain→engine compiler, macros, loops, identity, mock controller, consumer workflow | **Headless compiler slice complete; Mandatory Milestone 3 not fully met** | [phase-3-domain-engine-integration.md](phase-3-domain-engine-integration.md) |
 
 The initial foundation is complete as a headless prototype: the workspace builds,
 the domain round-trips a five-channel project through the native package, the
@@ -67,13 +67,13 @@ allocation-counter guards for steady-state engine/device conversion. Domain song
 compilation, full device recovery, external conformance, and a verified
 sinc/band-limited renderer remain future work.
 
-Phase 3's initial slice adds a canonical project→timeline compiler for notes,
-hardware instrument parameters, DMC samples, grooves, initial strict effects,
-and a whole-song loop; compilation identity/content hashes; a thread-safe mock
-playback controller with generation-safe replacement; and a public headless
-consumer test. Instrument macros, target-driver parity, checkpoint seek, and a
-real CPAL-backed controller remain open, so Mandatory Milestone 3 is not fully
-met.
+Phase 3's headless compiler slice adds a canonical project→timeline compiler for
+notes, hardware instrument parameters, DMC samples, grooves, initial strict
+effects, instrument volume/duty/arpeggio/pitch macros, and order/section/song
+loop ranges; compilation identity/content hashes; a parity comparator scaffold;
+a thread-safe mock playback controller with generation-safe replacement; and a
+public headless consumer test. Target-driver parity, checkpoint seek, and a real
+CPAL-backed controller remain open, so Mandatory Milestone 3 is not fully met.
 
 ## Recorded decisions (2026-12-03)
 
@@ -118,10 +118,10 @@ exit approval.
 
 ## Next milestone
 
-**Continue Phase 3 — macro/effect execution and full integration.** Complete
-instrument macro sequences, order/section/pattern loop scopes, checkpoint seek,
-a CPAL-backed playback controller, and direct-vs-target-driver fixture coverage
-before Mandatory Milestone 3 can be claimed.
+**Continue Phase 3 — remaining integration.** Complete effect-registry
+execution, checkpoint/reconstruction seek, a CPAL-backed playback controller,
+and a real direct-vs-target-driver fixture corpus before Mandatory Milestone 3
+can be claimed.
 
 The Phase 1 freeze decisions and external APU conformance gates remain open.
 Phase 2 is a declared prototype scope, not a production accuracy claim.
