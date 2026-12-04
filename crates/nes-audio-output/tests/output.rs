@@ -69,3 +69,28 @@ fn sample_format_names_are_stable() {
     assert_eq!(AudioSampleFormat::U16.as_str(), "u16");
     assert_eq!(AudioSampleFormat::F32.as_str(), "f32");
 }
+
+#[test]
+fn steady_state_device_conversion_allocates_nothing() {
+    struct Ramp(i16);
+    impl nes_engine::EngineContext for Ramp {
+        fn process_mono_frames(
+            &mut self,
+            output_frames: &mut [i16],
+            _commands: &mut dyn nes_engine::CommandSource,
+        ) {
+            for sample in output_frames {
+                *sample = self.0;
+                self.0 = self.0.saturating_add(1);
+            }
+        }
+    }
+
+    let mut converter = DeviceFormatConverter::new(64, 2);
+    let mut engine = Ramp(0);
+    let mut output = vec![0f32; 128];
+    let info = allocation_counter::measure(|| {
+        converter.render_into(&mut engine, &mut output);
+    });
+    assert_eq!(info.count_total, 0);
+}

@@ -57,6 +57,8 @@ conformance remain open.
 - Whole-timeline looping is tested against non-looping playback.
 - CPAL format conversion and bounded scratch rendering are tested without a
   physical device.
+- Steady-state engine stepping and device-format conversion report zero
+  allocations under the allocation-counter guard.
 - Unknown device names fail closed.
 
 ## 2. Files
@@ -94,7 +96,7 @@ APU support:
 |---|---|
 | `cargo fmt --all -- --check` | Passed. |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Passed. |
-| `cargo test --workspace --locked` | **188 passed, 0 failed, 1 ignored**. |
+| `cargo test --workspace --locked` | **190 passed, 0 failed, 1 ignored**. |
 | `cargo build --workspace --locked` | Passed. |
 | `cargo doc --workspace --no-deps --locked` | Passed. |
 | `cargo deny check` | Passed: advisories, bans, licenses, sources. |
@@ -110,8 +112,9 @@ APU support:
 - Seek is `ResetVoices` only; no full checkpoint reconstruction.
 - CPAL device recovery is not implemented beyond reporting an error flag; no
   real-device, device-loss, or xrun test was executed.
-- No callback allocation-guard test was added; allocation-free behavior is a
-  code-level design property in this pass, not measured evidence.
+- Allocation-counter guards cover steady-state engine stepping and device-format
+  conversion. A real CPAL callback allocation/deadline baseline and device/xrun
+  test were not executed.
 - CPAL 0.18.2 and its native backends are a provisional research-tier
   dependency; license/advisory gate passes, but project license approval and
   platform/device testing remain open.

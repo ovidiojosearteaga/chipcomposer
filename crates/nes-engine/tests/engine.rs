@@ -215,3 +215,19 @@ fn invalid_render_requests_are_typed_errors() {
         Err(nes_engine::RenderError::InvalidFrameCount { .. })
     ));
 }
+
+#[test]
+fn steady_state_stepping_reports_zero_allocations() {
+    let timeline = timeline(None);
+    let mut context = TimelineContext::new(timeline, 44_100, false);
+    let mut commands = CommandQueue::new(8);
+    let mut output = [0i16; 512];
+    context.process_mono_frames(&mut output, &mut commands);
+    let allocations = allocation_counter::measure(|| {
+        for _ in 0..32 {
+            context.process_mono_frames(&mut output, &mut commands);
+        }
+    })
+    .count_total;
+    assert_eq!(allocations, 0, "callback-shaped stepping allocated");
+}
