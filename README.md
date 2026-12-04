@@ -17,8 +17,9 @@ This repository currently contains headless implementation increments:
 GUI, sequencing/compiler, audio output, MIDI, export, noise, DMC, frame counter,
 mixer, and PCM rendering are not implemented yet. See
 `docs/13-development-roadmap.md`, `docs/implementation/phase-1-initial-foundation.md`,
-`docs/implementation/phase-1b-persistence-session.md`, and
-`docs/implementation/phase-1c-domain-completion.md`.
+`docs/implementation/phase-1b-persistence-session.md`,
+`docs/implementation/phase-1c-domain-completion.md`, and
+`docs/implementation/phase-1d-api-format-freeze-review.md`.
 
 ## Verification
 
