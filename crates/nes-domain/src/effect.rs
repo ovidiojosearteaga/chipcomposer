@@ -1,8 +1,9 @@
 //! Effect registry schema and static effect-data validation.
 //!
 //! Effects are stored domain data. The registry describes their stable identity,
-//! operand shape, applicable channels, and timing semantics. It does **not**
-//! execute effects; tick/effect execution belongs to `nes-engine`.
+//! operand shape, applicable channels, and a structural timing/display
+//! classification. It does **not** execute or schedule effects; tick/effect
+//! execution belongs to `nes-engine`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -45,20 +46,26 @@ impl EffectOperandKind {
     }
 }
 
-/// When an effect is applied by the target execution model.
+/// Structural/display classification for effect metadata.
+///
+/// This enum does **not** schedule or execute effects. Tick/runtime behavior is
+/// owned by `nes-engine` execution descriptors. The categories are descriptive
+/// metadata used by editors, validation, and exporter capability mapping.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum EffectTiming {
-    /// Applied once when the row is reached.
+    /// A one-row action category.
     Immediate,
-    /// Applied on each engine tick while active.
-    PerTick,
-    /// Applied once and then terminates/expires.
+    /// A value that may remain relevant across subsequent ticks; the engine
+    /// decides actual scheduling and lifetime.
+    Sustained,
+    /// A finite one-shot action category.
     OneShot,
 }
 
 /// One registered effect capability.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct EffectSpec {
     /// Stable registry key stored in projects.
     pub id: EffectId,
@@ -68,10 +75,31 @@ pub struct EffectSpec {
     pub operand: EffectOperandKind,
     /// Channels where the effect is structurally applicable.
     pub channels: BTreeSet<Channel>,
-    /// Timing semantics descriptor.
+    /// Structural/display classification; not an execution schedule.
     pub timing: EffectTiming,
     /// Human-readable documentation summary.
     pub description: String,
+}
+
+impl EffectSpec {
+    /// Construct a provisional effect capability descriptor.
+    pub fn new(
+        id: EffectId,
+        mnemonic: impl Into<String>,
+        operand: EffectOperandKind,
+        channels: BTreeSet<Channel>,
+        timing: EffectTiming,
+        description: impl Into<String>,
+    ) -> Self {
+        Self {
+            id,
+            mnemonic: mnemonic.into(),
+            operand,
+            channels,
+            timing,
+            description: description.into(),
+        }
+    }
 }
 
 /// Validate project integrity, one exact driver profile, and an effect registry.
@@ -115,7 +143,7 @@ impl EffectRegistry {
             mnemonic: "PSU".to_owned(),
             operand: EffectOperandKind::Byte,
             channels: pitch_channels.clone(),
-            timing: EffectTiming::PerTick,
+            timing: EffectTiming::Sustained,
             description: "Pitch slide upward by an unsigned step.".to_owned(),
         });
         registry.insert(EffectSpec {
@@ -123,7 +151,7 @@ impl EffectRegistry {
             mnemonic: "PSD".to_owned(),
             operand: EffectOperandKind::Byte,
             channels: pitch_channels.clone(),
-            timing: EffectTiming::PerTick,
+            timing: EffectTiming::Sustained,
             description: "Pitch slide downward by an unsigned step.".to_owned(),
         });
         registry.insert(EffectSpec {
@@ -131,7 +159,7 @@ impl EffectRegistry {
             mnemonic: "PBN".to_owned(),
             operand: EffectOperandKind::Signed,
             channels: pitch_channels,
-            timing: EffectTiming::PerTick,
+            timing: EffectTiming::Sustained,
             description: "Signed pitch bend step.".to_owned(),
         });
         registry.insert(EffectSpec {

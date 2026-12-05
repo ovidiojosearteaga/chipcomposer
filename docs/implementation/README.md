@@ -16,6 +16,7 @@ not a substitute for the numbered specifications or ADRs.
 | Phase 2A: DMC, nonlinear mixer, and integer PCM | **Complete for the declared prototype APU scope** (pre-gate) | [phase-2a-dmc-mixer-pcm.md](phase-2a-dmc-mixer-pcm.md) |
 | Phase 2B: Headless engine and CPAL adapter | **Complete for the declared prototype scope** (pre-gate) | [phase-2b-headless-engine-audio-output.md](phase-2b-headless-engine-audio-output.md) |
 | Phase 3: Domain→engine compiler, macros, loops, checkpoint, mock/CPAL controllers, consumer workflow | **Prototype integration complete; Mandatory Milestone 3 not fully met** | [phase-3-domain-engine-integration.md](phase-3-domain-engine-integration.md) |
+| Phase 1F: Owner-decision remediation (Strict Target static hardware, historical v1 golden, typed package errors, preset extensions, API/status reconciliation) | **Implementation and independent QA complete (D-1 rechecked); owner freeze review pending; no freeze; M1 NOT ACCEPTED** | [phase-1f-owner-decision-remediation.md](phase-1f-owner-decision-remediation.md) |
 
 The initial foundation is complete as a headless prototype: the workspace builds,
 the domain round-trips a five-channel project through the native package, the
@@ -98,32 +99,56 @@ exit approval.
 | Project-format freeze | Do **not** freeze v2 yet. The all-entity fixture is a regression artifact, not schema approval. Phase 1D reviewed the surface and did not grant a freeze. |
 | Phase 1D verdict | Full API/format freeze is **NOT READY**. A scoped freeze is conditional on the owner decisions listed in the Phase 1D report. |
 | Phase 1E remediation | Canonical `preset_metadata: null`, non-exhaustive growth policy, effect-registry transaction validation, preset asset-path remapping, JSON/entity limits, expanded tests, CI, and `cargo deny` are implemented. The freeze remains **NOT granted**. |
-| CI/dependency gate | `.github/workflows/ci.yml` and a provisional `deny.toml` exist; local `cargo deny check` passes. The project license itself remains undecided. |
+| CI/dependency gate | `.github/workflows/ci.yml` and a provisional `deny.toml` exist. A prior local `cargo deny check` passed, but `cargo-deny` is not installed in the current remediation environment, so the current tree has not been rechecked; the project license itself remains undecided. |
 | APU noise/frame counter | Noise LFSR/modes/tables and the automatic `$4017` frame counter are implemented as a pre-gate trace/fallback path. Initial LFSR=1 and the 3/4-cycle write delay are labeled deterministic skeleton policies. |
-| Engine/audio output | `nes-engine` provides a manual immutable timeline, bounded transport commands, offline/RT contexts, and block-invariant rendering. `nes-audio-output` is the isolated CPAL 0.18.2 adapter. Domain song compilation, checkpoint seek, and device recovery remain future work. |
-| Domain→engine compiler | Initial compiler covers notes, hardware instrument parameters, DMC samples, grooves, initial strict effects, and a whole-song loop. Instrument macros and target-driver encoding are not implemented; unknown effects fail closed. |
-| Diagnostic schema | Keep the current `Diagnostic` subset provisional; expand it during later validation work. Do not freeze it for GUI/engine/export consumers. |
+| Engine/audio output | `nes-engine` provides a manual immutable timeline, bounded transport commands, offline/RT contexts, and block-invariant rendering. `nes-audio-output` is the isolated CPAL 0.18.2 adapter. Domain song compilation and checkpoints are present; real-device recovery and latency evidence remain future work. |
+| Domain→engine compiler | Initial compiler covers notes, hardware instrument parameters, DMC samples, grooves, initial strict effects, instrument macros, and loop scopes; the engine context provides checkpoint/replay seek. Target-driver encoding/parity and the full effect-execution registry are not implemented; unknown effects fail closed. |
+| Diagnostic schema | The current six-field `Diagnostic` core is the schema-version-1 envelope per the 2026-12-04 owner decision; future fields and compiler-facing completeness remain provisional. Do not claim a full diagnostic schema freeze. |
 | Dependency/license posture | Accept the provisional dependency set for the prototype. Run `cargo deny`/license/advisory review before calling the workspace a baseline or releasing. |
 | External APU conformance | The hand-authored reference trace is accepted for this skeleton. External ROM/emulator conformance remains future work; no hardware-conformance claim. |
-| Stale status docs | `docs/README.md` and `AGENTS.md` continue to reflect the three-crate prototype. |
+| Stale status docs | Current status text is synchronized with the five-crate pre-gate prototype where inspected; historical reports are preserved and are not rewritten as current status. |
+
+## Owner decisions (2026-12-04)
+
+These are owner-approved remediation directions, not a freeze, Phase 0 exit, or
+Milestone 1 acceptance. The full record is
+`docs/implementation/milestone-1-remediation/00-owner-decisions.md`.
+
+| Decision | Recorded direction |
+|---|---|
+| Contract sequencing | Staged Phase 0 technical baseline → consistency review → Phase 1 scoped ratification → owner-approved freeze. Phase 0 exit remains open. |
+| Scoped freeze | Core entities, domain invariants/operations, project persistence/serialization/versioning/migrations, and core preset persistence are the intended stable scope. Diagnostics, driver content, effect semantics, codecs, session extras, export ABI/provenance, and engine execution remain provisional. |
+| Public fields | Prefer encapsulation for invariant-bearing types; classify each type; public fields remain a provisional serialization/read surface. `NoteRange` now uses private fields and a fallible constructor. |
+| Session surface | Core `ProjectSession` stays small; `ProjectSessionHistory` and `PresetImportSession` are optional provisional extension traits. |
+| Codecs | `ProjectCodec`/`PresetCodec` remain public but provisional; stores are the intended boundary. No visibility break. |
+| Diagnostic schema | Minimal versioned envelope: stable core six fields; `DIAGNOSTIC_SCHEMA_VERSION = 1`; future fields remain provisional. |
+| Driver/effects | `DriverProfile`/`DriverLimits`/`EffectSpec` are non-exhaustive with constructors; content/semantics remain provisional. `EffectTiming` is structural/display metadata only; `PerTick` renamed `Sustained`. |
+| Export configuration | Driver-only v2 accepted; future export groups require a new format version. |
+| Prototype limitations | Fuzzing, crash durability, security hardening, and external dependency review are explicitly accepted as prototype limitations; license/distribution gates remain open. |
+| Preset extensions | Opaque extensions preserved in optional `extensions.json`; import does not auto-merge into instruments. |
+| Package errors | `PackageFailure`/`PackageFailureKind` provide typed package errors; direct third-party wrapper variants remain provisional. |
+| Strict Target static hardware | Timer representability, pulse low-timer warning, DMC active-region variant, and DMC wrap checks implemented; ambiguous rules deferred. |
+| Historical v1 evidence | Genuine v1 fixture recovered from `d610a9b`; canonical v2 golden verified; historical effect semantics not normalized. |
 
 ## Remaining approval gates
 
 1. Phase 0 exit approval and formal baseline authorization.
 2. ADR-006 production APU selection (TetaNES reuse, fresh Rust, or another path).
-3. Project-format v2 freeze after contract review; v1→v2 migration and the golden fixture are implemented but do not authorize the freeze.
+3. Project-format v2 scoped-freeze approval after Architect/QA review; the v1→v2 migration and genuine historical golden are implemented but do not authorize the freeze. See `docs/implementation/milestone-1-remediation/02-proposed-freeze-inventory.md`.
 4. Driver-profile/ABI approval and FamiStudio source/binary/license decisions.
 5. Dependency/license/advisory acceptance before baseline or release.
 6. External APU trace/ROM conformance before any hardware-accuracy claim.
 7. Project-owner approval of shared ADRs/contracts where the documents still mark them proposed or provisional.
 8. Preset/effect registry schema freeze and final effect-ID/driver-mapping review.
+9. Phase 1 scoped-freeze inventory review and owner approval; Phase 0 exit remains separate.
 
 ## Next milestone
 
 **Continue Phase 3 — remaining integration.** Complete effect-registry
-execution, checkpoint/reconstruction seek, a CPAL-backed playback controller,
-and a real direct-vs-target-driver fixture corpus before Mandatory Milestone 3
-can be claimed.
+execution, target-driver parity/encoding, real-device recovery and latency
+evidence, and a direct-vs-target-driver fixture corpus before Mandatory
+Milestone 3 can be claimed. Checkpoint/replay seek and the mock/CPAL playback
+controllers exist as pre-gate prototype surfaces.
 
 The Phase 1 freeze decisions and external APU conformance gates remain open.
 Phase 2 is a declared prototype scope, not a production accuracy claim.

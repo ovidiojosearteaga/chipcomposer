@@ -3,8 +3,9 @@
 //! The session is the canonical edit boundary. It owns the mutable project, a
 //! bounded snapshot history, and an injected driver provider. Structural
 //! integrity errors always reject a transaction; Strict Target additionally
-//! rejects error-severity driver-capability violations. Composer mode commits
-//! structurally valid data and reports driver diagnostics.
+//! rejects error-severity static-hardware and driver-capability violations.
+//! Composer mode commits structurally valid data and reports hardware/driver
+//! diagnostics.
 //!
 //! History uses before-state snapshots with a bounded entry count. Sample bytes
 //! live outside the project document, so undo does not duplicate them.
@@ -14,6 +15,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::command::{ChangeSet, DomainCommand, EntityRef, InstrumentChange};
 use crate::driver::{DriverProvider, validate_against_driver};
 use crate::effect::EffectRegistry;
+use crate::hardware_validation::validate_static_hardware;
 use crate::ids::{InstrumentId, PatternId, RowIndex, SampleId, SectionId, SongId};
 use crate::pattern::{Pattern, PatternRow};
 use crate::preset::{PresetError, PresetPackage, import_preset_into};
@@ -39,7 +41,7 @@ pub enum DomainError {
         /// Full validation report.
         report: ValidationReport,
     },
-    /// Strict Target rejected a driver-capability violation.
+    /// Strict Target rejected a static-hardware or driver-capability violation.
     #[error("strict target validation failed")]
     StrictTarget {
         /// Full validation report.
@@ -80,6 +82,10 @@ pub enum HistoryError {
 }
 
 /// Headless transactional project contract consumed by GUI and tests.
+///
+/// This core trait intentionally stays small. Optional capabilities such as
+/// history-state queries and preset import are exposed through separate
+/// extension traits, which remain provisional until the scoped contract review.
 pub trait ProjectSession {
     /// Current committed project.
     fn project(&self) -> &Project;
@@ -95,6 +101,31 @@ pub trait ProjectSession {
 
     /// Redo one undone transaction.
     fn redo(&mut self) -> Result<ChangeSet, HistoryError>;
+}
+
+/// Optional history-state queries for a [`ProjectSession`] implementation.
+///
+/// This extension trait is provisional. GUI and test consumers that need these
+/// queries can bound on it without requiring them from every `ProjectSession`
+/// implementation.
+pub trait ProjectSessionHistory: ProjectSession {
+    /// Whether an undo entry exists.
+    fn can_undo(&self) -> bool;
+    /// Whether a redo entry exists.
+    fn can_redo(&self) -> bool;
+}
+
+/// Optional preset-import capability for a [`ProjectSession`] implementation.
+///
+/// This extension trait is provisional and intentionally separate from the core
+/// session contract.
+pub trait PresetImportSession: ProjectSession {
+    /// Import an instrument preset as one atomic transaction.
+    fn import_preset(
+        &mut self,
+        preset: PresetPackage,
+        unresolved_samples: &BTreeMap<SampleId, SampleId>,
+    ) -> Result<(ChangeSet, crate::preset::PresetImportResult), DomainError>;
 }
 
 /// Real headless session implementation.
@@ -256,35 +287,7 @@ impl DomainSession {
     }
 
     fn validate_candidate(&self, candidate: &Project) -> Result<ValidationReport, DomainError> {
-        let mut integrity = validate_integrity(candidate);
-        let effects = self.effect_registry.validate(candidate);
-        integrity.diagnostics.extend(effects.diagnostics);
-        if !integrity.is_valid() {
-            return Err(DomainError::Integrity { report: integrity });
-        }
-
-        match self.drivers.resolve(&candidate.export.driver) {
-            Ok(profile) => {
-                let driver_report = validate_against_driver(candidate, &profile);
-                if candidate.validation.mode == CompositionMode::StrictTarget
-                    && !driver_report.is_valid()
-                {
-                    integrity.diagnostics.extend(driver_report.diagnostics);
-                    return Err(DomainError::StrictTarget { report: integrity });
-                }
-                integrity.diagnostics.extend(driver_report.diagnostics);
-            }
-            Err(_) if candidate.validation.mode == CompositionMode::StrictTarget => {
-                return Err(driver_unavailable(&candidate.export.driver));
-            }
-            Err(_) => {
-                integrity
-                    .diagnostics
-                    .push(driver_unavailable_diagnostic(&candidate.export.driver));
-            }
-        }
-
-        Ok(integrity)
+        validate_in_mode(candidate, self.drivers.as_ref(), &self.effect_registry)
     }
 
     fn restore(&mut self, snapshot: Project) -> Result<ChangeSet, HistoryError> {
@@ -367,27 +370,72 @@ impl ProjectSession for DomainSession {
     }
 }
 
+impl ProjectSessionHistory for DomainSession {
+    fn can_undo(&self) -> bool {
+        DomainSession::can_undo(self)
+    }
+
+    fn can_redo(&self) -> bool {
+        DomainSession::can_redo(self)
+    }
+}
+
+impl PresetImportSession for DomainSession {
+    fn import_preset(
+        &mut self,
+        preset: PresetPackage,
+        unresolved_samples: &BTreeMap<SampleId, SampleId>,
+    ) -> Result<(ChangeSet, crate::preset::PresetImportResult), DomainError> {
+        DomainSession::import_preset(self, preset, unresolved_samples)
+    }
+}
+
 fn validate_initial_state(
     project: &Project,
     drivers: &dyn DriverProvider,
     effect_registry: &EffectRegistry,
 ) -> Result<(), DomainError> {
-    let mut integrity = validate_integrity(project);
+    validate_in_mode(project, drivers, effect_registry).map(|_| ())
+}
+
+fn validate_in_mode(
+    project: &Project,
+    drivers: &dyn DriverProvider,
+    effect_registry: &EffectRegistry,
+) -> Result<ValidationReport, DomainError> {
+    let mut report = validate_integrity(project);
     let effects = effect_registry.validate(project);
-    integrity.diagnostics.extend(effects.diagnostics);
-    if !integrity.is_valid() {
-        return Err(DomainError::Integrity { report: integrity });
+    report.diagnostics.extend(effects.diagnostics);
+    if !report.is_valid() {
+        return Err(DomainError::Integrity { report });
     }
-    if project.validation.mode == CompositionMode::StrictTarget {
-        let profile = drivers
-            .resolve(&project.export.driver)
-            .map_err(|_| driver_unavailable(&project.export.driver))?;
-        let report = validate_against_driver(project, &profile);
-        if !report.is_valid() {
-            return Err(DomainError::StrictTarget { report });
+
+    let hardware = validate_static_hardware(project);
+    let hardware_has_errors = !hardware.is_valid();
+    report.diagnostics.extend(hardware.diagnostics);
+
+    match drivers.resolve(&project.export.driver) {
+        Ok(profile) => {
+            let driver_report = validate_against_driver(project, &profile);
+            let driver_has_errors = !driver_report.is_valid();
+            report.diagnostics.extend(driver_report.diagnostics);
+            if project.validation.mode == CompositionMode::StrictTarget
+                && (hardware_has_errors || driver_has_errors)
+            {
+                return Err(DomainError::StrictTarget { report });
+            }
+        }
+        Err(_) if project.validation.mode == CompositionMode::StrictTarget => {
+            return Err(driver_unavailable(&project.export.driver));
+        }
+        Err(_) => {
+            report
+                .diagnostics
+                .push(driver_unavailable_diagnostic(&project.export.driver));
         }
     }
-    Ok(())
+
+    Ok(report)
 }
 
 fn driver_unavailable(driver: &DriverRef) -> DomainError {

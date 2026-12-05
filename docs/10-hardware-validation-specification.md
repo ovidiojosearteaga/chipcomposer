@@ -25,6 +25,53 @@
 
 A separate user preference may elevate low-pulse-timer, ultrasonic-triangle, sweep-overflow, or DMA-risk warnings to errors. Its diagnostics use `POLICY`, not `HARDWARE`, so users do not confuse a conservative editor preference with an APU limitation.
 
+### Implemented Phase 1 static subset (2026-12-04)
+
+`nes-domain` now has a separate `validate_static_hardware(project)` pass used by
+the transaction and initial-state validation paths. It is not part of
+`validate_integrity` because Composer Mode must be able to retain
+target-unsupported values with diagnostics while Strict Target rejects them
+before commit.
+
+Implemented in this remediation:
+
+- `HW-PULSE-TIMER-RANGE` — Error / Hardware / StaticHardware when the pulse
+  timer would exceed 11 bits;
+- `HW-TRI-TIMER-RANGE` — Error / Hardware / StaticHardware when the triangle
+  timer would exceed 11 bits;
+- `HW-PULSE-LOW-TIMER` — Warning / Hardware / StaticHardware for representable
+  timers in the documented `0..=7` pulse silence range;
+- `HW-DMC-REGION-VARIANT` — Error in Strict Target and Warning in Composer when
+  a DMC sample referenced by a DMC instrument lacks the active-region converted
+  variant;
+- `HW-DMC-WRAP` — Warning when a referenced DMC sample's placement crosses
+  `$FFFF`. Unreferenced library samples are not target-validated by this pass.
+  The catalog's “Strict allowed only if the driver mapping defines wrapped data”
+  condition is **not enforceable** until `DriverProfile` exposes a memory-map
+  contract; this remediation therefore emits a Warning and does not claim the
+  strict conditional is implemented.
+
+Existing integrity validation already covers note/channel constraints, DMC
+length/rate/base placement, instrument ranges, and the documented driver limits
+are covered by `validate_against_driver`. Some of those existing checks use
+`DOMAIN-*` rule IDs and `Integrity`/`SchemaReference` provenance where the future
+catalog may prefer `HW-*`/`Hardware`; they still reject in both modes. Renaming
+or re-layering those rule IDs remains a diagnostic-contract decision, not part of
+this static-pass remediation.
+
+Deferred because the source documents do not define an unambiguous rule or
+because the required driver/layout contract is provisional:
+
+- `HW-TRI-ULTRASONIC` (no numeric threshold in the rule catalog);
+- `HW-PULSE-SWEEP-OVERFLOW`/`HW-PULSE-SWEEP-LOW` (effective register policy when
+  `sweep: None` is unresolved);
+- `HW-TRI-COUNTER-ZERO` (active-instrument/counter start semantics need a
+  documented matrix);
+- driver memory/cycle rules and any measured-runtime rule;
+- sequence-applicability validation (no complete per-kind matrix is documented).
+
+Warning-only rules are never promoted to Strict errors by this pass.
+
 ## 2. Analysis stages
 
 | Stage | Inputs | Examples | When |

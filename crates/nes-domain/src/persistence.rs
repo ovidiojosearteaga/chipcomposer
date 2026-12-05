@@ -1,9 +1,10 @@
 //! Persistence boundary shared by domain consumers and GUI/background jobs.
 //!
-//! [`ProjectStore`] is the stable headless persistence contract for loading and
-//! saving native projects. The concrete [`crate::ProjectCodec`] remains
-//! provisional; memory and file stores are provided here. A future asset store
-//! can implement the same trait without changing the project document.
+//! [`ProjectStore`] is the intended headless persistence boundary for loading
+//! and saving native projects; its stable scope is proposed for owner review and
+//! is not frozen. The concrete [`crate::ProjectCodec`] remains provisional;
+//! memory and file stores are provided here. A future asset store can implement
+//! the same trait without changing the project document.
 
 use std::path::PathBuf;
 

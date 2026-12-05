@@ -31,6 +31,29 @@ flowchart TD
 
 Phase numbers denote integration order, not a prohibition on parallel research/prototypes. Export contract and driver mapping begin in Phase 0; full exporter implementation waits for stable domain/compiler semantics.
 
+### Contract ratification sequence (owner decision 2026-12-04)
+
+The Phase 0 contract tasks below and the Phase 1 public API/schema freeze are
+staged requirements, not alternative readings:
+
+1. **Phase 0 technical baseline.** Establish the technical baseline for the
+   project format, effect registry, driver ABI, and required mock interfaces.
+   A baseline is not a formal freeze, Phase 0 exit, or accepted project
+   baseline.
+2. **Consistency review.** Check that baseline against the implementation,
+   fixtures, consumer needs, and the separate provisional-contract list.
+3. **Phase 1 ratification.** Ratify the approved scoped public API and schema
+   scope, including the exact included/excluded symbols and compatibility rules.
+4. **Freeze record.** Only after owner approval, Rust Architect review, and
+   independent QA evidence may the approved contracts be marked frozen.
+5. **Phase 0 exit.** Phase 0 exit and formal baseline acceptance remain separate
+   owner decisions. No implementation report or passing test grants them.
+
+The current workspace is a pre-gate prototype at project format v2. The
+2026-12-04 owner decision authorizes remediation against this prototype but does
+**not** grant the staged freeze or Phase 0 exit. See
+`docs/implementation/milestone-1-remediation/00-owner-decisions.md`.
+
 ## 2. Phase 0 — Research and architecture
 
 ### Tasks
@@ -44,7 +67,7 @@ Phase numbers denote integration order, not a prohibition on parallel research/p
 - Prove bounded `rtrb` commands and allocation-free snapshot replacement/reclamation.
 - Map a minimal domain fixture to FamiStudio Sound Engine 4.5.4, commit `07b8c22c6c84e568ee405301737056fd53998ca5`; audit source/binary notices, ABI, assembler/build provenance, feature flags, the 17-song/64-instrument default limits, C0–B7 range, and unsupported hardware-sweep semantics.
 - Define accuracy profile, reference ROM/emulator versions, standard/stress fixtures and performance baselines.
-- Freeze project format v1, effect registry contract, driver profile/ABI contract and mock interfaces.
+- Establish the Phase 0 technical baseline for the project format (currently v2 in the prototype), effect registry contract, driver profile/ABI contract, and mock interfaces. Formal freeze follows the staged ratification sequence above, not this baseline task alone.
 
 ### Deliverable / exit gate
 
@@ -71,6 +94,11 @@ Approved ADRs and public contracts; GUI and APU spike reports; a pinned FamiStud
 - Strict/Composer transaction behavior and undo/redo/property tests pass.
 - No dependency on `nes-apu`, engine, CPAL, midir or GUI.
 - Public API and JSON schema are frozen for Phase 3 consumers; changes require contract review.
+
+> **Current status (2026-12-04):** the public API and JSON schema are **not
+> frozen**. The owner approved a scoped-freeze process and remediation against
+> the current pre-gate prototype. The exact proposed inventory remains subject to
+> owner approval. Milestone 1 remains **NOT ACCEPTED**.
 
 ## 4. Phase 2 — NES Audio Core
 

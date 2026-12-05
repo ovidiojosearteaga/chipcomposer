@@ -42,17 +42,17 @@ pub fn driver_ref() -> DriverRef {
 /// A permissive headless driver profile for a fixture that intentionally covers
 /// multiple channels and custom refresh.
 pub fn driver_profile() -> DriverProfile {
-    DriverProfile {
-        reference: driver_ref(),
-        profile_version: 1,
-        supported_regions: [Region::Ntsc, Region::Pal].into_iter().collect(),
-        supported_channels: Channel::ALL.into_iter().collect(),
-        supports_custom_refresh: true,
-        note_range: Some(nes_domain::NoteRange {
-            lowest: MidiNote(24),
-            highest: MidiNote(96),
-        }),
-        supported_effects: [
+    DriverProfile::new(
+        driver_ref(),
+        1,
+        [Region::Ntsc, Region::Pal].into_iter().collect(),
+        Channel::ALL.into_iter().collect(),
+        true,
+        Some(
+            nes_domain::NoteRange::new(MidiNote(24), MidiNote(96))
+                .expect("fixture note range is ordered"),
+        ),
+        [
             "pitch.slide_up",
             "pitch.slide_down",
             "pitch.bend",
@@ -63,14 +63,8 @@ pub fn driver_profile() -> DriverProfile {
         .into_iter()
         .map(|id| nes_domain::EffectId(id.to_owned()))
         .collect(),
-        limits: DriverLimits {
-            max_songs: 16,
-            max_pattern_rows: 1024,
-            max_orders_per_song: 65_536,
-            max_instruments: 64,
-            max_samples: 64,
-        },
-    }
+        DriverLimits::new(16, 1024, 65_536, 64, 64),
+    )
 }
 
 /// A registry containing the provisional built-ins plus the fixture's custom
@@ -83,14 +77,14 @@ pub fn effect_registry() -> nes_domain::EffectRegistry {
         ("x.example.word", "XWD", nes_domain::EffectOperandKind::Word),
         ("x.example.pair", "XPR", nes_domain::EffectOperandKind::Pair),
     ] {
-        registry.insert(nes_domain::EffectSpec {
-            id: nes_domain::EffectId(id.to_owned()),
-            mnemonic: mnemonic.to_owned(),
+        registry.insert(nes_domain::EffectSpec::new(
+            nes_domain::EffectId(id.to_owned()),
+            mnemonic,
             operand,
-            channels: channels.clone(),
-            timing: nes_domain::EffectTiming::Immediate,
-            description: "fixture-only example effect".to_owned(),
-        });
+            channels.clone(),
+            nes_domain::EffectTiming::Immediate,
+            "fixture-only example effect",
+        ));
     }
     registry
 }
@@ -119,6 +113,7 @@ pub fn pulse_preset() -> nes_domain::PresetPackage {
         },
         sequences: empty_sequences(),
         sample_assets: Vec::new(),
+        extensions: BTreeMap::new(),
     }
 }
 

@@ -1,10 +1,10 @@
 //! Sequential project-format migration plumbing.
 //!
-//! The native project format is currently at version 1. No historical
-//! production schema exists yet, so the built-in migration chain is empty.
-//! This module establishes the deterministic pipeline that future versions must
-//! extend; every real migration added later requires a golden before/after
-//! fixture per `docs/08-project-format.md`.
+//! The native project format is currently at version 2. Version 1 is the first
+//! implemented project schema, and the built-in v1→v2 step materializes the
+//! canonical nullable `preset_metadata` field. This module establishes the
+//! deterministic pipeline that future versions must extend; every migration
+//! requires a golden before/after fixture per `docs/08-project-format.md`.
 //!
 //! A migration operates on the decoded JSON value, not on the current Rust
 //! structs. That is what allows an old schema to be parsed without silently

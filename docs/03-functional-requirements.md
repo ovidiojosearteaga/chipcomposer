@@ -58,7 +58,7 @@
 - **FR-PAT-013:** Copy/cut/paste SHALL validate incompatible channel data. Paste offers reject, remap compatible fields, or paste-as-text where meaningful; it never silently converts triangle volume into a nonexistent hardware control.
 - **FR-PAT-014:** Pattern playback SHALL support current pattern, current section, and whole-song scopes, with visible scope state.
 - **FR-PAT-015:** Entry during playback SHALL update future playback through the snapshot/command contract without blocking the audio callback.
-- **FR-PAT-016:** Effects SHALL have a registry containing mnemonic, numeric encoding, applicable channels, operand schema, driver support, timing semantics, and documentation.
+- **FR-PAT-016:** Effects SHALL have a registry containing mnemonic, numeric encoding, applicable channels, operand schema, driver support, a structural timing/display classification, and documentation. Execution scheduling belongs to the engine, not the registry metadata.
 
 ### 3.3 Acceptance criteria
 

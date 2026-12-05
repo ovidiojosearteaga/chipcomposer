@@ -17,6 +17,82 @@ pub(crate) const MAX_COMPRESSION_RATIO: u64 = 1000;
 pub(crate) const MAX_JSON_DEPTH: usize = 64;
 pub(crate) const MAX_JSON_STRING_BYTES: usize = 16 * 1024 * 1024;
 
+/// Stable, public classification of a package failure.
+///
+/// This enum is intentionally independent of the `zip`/`serde_json` error
+/// types so the persistence surface does not promise third-party internals.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum PackageFailureKind {
+    /// Filesystem failure.
+    Io,
+    /// ZIP encoding/decoding failure.
+    Zip,
+    /// Too many archive entries.
+    TooManyEntries,
+    /// A package resource or size limit was exceeded.
+    TooLarge,
+    /// An unsafe package path was rejected.
+    UnsafeAssetPath,
+    /// A symbolic-link entry was rejected.
+    SymlinkEntry,
+    /// A case-colliding entry was rejected.
+    CaseCollidingEntry,
+    /// A duplicate entry was rejected.
+    DuplicateEntry,
+    /// A malformed entry name was rejected.
+    MalformedEntryName,
+    /// A malformed checksum file was rejected.
+    MalformedChecksums,
+    /// An implausible compression ratio was rejected.
+    SuspiciousCompressionRatio,
+    /// JSON nesting exceeded the supported ceiling.
+    JsonDepthExceeded,
+    /// A JSON string exceeded the supported ceiling.
+    JsonStringTooLarge,
+}
+
+/// Typed public package failure with non-contractual display text.
+#[derive(Debug, thiserror::Error)]
+#[error("package failure: {message}")]
+#[non_exhaustive]
+pub struct PackageFailure {
+    kind: PackageFailureKind,
+    path: Option<String>,
+    limit: Option<usize>,
+    count: Option<usize>,
+    message: String,
+    #[source]
+    source: Option<Box<dyn std::error::Error + Send + Sync + 'static>>,
+}
+
+impl PackageFailure {
+    /// Stable failure classification.
+    pub const fn kind(&self) -> PackageFailureKind {
+        self.kind
+    }
+
+    /// Rejected or affected package path, when applicable.
+    pub fn path(&self) -> Option<&str> {
+        self.path.as_deref()
+    }
+
+    /// Applied resource limit, when applicable.
+    pub const fn limit(&self) -> Option<usize> {
+        self.limit
+    }
+
+    /// Observed count, when applicable.
+    pub const fn count(&self) -> Option<usize> {
+        self.count
+    }
+
+    /// Non-contractual human-readable detail.
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+}
+
 /// Package-level validation or I/O failure.
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum PackageError {
@@ -83,6 +159,118 @@ pub(crate) enum PackageError {
         /// Applied limit.
         limit: usize,
     },
+}
+
+impl From<PackageError> for PackageFailure {
+    fn from(error: PackageError) -> Self {
+        let message = error.to_string();
+        match error {
+            PackageError::Io(error) => Self {
+                kind: PackageFailureKind::Io,
+                path: None,
+                limit: None,
+                count: None,
+                message,
+                source: Some(Box::new(error)),
+            },
+            PackageError::Zip(error) => Self {
+                kind: PackageFailureKind::Zip,
+                path: None,
+                limit: None,
+                count: None,
+                message,
+                source: Some(Box::new(error)),
+            },
+            PackageError::TooManyEntries { count } => Self {
+                kind: PackageFailureKind::TooManyEntries,
+                path: None,
+                limit: None,
+                count: Some(count),
+                message,
+                source: None,
+            },
+            PackageError::TooLarge => Self {
+                kind: PackageFailureKind::TooLarge,
+                path: None,
+                limit: None,
+                count: None,
+                message,
+                source: None,
+            },
+            PackageError::UnsafeAssetPath { path } => Self {
+                kind: PackageFailureKind::UnsafeAssetPath,
+                path: Some(path),
+                limit: None,
+                count: None,
+                message,
+                source: None,
+            },
+            PackageError::SymlinkEntry { path } => Self {
+                kind: PackageFailureKind::SymlinkEntry,
+                path: Some(path),
+                limit: None,
+                count: None,
+                message,
+                source: None,
+            },
+            PackageError::CaseCollidingEntry { path } => Self {
+                kind: PackageFailureKind::CaseCollidingEntry,
+                path: Some(path),
+                limit: None,
+                count: None,
+                message,
+                source: None,
+            },
+            PackageError::DuplicateEntry { path } => Self {
+                kind: PackageFailureKind::DuplicateEntry,
+                path: Some(path),
+                limit: None,
+                count: None,
+                message,
+                source: None,
+            },
+            PackageError::MalformedEntryName => Self {
+                kind: PackageFailureKind::MalformedEntryName,
+                path: None,
+                limit: None,
+                count: None,
+                message,
+                source: None,
+            },
+            PackageError::MalformedChecksums => Self {
+                kind: PackageFailureKind::MalformedChecksums,
+                path: None,
+                limit: None,
+                count: None,
+                message,
+                source: None,
+            },
+            PackageError::SuspiciousCompressionRatio { path } => Self {
+                kind: PackageFailureKind::SuspiciousCompressionRatio,
+                path: Some(path),
+                limit: None,
+                count: None,
+                message,
+                source: None,
+            },
+            PackageError::JsonDepthExceeded { limit } => Self {
+                kind: PackageFailureKind::JsonDepthExceeded,
+                path: None,
+                limit: Some(limit),
+                count: None,
+                message,
+                source: None,
+            },
+            PackageError::JsonStringTooLarge { limit } => Self {
+                kind: PackageFailureKind::JsonStringTooLarge,
+                path: None,
+                limit: Some(limit),
+                count: None,
+                message,
+                source: None,
+            },
+        }
+    }
 }
 
 /// Read and validate all ZIP entries into memory.

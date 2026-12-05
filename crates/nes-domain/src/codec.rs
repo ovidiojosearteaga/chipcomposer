@@ -18,7 +18,7 @@ use sha2::{Digest, Sha256};
 
 pub use crate::migration::MigrationReport;
 use crate::migration::{CURRENT_FORMAT_VERSION, MigrationError, migrate_value};
-use crate::package::{self, PackageError};
+use crate::package::{self, PackageError, PackageFailure};
 pub use crate::persistence::{LoadedProject, SaveReceipt};
 use crate::project::Project;
 use crate::validation::{ValidationReport, validate_integrity};
@@ -359,12 +359,9 @@ pub enum ProjectSaveError {
     /// A package exceeds resource limits.
     #[error("package exceeds supported resource limits")]
     TooLarge,
-    /// A lower-level package failure.
-    #[error("package error: {0}")]
-    Package(String),
-    /// JSON resource-limit failure.
-    #[error("project JSON resource limit: {0}")]
-    JsonLimit(String),
+    /// A typed lower-level package failure.
+    #[error(transparent)]
+    Package(PackageFailure),
 }
 
 /// Load failure.
@@ -383,9 +380,9 @@ pub enum ProjectLoadError {
     /// Project schema migration failure.
     #[error(transparent)]
     Migration(#[from] MigrationError),
-    /// JSON resource-limit failure.
-    #[error("project JSON resource limit: {0}")]
-    JsonLimit(String),
+    /// A typed lower-level package failure during load.
+    #[error(transparent)]
+    Package(PackageFailure),
     /// The package is not a ChipComposer project.
     #[error("unsupported project format `{format}`")]
     UnsupportedFormat {
@@ -507,12 +504,9 @@ impl From<PackageError> for ProjectSaveError {
     fn from(error: PackageError) -> Self {
         match error {
             PackageError::Io(error) => Self::Io(error),
-            PackageError::Zip(error) => Self::Zip(error),
             PackageError::UnsafeAssetPath { path } => Self::UnsafeAssetPath { path },
             PackageError::TooLarge => Self::TooLarge,
-            json @ (PackageError::JsonDepthExceeded { .. }
-            | PackageError::JsonStringTooLarge { .. }) => Self::JsonLimit(json.to_string()),
-            other => Self::Package(other.to_string()),
+            other => Self::Package(other.into()),
         }
     }
 }
@@ -534,7 +528,7 @@ impl From<PackageError> for ProjectLoadError {
                 Self::SuspiciousCompressionRatio { path }
             }
             json @ (PackageError::JsonDepthExceeded { .. }
-            | PackageError::JsonStringTooLarge { .. }) => Self::JsonLimit(json.to_string()),
+            | PackageError::JsonStringTooLarge { .. }) => Self::Package(json.into()),
         }
     }
 }

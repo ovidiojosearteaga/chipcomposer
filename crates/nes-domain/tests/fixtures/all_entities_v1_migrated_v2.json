@@ -1,0 +1,646 @@
+{
+  "id": 1,
+  "metadata": {
+    "title": "All Entities",
+    "author": "ChipComposer",
+    "copyright": "test",
+    "comments": "golden fixture",
+    "created_with": "ChipComposer 0.1.0",
+    "revision": 7
+  },
+  "hardware": {
+    "model": "rp2a03",
+    "accuracy": "documented_digital"
+  },
+  "songs": [
+    {
+      "id": 2,
+      "name": "All Entities",
+      "timing": {
+        "ticks_per_row": [
+          6,
+          4,
+          5
+        ],
+        "rows_per_beat": 4,
+        "refresh": {
+          "type": "standard"
+        }
+      },
+      "sections": [
+        {
+          "id": 3,
+          "name": "Main",
+          "color": 3368601,
+          "orders": [
+            {
+              "row_count": 16,
+              "cells": [
+                4,
+                5,
+                6,
+                7,
+                8
+              ]
+            },
+            {
+              "row_count": 8,
+              "cells": [
+                4,
+                null,
+                6,
+                null,
+                8
+              ]
+            }
+          ]
+        }
+      ],
+      "loops": [
+        {
+          "scope": {
+            "type": "song"
+          },
+          "target": {
+            "section": 3,
+            "order": 0,
+            "row": 0
+          }
+        },
+        {
+          "scope": {
+            "type": "section",
+            "section": 3
+          },
+          "target": {
+            "section": 3,
+            "order": 0,
+            "row": 4
+          }
+        },
+        {
+          "scope": {
+            "type": "order",
+            "section": 3,
+            "order": 0
+          },
+          "target": {
+            "section": 3,
+            "order": 0,
+            "row": 8
+          }
+        }
+      ],
+      "extensions": {
+        "org.example.song": {
+          "mood": "test"
+        }
+      }
+    },
+    {
+      "id": 20,
+      "name": "Second Song",
+      "timing": {
+        "ticks_per_row": [
+          3
+        ],
+        "rows_per_beat": 8,
+        "refresh": {
+          "type": "custom_refresh",
+          "period_us": 16667
+        }
+      },
+      "sections": [
+        {
+          "id": 21,
+          "name": "B",
+          "color": null,
+          "orders": [
+            {
+              "row_count": 16,
+              "cells": [
+                4,
+                null,
+                6,
+                null,
+                8
+              ]
+            }
+          ]
+        }
+      ],
+      "loops": [],
+      "extensions": {}
+    }
+  ],
+  "patterns": [
+    {
+      "id": 4,
+      "name": "Pulse 1 A",
+      "channel": "pulse1",
+      "row_count": 16,
+      "rows": [
+        {
+          "row": 0,
+          "note": {
+            "value": {
+              "type": "chromatic",
+              "midi": 60
+            },
+            "articulation": "normal"
+          },
+          "instrument": 40,
+          "volume": null,
+          "effects": [
+            {
+              "column": 0,
+              "effect": "pitch.slide_up",
+              "operand": {
+                "type": "byte",
+                "value": 1
+              }
+            },
+            {
+              "column": 1,
+              "effect": "pitch.slide_down",
+              "operand": {
+                "type": "word",
+                "value": 4660
+              }
+            },
+            {
+              "column": 2,
+              "effect": "volume.set",
+              "operand": {
+                "type": "pair",
+                "value": {
+                  "high": 1,
+                  "low": 2
+                }
+              }
+            },
+            {
+              "column": 3,
+              "effect": "pitch.bend",
+              "operand": {
+                "type": "signed",
+                "value": -4
+              }
+            }
+          ]
+        },
+        {
+          "row": 8,
+          "note": {
+            "value": {
+              "type": "chromatic",
+              "midi": 67
+            },
+            "articulation": "legato"
+          },
+          "instrument": null,
+          "volume": {
+            "type": "set",
+            "value": 9
+          },
+          "effects": [
+            {
+              "column": 0,
+              "effect": "pitch.slide_up",
+              "operand": {
+                "type": "none"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Pulse 2 A",
+      "channel": "pulse2",
+      "row_count": 16,
+      "rows": [
+        {
+          "row": 0,
+          "note": {
+            "value": {
+              "type": "chromatic",
+              "midi": 64
+            },
+            "articulation": "normal"
+          },
+          "instrument": 44,
+          "volume": null,
+          "effects": []
+        },
+        {
+          "row": 8,
+          "note": {
+            "value": {
+              "type": "cut"
+            },
+            "articulation": "normal"
+          },
+          "instrument": null,
+          "volume": {
+            "type": "driver_offset",
+            "offset": -2
+          },
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "name": "Triangle A",
+      "channel": "triangle",
+      "row_count": 16,
+      "rows": [
+        {
+          "row": 0,
+          "note": {
+            "value": {
+              "type": "chromatic",
+              "midi": 48
+            },
+            "articulation": "normal"
+          },
+          "instrument": 41,
+          "volume": null,
+          "effects": []
+        },
+        {
+          "row": 4,
+          "note": {
+            "value": {
+              "type": "cut"
+            },
+            "articulation": "normal"
+          },
+          "instrument": null,
+          "volume": null,
+          "effects": []
+        },
+        {
+          "row": 8,
+          "note": {
+            "value": {
+              "type": "chromatic",
+              "midi": 53
+            },
+            "articulation": "legato"
+          },
+          "instrument": null,
+          "volume": null,
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "name": "Noise A",
+      "channel": "noise",
+      "row_count": 16,
+      "rows": [
+        {
+          "row": 0,
+          "note": {
+            "value": {
+              "type": "noise",
+              "period": 5
+            },
+            "articulation": "normal"
+          },
+          "instrument": 42,
+          "volume": null,
+          "effects": []
+        },
+        {
+          "row": 8,
+          "note": {
+            "value": {
+              "type": "release"
+            },
+            "articulation": "normal"
+          },
+          "instrument": null,
+          "volume": null,
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "name": "DMC A",
+      "channel": "dmc",
+      "row_count": 16,
+      "rows": [
+        {
+          "row": 0,
+          "note": {
+            "value": {
+              "type": "dmc",
+              "rate": 3
+            },
+            "articulation": "normal"
+          },
+          "instrument": 43,
+          "volume": null,
+          "effects": []
+        },
+        {
+          "row": 8,
+          "note": {
+            "value": {
+              "type": "cut"
+            },
+            "articulation": "normal"
+          },
+          "instrument": null,
+          "volume": null,
+          "effects": []
+        }
+      ]
+    }
+  ],
+  "instruments": [
+    {
+      "id": 40,
+      "name": "Pulse Lead",
+      "tags": [
+        "lead",
+        "bright"
+      ],
+      "preset_metadata": null,
+      "parameters": {
+        "type": "pulse",
+        "instrument": {
+          "duty": 2,
+          "volume_mode": {
+            "type": "constant",
+            "volume": 15
+          },
+          "sweep": {
+            "period": 2,
+            "negate": false,
+            "shift": 1,
+            "enabled": true
+          },
+          "length": {
+            "halt": true,
+            "index": 3
+          }
+        }
+      },
+      "sequences": {
+        "volume": {
+          "steps": [
+            15,
+            8,
+            0
+          ],
+          "loop_point": 1,
+          "release_point": 2,
+          "speed_ticks": 2
+        },
+        "duty": {
+          "steps": [
+            2,
+            1
+          ],
+          "loop_point": 0,
+          "release_point": null,
+          "speed_ticks": 1
+        },
+        "arpeggio": {
+          "steps": [
+            0,
+            4,
+            7
+          ],
+          "loop_point": null,
+          "release_point": 1,
+          "speed_ticks": 1
+        },
+        "pitch": {
+          "steps": [
+            0,
+            -1,
+            1
+          ],
+          "loop_point": 0,
+          "release_point": null,
+          "speed_ticks": 3
+        }
+      },
+      "extensions": {
+        "org.example.instrument": {
+          "role": "lead"
+        }
+      }
+    },
+    {
+      "id": 41,
+      "name": "Triangle Bass",
+      "tags": [
+        "bass"
+      ],
+      "preset_metadata": null,
+      "parameters": {
+        "type": "triangle",
+        "instrument": {
+          "linear_counter": 127,
+          "control": true,
+          "length": {
+            "halt": false,
+            "index": 1
+          },
+          "retrigger": "restart_linear_counter"
+        }
+      },
+      "sequences": {
+        "volume": null,
+        "duty": null,
+        "arpeggio": null,
+        "pitch": null
+      },
+      "extensions": {}
+    },
+    {
+      "id": 42,
+      "name": "Noise Hat",
+      "tags": [
+        "percussion"
+      ],
+      "preset_metadata": null,
+      "parameters": {
+        "type": "noise",
+        "instrument": {
+          "mode": "short",
+          "volume_mode": {
+            "type": "hardware_envelope",
+            "settings": {
+              "period": 4,
+              "looped": true,
+              "start_on_note": true
+            }
+          },
+          "length": {
+            "halt": false,
+            "index": 2
+          }
+        }
+      },
+      "sequences": {
+        "volume": null,
+        "duty": null,
+        "arpeggio": null,
+        "pitch": null
+      },
+      "extensions": {}
+    },
+    {
+      "id": 43,
+      "name": "DMC Kick",
+      "tags": [
+        "percussion"
+      ],
+      "preset_metadata": null,
+      "parameters": {
+        "type": "dmc",
+        "instrument": {
+          "sample": 60,
+          "looped": true,
+          "initial_output": 64
+        }
+      },
+      "sequences": {
+        "volume": null,
+        "duty": null,
+        "arpeggio": null,
+        "pitch": null
+      },
+      "extensions": {}
+    },
+    {
+      "id": 44,
+      "name": "Pulse Sequence",
+      "tags": [],
+      "preset_metadata": null,
+      "parameters": {
+        "type": "pulse",
+        "instrument": {
+          "duty": 1,
+          "volume_mode": {
+            "type": "driver_sequence"
+          },
+          "sweep": null,
+          "length": {
+            "halt": false,
+            "index": null
+          }
+        }
+      },
+      "sequences": {
+        "volume": null,
+        "duty": null,
+        "arpeggio": null,
+        "pitch": null
+      },
+      "extensions": {}
+    }
+  ],
+  "samples": [
+    {
+      "id": 60,
+      "name": "Kick",
+      "source": {
+        "path": "assets/samples/60/source.wav",
+        "sha256": "b3a8bdfcb922b1f7c24457761920f1da6a12079d719d2b740603fd9f8430914e",
+        "format": "wav"
+      },
+      "variants": [
+        {
+          "conversion": {
+            "source_mode": "wav_pcm",
+            "region": "ntsc",
+            "downmix": "mean",
+            "trim_frames": {
+              "start_frame": 0,
+              "end_frame_exclusive": 16
+            },
+            "gain_milli_db": -3000,
+            "resampler": "test-resampler",
+            "resampler_version": "1",
+            "target_rate_index": 3,
+            "initial_delta": 64,
+            "length_policy": "reject_if_illegal"
+          },
+          "converted": {
+            "path": "assets/samples/60/ntsc.dmc",
+            "sha256": "8bc2f9347debccbc6296d74931951820dd222e4409283905bbab256206d01a5e",
+            "byte_len": 17,
+            "encoder_version": "test-encoder-1"
+          },
+          "placements": [
+            {
+              "driver_bank": 0,
+              "cpu_address": 49152
+            }
+          ]
+        },
+        {
+          "conversion": {
+            "source_mode": "raw_dmc_passthrough",
+            "region": "pal",
+            "downmix": "mono",
+            "trim_frames": null,
+            "gain_milli_db": 0,
+            "resampler": "none",
+            "resampler_version": "1",
+            "target_rate_index": 4,
+            "initial_delta": 32,
+            "length_policy": "pad_to_legal"
+          },
+          "converted": {
+            "path": "assets/samples/60/pal.dmc",
+            "sha256": "33d2db65b1fa78e26f4e4e50465a7331dfac9f41b3b45202a71b059d5ac70538",
+            "byte_len": 33,
+            "encoder_version": "test-encoder-1"
+          },
+          "placements": [
+            {
+              "driver_bank": 1,
+              "cpu_address": 49216
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "export": {
+    "driver": {
+      "id": "test-driver",
+      "version": "1"
+    }
+  },
+  "validation": {
+    "mode": "composer",
+    "suppressions": [
+      {
+        "rule_id": "DOMAIN-ORDER-PATTERN-TRUNCATED",
+        "scope": {
+          "type": "rule"
+        },
+        "reason": "fixture intentionally exercises suppression storage"
+      }
+    ]
+  },
+  "extensions": {
+    "org.example.project": {
+      "v": 1
+    }
+  },
+  "next_id": 100
+}

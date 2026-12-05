@@ -1,10 +1,11 @@
 //! Canonical domain-project to engine-timeline compiler.
 //!
-//! This is the first Phase 3 compiler slice: songs, sections/order traversal,
+//! This is the Phase 3 prototype slice: songs, sections/order traversal,
 //! grooves, channel patterns, instruments, notes, DMC samples, initial strict
-//! effects, and a supported whole-song loop. Instrument macro sequences,
-//! checkpoint seek, and target-driver encoding are intentionally deferred and
-//! reported as diagnostics/limitations.
+//! effects, instrument macro sequences, and supported loop scopes. Checkpoint
+//! and replay seek are provided by the engine context. Target-driver encoding,
+//! driver-profile injection, and the full effect-execution registry remain
+//! deferred and provisional per the Milestone 1 owner decisions.
 
 use std::collections::BTreeMap;
 
@@ -20,7 +21,7 @@ use sha2::{Digest, Sha256};
 
 use crate::timeline::{Timeline, TimelineBuilder};
 
-/// Compiler/effect contract version.
+/// Provisional compiler/effect contract version.
 pub const COMPILER_VERSION: u32 = 1;
 
 /// Compilation options.
@@ -31,6 +32,10 @@ pub struct CompileOptions {
 }
 
 /// One song compilation request.
+///
+/// Provisional: docs16 proposes injected `DriverProfile` and effect-execution
+/// registry inputs; this Phase 3 request does not yet carry them. Do not treat
+/// it as the frozen consumer contract.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CompilationRequest {
     /// Song to compile.
@@ -40,6 +45,10 @@ pub struct CompilationRequest {
 }
 
 /// Immutable content/version identity for a compiled song.
+///
+/// This is a provisional compiler identity, not a target/parity or export cache
+/// key. It does not yet include driver-profile content, effect-execution registry
+/// version, or export provenance; see the Milestone 1 remediation report.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CompilationIdentity {
     /// Project revision at compilation time.
@@ -725,6 +734,11 @@ impl Compiler<'_> {
             .write(self.current_cycle, base + 3, (timer >> 8) as u8);
     }
 
+    /// Apply the provisional initial effect subset.
+    ///
+    /// This is intentionally not yet an engine-owned effect-execution registry.
+    /// Effect content/semantics remain provisional per the Milestone 1 owner
+    /// decisions; unknown effects fail closed.
     fn apply_effects(
         &mut self,
         effects: &[EffectEvent],

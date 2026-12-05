@@ -18,7 +18,7 @@
 - Musical events are row/tick based. Piano-roll note spans are derived by pairing note-ons with cuts/retrigger/order boundaries.
 - Hardware profiles describe the APU/region; driver profiles describe runtime capabilities. Neither is inferred from the other.
 - Project validation is deterministic and independent of whether an audio device is open.
-- Entity fields are public for serialization and read-only inspection; document mutation goes through `ProjectSession` commands, not direct field writes.
+- Types with cross-field or reference invariants expose read access and validated mutation paths; document mutation goes through `ProjectSession` commands. Public mutable fields retained for the pre-freeze prototype are a serialization/read surface only and are not a supported mutation API. The per-type classification and any accessor/encapsulation migration are recorded in [Public API Contracts](16-api-contracts.md) and the proposed freeze inventory; they are not frozen.
 
 ## 2. Entity relationship diagram
 
@@ -256,7 +256,7 @@ pub enum EffectOperand {
 }
 ```
 
-The registry—not an open-ended match in the GUI—defines applicability, encoding, timing, and driver support. Registry keys are strings in files to permit graceful unknown-effect diagnostics. Built-in IDs are stable and namespaced; project-specific extensions use `x.<namespace>.<name>` and are rejected by strict drivers that do not implement them.
+The registry—not an open-ended match in the GUI—defines applicability, encoding, a structural timing/display classification, and driver support. It does not define execution scheduling. Registry keys are strings in files to permit graceful unknown-effect diagnostics. Built-in IDs are stable and namespaced; project-specific extensions use `x.<namespace>.<name>` and are rejected by strict drivers that do not implement them.
 
 **Boundary note:** the implementation's `EffectTiming` value is a structural
 classification used for validation/display. It is not an engine execution
@@ -425,13 +425,20 @@ pub struct DriverRef {
     pub version: String,
 }
 
+// Project format v2 scope. Includes the selected driver only.
 pub struct ExportConfiguration {
     pub driver: DriverRef,
-    pub nsf: NsfOptions,
-    pub game: GameIntegrationOptions,
-    pub render: RenderOptions,
-    pub midi: MidiExportOptions,
 }
+
+// Future export groups are not v2 fields. Adding them requires a new project
+// format version and migration review.
+// pub struct FutureExportConfiguration {
+//     pub driver: DriverRef,
+//     pub nsf: NsfOptions,
+//     pub game: GameIntegrationOptions,
+//     pub render: RenderOptions,
+//     pub midi: MidiExportOptions,
+// }
 
 pub enum CompositionMode { Composer, StrictTarget }
 
@@ -441,13 +448,36 @@ pub struct ValidationPreferences {
 }
 ```
 
-**Pre-freeze implementation status:** the current project format stores only
-`ExportConfiguration.driver`. NSF/game/render/MIDI option groups are deferred;
-adding them later requires the documented format-version review.
+**Owner decision OD-09 (2026-12-04):** the current driver-only
+`ExportConfiguration` is the accepted v2 scope. It explicitly excludes
+NSF/game/render/MIDI option groups. Adding any of those groups requires a new
+project-format version and a documented format-version review; v2 is not frozen.
+The pseudo-type above is illustrative only and is not implemented.
 
 A `DriverProfile` is resolved from a versioned registry, not serialized as trusted capabilities supplied by a project file. Custom drivers require a signed/trusted local registration decision or explicit user approval; loading a project never installs executable code.
 
 ## 11. Validation model
+
+**Implemented minimal envelope (owner decision OD-07, 2026-12-04):**
+
+```rust
+pub const DIAGNOSTIC_SCHEMA_VERSION: u32 = 1;
+
+pub struct Diagnostic {
+    pub rule_id: RuleId,
+    pub severity: Severity,
+    pub layer: RuleLayer,
+    pub stage: AnalysisStage,
+    pub message: String,
+    pub location: Option<ProjectLocation>,
+}
+```
+
+The six fields above are the stable schema-version-1 core. The following fuller
+sketch is a **future proposal**, not an implemented contract; rule versions,
+related locations/layers, target identity, source references, observed/expected
+values, remediation, loss behavior, and full suppression metadata remain
+provisional. Diagnostics are not persisted in project or preset packages.
 
 ```rust
 pub struct Diagnostic {

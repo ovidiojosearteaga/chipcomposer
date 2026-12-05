@@ -148,6 +148,17 @@ or, when imported from a preset:
 - A v1 reader rejects v2 files by `minimum_reader_version` before unknown-field
   parsing. A v2 reader accepts v1 through the migration.
 
+**Historical v1 golden evidence (owner decision D-15, 2026-12-04):** the
+repository retains the genuine historical all-entity v1 fixture recovered from
+commit `d610a9b` and a canonical v2 result produced by the checked-in migration
+and `ProjectStore` save path. The golden test verifies the migration report,
+ID/asset/extension preservation, and deterministic resave. It does **not**
+rewrite historical effect operands to satisfy the current provisional effect
+registry, and it does not claim that every historical v1 effect is semantically
+valid under current effect semantics. That semantic gap is a documented
+compatibility limitation; future normalization requires its own specification,
+mappings, tests, and architecture review.
+
 ### Migration pipeline
 
 ```text
@@ -166,7 +177,7 @@ bytes → ZIP/path/security checks → manifest/version check → parse old sche
 
 `extensions` is a map keyed by namespaced identifiers (for example `org.example.my_tool`). Values are JSON with a size/depth limit. ChipComposer preserves extension values on load/save even when it does not interpret them, except when a user explicitly removes the extension or a documented destructive migration makes preservation impossible.
 
-Built-in behavior must not depend on an unknown extension. Strict export reports unsupported extensions only if they claim to affect playback through a declared capability. This prevents arbitrary metadata from blocking export unnecessarily.
+Built-in behavior must not depend on an unknown extension. Strict export reports unsupported extensions only if they claim to affect playback through a declared capability. This prevents arbitrary metadata from blocking export unnecessarily. Preset packages use the separate optional `extensions.json` entry described in §10; the project and preset extension containers are distinct.
 
 ## 7. Asset integrity and conversion reproducibility
 
@@ -218,6 +229,7 @@ A preset contains:
 ```text
 manifest.json       # format "chipcomposer-instrument", format/minimum-reader versions
 instrument.json    # name, tags, channel, preset metadata, parameters + sequences
+extensions.json    # optional opaque namespaced extension map
 assets/...          # required DMC source/converted data if self-contained
 checksums.sha256
 ```
@@ -239,6 +251,19 @@ Preset format v1 is the first preset schema. There is no historical preset
 migration; older or future preset versions are rejected until a real migration
 with golden fixtures exists. Preset sample reference hashes are serialized as
 lowercase SHA-256 hex strings in JSON and decoded to 32-byte values in memory.
+
+**Opaque preset extensions (owner decision OD-11, 2026-12-04):** an optional
+`extensions.json` entry carries a namespaced map of opaque third-party values.
+It is not embedded in `instrument.json`, so the preset document schema is
+unchanged. The manifest `extensions` names mirror the map keys. A package with
+no `extensions.json` loads with an empty map; a supported load/save round-trip
+preserves the entry and its checksum. If the manifest declares extension names,
+the entry is required and its key set must match those names; a names-only or
+mismatched package is rejected rather than silently normalized. An older reader
+that predates this entry may not preserve it on resave; current reader/writer
+round-trips are the supported guarantee. Import does not automatically merge preset extensions into
+the project instrument; that limitation is intentional until a reserved
+import-namespace policy exists.
 
 A pulse/triangle/noise preset may be JSON-only inside its package. A DMC preset must either embed referenced sample assets or explicitly declare an unresolved external reference; strict import requires resolving it. Preset import allocates new project-local IDs while preserving names/tags and reports collisions. Import also remaps embedded asset paths under `assets/samples/<new-id>/` so a preset from another project cannot collide with an existing asset path.
 

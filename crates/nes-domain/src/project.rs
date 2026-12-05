@@ -47,6 +47,63 @@ pub struct Project {
     pub next_id: u32,
 }
 
+impl Project {
+    /// Project identity.
+    pub const fn id(&self) -> ProjectId {
+        self.id
+    }
+
+    /// Human-facing metadata.
+    pub const fn metadata(&self) -> &ProjectMetadata {
+        &self.metadata
+    }
+
+    /// Hardware profile.
+    pub const fn hardware(&self) -> &HardwareProfile {
+        &self.hardware
+    }
+
+    /// Songs.
+    pub fn songs(&self) -> &[Song] {
+        &self.songs
+    }
+
+    /// Reusable patterns.
+    pub fn patterns(&self) -> &[Pattern] {
+        &self.patterns
+    }
+
+    /// Instruments.
+    pub fn instruments(&self) -> &[Instrument] {
+        &self.instruments
+    }
+
+    /// DMC samples.
+    pub fn samples(&self) -> &[DmcSample] {
+        &self.samples
+    }
+
+    /// Export/driver configuration.
+    pub const fn export(&self) -> &ExportConfiguration {
+        &self.export
+    }
+
+    /// Validation preferences.
+    pub const fn validation(&self) -> &ValidationPreferences {
+        &self.validation
+    }
+
+    /// Preserved extension data.
+    pub const fn extensions(&self) -> &Extensions {
+        &self.extensions
+    }
+
+    /// Next project-local ID.
+    pub const fn next_id(&self) -> u32 {
+        self.next_id
+    }
+}
+
 /// Human-facing project metadata.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

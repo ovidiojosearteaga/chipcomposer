@@ -139,6 +139,26 @@ These are design assumptions, not hardware findings:
 - **Investigation:** Product review of the proposed loss-plan UI, per-rule waiver metadata, independent verification and manifest wording.
 - **Provisional recommendation:** Permit non-strict export only through the exact acknowledged loss-plan state machine, with valid output and prominent source→runtime differences. Integrity/layout/encoding/verification errors always block. A human may restrict NSF/game to Strict without changing the core contract.
 
+## 3a. Accepted prototype limitations (owner decision 2026-12-04)
+
+The project owner accepted the following limitations **for the current
+development prototype only**. This is not a claim that any area passed
+validation, and it does not approve a release baseline.
+
+- **Fuzzing coverage:** not comprehensive; current tests exercise specific
+  malformed-package cases rather than a sustained fuzz campaign.
+- **Crash durability:** atomic-save and interrupted-write tests exist, but
+  full crash/power-loss durability is not proven.
+- **Security hardening:** package path/entry/resource limits are implemented and
+  tested, but no independent security audit or adversarial campaign is claimed.
+- **External dependency review:** the provisional dependency set is accepted for
+  prototype development; `cargo deny`/license/advisory review remains required
+  before any baseline, distribution, or redistribution claim.
+
+Dependency and licensing approval remains a **separate required gate**. This
+decision is not approval of any third-party license, dependency, asset, or
+redistribution right. The project's own license decision (Q-01) remains open.
+
 ## 4. Investigation questions owned by technical teams
 
 These do not all require product decisions, but must be answered by spikes/tests:

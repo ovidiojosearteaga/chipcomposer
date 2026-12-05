@@ -1,6 +1,6 @@
 //! `.chipinst` instrument preset package codec and stores.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 use std::path::Path;
 
@@ -17,6 +17,7 @@ const PRESET_FORMAT: &str = "chipcomposer-instrument";
 const PRESET_FORMAT_VERSION: u32 = 1;
 const MANIFEST_FILE: &str = "manifest.json";
 const INSTRUMENT_FILE: &str = "instrument.json";
+const EXTENSIONS_FILE: &str = "extensions.json";
 const CHECKSUMS_FILE: &str = "checksums.sha256";
 
 /// A successfully encoded preset package.
@@ -69,12 +70,22 @@ impl PresetCodec {
         let instrument_json = serde_json::to_vec_pretty(preset)?;
         let preset_value = serde_json::to_value(preset)?;
         package::validate_json_value(&preset_value)?;
+        let extensions_json = if preset.extensions.is_empty() {
+            None
+        } else {
+            let value = serde_json::to_value(&preset.extensions)?;
+            package::validate_json_value(&value)?;
+            Some(serde_json::to_vec_pretty(&preset.extensions)?)
+        };
         let referenced = referenced_assets(preset)?;
         let mut checksums = BTreeMap::new();
         checksums.insert(
             INSTRUMENT_FILE.to_owned(),
             package::sha256(&instrument_json),
         );
+        if let Some(bytes) = &extensions_json {
+            checksums.insert(EXTENSIONS_FILE.to_owned(), package::sha256(bytes));
+        }
         for (path, declared) in referenced {
             let bytes = self
                 .assets
@@ -93,15 +104,18 @@ impl PresetCodec {
             minimum_reader_version: PRESET_FORMAT_VERSION,
             created_by: format!("ChipComposer {}", env!("CARGO_PKG_VERSION")),
             instrument_file: INSTRUMENT_FILE.to_owned(),
-            extensions: Vec::new(),
+            extensions: preset.extensions.keys().cloned().collect(),
         };
         let manifest_json = serde_json::to_vec_pretty(&manifest)?;
 
         let mut entries = BTreeMap::new();
         entries.insert(MANIFEST_FILE.to_owned(), manifest_json);
         entries.insert(INSTRUMENT_FILE.to_owned(), instrument_json);
+        if let Some(bytes) = extensions_json {
+            entries.insert(EXTENSIONS_FILE.to_owned(), bytes);
+        }
         for path in checksums.keys() {
-            if path == INSTRUMENT_FILE {
+            if path == INSTRUMENT_FILE || path == EXTENSIONS_FILE {
                 continue;
             }
             let bytes = self
@@ -155,10 +169,10 @@ impl PresetCodec {
             });
         }
         if manifest.format_version < PRESET_FORMAT_VERSION {
-            return Err(PresetError::Package(format!(
-                "no preset migration from format version {} to {PRESET_FORMAT_VERSION}",
-                manifest.format_version
-            )));
+            return Err(PresetError::NoMigration {
+                from_version: manifest.format_version,
+                to_version: PRESET_FORMAT_VERSION,
+            });
         }
         if manifest.instrument_file != INSTRUMENT_FILE {
             return Err(PresetError::MissingEntry {
@@ -174,7 +188,7 @@ impl PresetCodec {
                 })?;
         let instrument_value: serde_json::Value = serde_json::from_slice(instrument_bytes)?;
         package::validate_json_value(&instrument_value)?;
-        let preset: PresetPackage = serde_json::from_value(instrument_value)?;
+        let mut preset: PresetPackage = serde_json::from_value(instrument_value)?;
         let checksums =
             package::parse_checksums(entries.get(CHECKSUMS_FILE).ok_or_else(|| {
                 PresetError::MissingEntry {
@@ -190,6 +204,45 @@ impl PresetCodec {
         if *expected != package::sha256(instrument_bytes) {
             return Err(PresetError::ChecksumMismatch {
                 path: INSTRUMENT_FILE.to_owned(),
+            });
+        }
+
+        let manifest_extensions: BTreeSet<String> = manifest.extensions.iter().cloned().collect();
+        let extension_entry = entries.get(EXTENSIONS_FILE);
+        let mut extension_keys = BTreeSet::new();
+        if let Some(extension_bytes) = extension_entry {
+            let expected =
+                checksums
+                    .get(EXTENSIONS_FILE)
+                    .ok_or_else(|| PresetError::MissingChecksum {
+                        path: EXTENSIONS_FILE.to_owned(),
+                    })?;
+            if *expected != package::sha256(extension_bytes) {
+                return Err(PresetError::ChecksumMismatch {
+                    path: EXTENSIONS_FILE.to_owned(),
+                });
+            }
+            let value: serde_json::Value = serde_json::from_slice(extension_bytes)?;
+            package::validate_json_value(&value)?;
+            preset.extensions = serde_json::from_value(value)?;
+            extension_keys = preset.extensions.keys().cloned().collect();
+        }
+
+        if !manifest_extensions.is_empty() && extension_entry.is_none() {
+            return Err(PresetError::MissingEntry {
+                path: EXTENSIONS_FILE.to_owned(),
+            });
+        }
+        if manifest_extensions != extension_keys {
+            return Err(PresetError::ExtensionManifestMismatch {
+                missing: manifest_extensions
+                    .difference(&extension_keys)
+                    .cloned()
+                    .collect(),
+                unexpected: extension_keys
+                    .difference(&manifest_extensions)
+                    .cloned()
+                    .collect(),
             });
         }
 
@@ -520,6 +573,7 @@ mod tests {
                 pitch: None,
             },
             sample_assets: Vec::new(),
+            extensions: std::collections::BTreeMap::new(),
         }
     }
 

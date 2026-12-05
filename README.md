@@ -16,15 +16,17 @@ This repository currently contains headless implementation increments:
   an automatic `$4017` frame counter, nonlinear mixer, and integer mono PCM
   rendering.
 - `nes-engine` — immutable manual register-log timelines, a canonical
-  project→timeline compiler for the initial strict subset, bounded transport
-  commands, offline rendering, prepared real-time contexts, checkpoints, and
-  mock/real playback controller contracts.
+  project→timeline compiler (notes, instruments, macros, loops, and initial
+  strict effects), bounded transport commands, offline rendering, prepared
+  real-time contexts, checkpoints/replay seek, and mock/real playback controller
+  contracts.
 - `nes-audio-output` — isolated CPAL stream adapter and CPAL-backed controller
   with bounded mono-to-device conversion, command/replacement queues, and
   off-callback context reclamation.
 
-GUI, complete domain compilation (macros/target-driver parity/checkpoint seek),
-MIDI, and export are not implemented yet. See `docs/13-development-roadmap.md`,
+GUI, target-driver parity, MIDI, and export are not implemented yet. The
+current compiler and contracts remain pre-gate and pre-freeze. See
+`docs/13-development-roadmap.md`,
 `docs/implementation/phase-1-initial-foundation.md`,
 `docs/implementation/phase-1b-persistence-session.md`,
 `docs/implementation/phase-1c-domain-completion.md`,

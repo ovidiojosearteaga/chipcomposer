@@ -4,15 +4,24 @@ use std::collections::BTreeMap;
 
 use common::{all_entities_project, driver_profile, pulse_preset};
 use nes_domain::{
-    Articulation, CompositionMode, DomainCommand, DomainError, DomainSession, EffectEvent,
-    EffectId, EffectOperand, HistoryError, InstrumentChange, InstrumentId, MidiNote, NoteEvent,
-    NoteValue, PatternId, Project, ProjectSession, RowIndex, StaticDriverProvider,
+    AnalysisStage, Articulation, CompositionMode, DomainCommand, DomainError, DomainSession,
+    EffectEvent, EffectId, EffectOperand, HistoryError, InstrumentChange, InstrumentId, MidiNote,
+    NoteEvent, NoteValue, PatternId, Project, ProjectSession, RowIndex, RuleLayer, Severity,
+    StaticDriverProvider,
 };
 use proptest::prelude::*;
 
 fn provider() -> StaticDriverProvider {
     let mut provider = StaticDriverProvider::new();
     provider.insert(driver_profile());
+    provider
+}
+
+fn provider_without_note_range() -> StaticDriverProvider {
+    let mut profile = driver_profile();
+    profile.note_range = None;
+    let mut provider = StaticDriverProvider::new();
+    provider.insert(profile);
     provider
 }
 
@@ -746,10 +755,9 @@ fn strict_mode_rejects_each_driver_capability_error() {
     assert_strict_rejects(no_custom_refresh, "DRV-TEMPO");
 
     let mut narrow_range = driver_profile();
-    narrow_range.note_range = Some(nes_domain::NoteRange {
-        lowest: MidiNote(60),
-        highest: MidiNote(72),
-    });
+    narrow_range.note_range = Some(
+        nes_domain::NoteRange::new(MidiNote(60), MidiNote(72)).expect("test note range is ordered"),
+    );
     assert_strict_rejects(narrow_range, "DRV-NOTE-RANGE");
 
     let mut small_patterns = driver_profile();
@@ -791,6 +799,222 @@ fn order_row_limit_is_a_driver_error() {
         16
     );
     assert_eq!(session.revision(), revision);
+}
+
+#[test]
+fn strict_rejects_out_of_range_pulse_note_atomically() {
+    let mut project = all_entities_project();
+    project.validation.mode = CompositionMode::StrictTarget;
+    let mut session = DomainSession::new(project, provider_without_note_range()).unwrap();
+    let before = canonical(session.project().clone());
+    let revision = session.revision();
+    let undo_len = session.undo_len();
+    let redo_len = session.redo_len();
+
+    match session.apply(DomainCommand::SetNote {
+        pattern: PatternId(4),
+        row: RowIndex(1),
+        note: Some(chromatic(0)),
+    }) {
+        Err(DomainError::StrictTarget { report }) => {
+            assert!(
+                report.errors().any(|diagnostic| {
+                    diagnostic.rule_id.0 == "HW-PULSE-TIMER-RANGE"
+                        && diagnostic.layer == RuleLayer::Hardware
+                        && diagnostic.stage == AnalysisStage::StaticHardware
+                        && diagnostic.severity == Severity::Error
+                }),
+                "{report:?}"
+            );
+        }
+        other => panic!("expected a strict hardware rejection, got {other:?}"),
+    }
+
+    assert_eq!(canonical(session.project().clone()), before);
+    assert_eq!(session.revision(), revision);
+    assert_eq!(session.undo_len(), undo_len);
+    assert_eq!(session.redo_len(), redo_len);
+}
+
+#[test]
+fn strict_rejects_out_of_range_triangle_note_atomically() {
+    let mut project = all_entities_project();
+    project.validation.mode = CompositionMode::StrictTarget;
+    let mut session = DomainSession::new(project, provider_without_note_range()).unwrap();
+    let before = canonical(session.project().clone());
+    let revision = session.revision();
+
+    match session.apply(DomainCommand::SetNote {
+        pattern: PatternId(6),
+        row: RowIndex(1),
+        note: Some(chromatic(0)),
+    }) {
+        Err(DomainError::StrictTarget { report }) => {
+            assert!(
+                report.errors().any(|diagnostic| {
+                    diagnostic.rule_id.0 == "HW-TRI-TIMER-RANGE"
+                        && diagnostic.layer == RuleLayer::Hardware
+                }),
+                "{report:?}"
+            );
+        }
+        other => panic!("expected a strict hardware rejection, got {other:?}"),
+    }
+
+    assert_eq!(canonical(session.project().clone()), before);
+    assert_eq!(session.revision(), revision);
+}
+
+#[test]
+fn strict_accepts_representable_boundary_notes() {
+    let mut project = all_entities_project();
+    project.validation.mode = CompositionMode::StrictTarget;
+    let mut session = DomainSession::new(project, provider_without_note_range()).unwrap();
+    let revision = session.revision();
+
+    let change = session
+        .apply(DomainCommand::SetNote {
+            pattern: PatternId(4),
+            row: RowIndex(1),
+            note: Some(chromatic(33)),
+        })
+        .expect("NTSC pulse note 33 is representable");
+    assert_eq!(change.after_revision, revision + 1);
+    assert!(
+        !change
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.rule_id.0 == "HW-PULSE-TIMER-RANGE")
+    );
+}
+
+#[test]
+fn composer_commits_out_of_range_note_with_hardware_diagnostic() {
+    let mut session = composer_session();
+    let revision = session.revision();
+
+    let change = session
+        .apply(DomainCommand::SetNote {
+            pattern: PatternId(4),
+            row: RowIndex(1),
+            note: Some(chromatic(0)),
+        })
+        .expect("Composer retains target-unsupported notes");
+    assert_eq!(change.after_revision, revision + 1);
+    assert!(
+        change.diagnostics.iter().any(|diagnostic| {
+            diagnostic.rule_id.0 == "HW-PULSE-TIMER-RANGE"
+                && diagnostic.severity == Severity::Error
+                && diagnostic.layer == RuleLayer::Hardware
+        }),
+        "{:?}",
+        change.diagnostics
+    );
+}
+
+#[test]
+fn composer_to_strict_switch_rejects_existing_out_of_range_note() {
+    let mut session = composer_session();
+    session
+        .apply(DomainCommand::SetNote {
+            pattern: PatternId(4),
+            row: RowIndex(1),
+            note: Some(chromatic(0)),
+        })
+        .unwrap();
+    let revision = session.revision();
+    let undo_len = session.undo_len();
+
+    match session.apply(DomainCommand::SetCompositionMode {
+        mode: CompositionMode::StrictTarget,
+    }) {
+        Err(DomainError::StrictTarget { report }) => {
+            assert!(
+                report
+                    .errors()
+                    .any(|diagnostic| diagnostic.rule_id.0 == "HW-PULSE-TIMER-RANGE")
+            );
+        }
+        other => panic!("expected strict switch rejection, got {other:?}"),
+    }
+    assert_eq!(session.project().validation.mode, CompositionMode::Composer);
+    assert_eq!(session.revision(), revision);
+    assert_eq!(session.undo_len(), undo_len);
+}
+
+#[test]
+fn strict_initial_state_rejects_out_of_range_note() {
+    let mut project = all_entities_project();
+    project.validation.mode = CompositionMode::StrictTarget;
+    project.patterns[0].rows[0].note = Some(chromatic(0));
+
+    match DomainSession::new(project, provider_without_note_range()) {
+        Err(DomainError::StrictTarget { report }) => {
+            assert!(
+                report
+                    .errors()
+                    .any(|diagnostic| diagnostic.rule_id.0 == "HW-PULSE-TIMER-RANGE")
+            );
+        }
+        Err(other) => panic!("expected strict initial-state rejection, got {other:?}"),
+        Ok(_) => panic!("expected strict initial-state rejection, got a session"),
+    }
+}
+
+#[test]
+fn composer_initial_state_accepts_out_of_range_note() {
+    let mut project = all_entities_project();
+    project.validation.mode = CompositionMode::Composer;
+    project.patterns[0].rows[0].note = Some(chromatic(0));
+
+    DomainSession::new(project, provider_without_note_range())
+        .expect("Composer accepts target-unsupported notes with diagnostics at transaction time");
+}
+
+#[test]
+fn strict_initial_state_rejects_missing_active_region_dmc_variant() {
+    let mut project = all_entities_project();
+    project.validation.mode = CompositionMode::StrictTarget;
+    project.samples[0]
+        .variants
+        .retain(|variant| variant.conversion.region == nes_hardware::Region::Pal);
+
+    match DomainSession::new(project, provider_without_note_range()) {
+        Err(DomainError::StrictTarget { report }) => {
+            assert!(
+                report
+                    .errors()
+                    .any(|diagnostic| diagnostic.rule_id.0 == "HW-DMC-REGION-VARIANT")
+            );
+        }
+        Err(other) => panic!("expected a DMC region-variant rejection, got {other:?}"),
+        Ok(_) => panic!("expected a DMC region-variant rejection, got a session"),
+    }
+}
+
+#[test]
+fn strict_allows_pulse_low_timer_warning() {
+    let mut project = all_entities_project();
+    project.hardware.model = nes_domain::BaseApuModel::Rp2a07;
+    project.validation.mode = CompositionMode::StrictTarget;
+    let mut session = DomainSession::new(project, provider_without_note_range()).unwrap();
+
+    let change = session
+        .apply(DomainCommand::SetNote {
+            pattern: PatternId(4),
+            row: RowIndex(1),
+            note: Some(chromatic(127)),
+        })
+        .expect("a representable low pulse timer is allowed in Strict mode");
+    assert!(
+        change.diagnostics.iter().any(|diagnostic| {
+            diagnostic.rule_id.0 == "HW-PULSE-LOW-TIMER"
+                && diagnostic.severity == Severity::Warning
+                && diagnostic.layer == RuleLayer::Hardware
+        }),
+        "{:?}",
+        change.diagnostics
+    );
 }
 
 proptest! {

@@ -11,8 +11,25 @@
 - Real-time entry points are explicitly marked and have allocation/complexity guarantees.
 - Offline functions receive all inputs explicitly; no global project, clock, or device singleton.
 - Semantic versions apply to public Rust APIs during development; project format and driver ABI versions are separate.
-- Public entity fields are serialization/read surface; mutations go through `ProjectSession` commands.
+- Public entity fields are a serialization/read surface for the pre-freeze prototype; mutations go through `ProjectSession` commands. Types with cross-field or reference invariants are classified for accessor/encapsulation migration before any stable freeze (owner decision OD-04). Public mutable fields are not a supported mutation API.
 - Public command/change/error enums expected to grow are `#[non_exhaustive]`; consumers must include wildcard handling.
+
+### Public field classification (owner decision OD-04, 2026-12-04)
+
+The pre-freeze prototype classifies public types as follows:
+
+| Category | Current treatment | Status |
+|---|---|---|
+| `Project` aggregate | Public fields remain for serialization/diagnostic construction; read accessors (`id()`, `metadata()`, `songs()`, `patterns()`, `instruments()`, `samples()`, `export()`, `validation()`, `extensions()`, `next_id()`) are available. Supported mutation is through `ProjectSession` commands. Field privatization is a freeze prerequisite, not completed in this remediation. | **Provisional** |
+| Invariant-bearing config | `NoteRange` has private fields and a fallible `new` that rejects an inverted range. | Implemented, proposed-stable shape |
+| Growth-sensitive config | `DriverProfile`, `DriverLimits`, and `EffectSpec` are `#[non_exhaustive]` with constructors. Content/semantics remain provisional. | Implemented, provisional content |
+| Plain serialized records | `ProjectMetadata`, `HardwareProfile`, `Song`, `Section`, `Pattern`, `Instrument`, sample records, and similar structs keep public fields as serialization/read data. | Provisional read surface |
+| IDs/indexes | Transparent tuple newtypes keep public `.0` for diagnostic construction; range validity is checked by validation, not by the constructor. | Provisional read surface |
+| Enums | Struct-variant payload fields are inherently public; `validate_integrity` enforces semantic constraints. Growth uses `#[non_exhaustive]` where present. | Provisional |
+| Services/state holders | `ProjectCodec`, `PresetCodec`, stores, providers, and registries keep private fields; stability is governed by OD-06/OD-08. | Provisional boundary |
+
+This classification does not freeze any field. The exact proposed freeze
+inventory is a separate owner-review artifact.
 
 ## 2. Hardware contract (`nes-hardware`)
 
@@ -69,20 +86,72 @@ pub trait DriverProvider: Send + Sync {
 }
 ```
 
+The core session trait stays small. Optional capabilities are separate,
+provisional extension traits:
+
+```rust
+pub trait ProjectSessionHistory: ProjectSession {
+    fn can_undo(&self) -> bool;
+    fn can_redo(&self) -> bool;
+}
+
+pub trait PresetImportSession: ProjectSession {
+    fn import_preset(
+        &mut self,
+        preset: PresetPackage,
+        unresolved_samples: &BTreeMap<SampleId, SampleId>,
+    ) -> Result<(ChangeSet, PresetImportResult), DomainError>;
+}
+```
+
+`DomainSession` implements both and retains its inherent convenience methods.
+GUI code that needs history can bound on `ProjectSessionHistory`; mocks that
+only support core edits implement `ProjectSession` alone. The extension traits
+and concrete extras remain provisional until reviewed.
+
 `validate_project` covers document integrity and driver capability. Effect
 operand/channel rules require `validate_project_with_effects` with the active
-`EffectRegistry`. In the implementation, `DomainSession` applies the registry
-during every transaction. `EffectTiming` is a structural validation/display
-classification; tick execution descriptors remain engine-owned.
+`EffectRegistry`. Static hardware rules are a separate
+`validate_static_hardware(project)` pass applied by the transaction layer; this
+keeps Composer able to retain target-unsupported values while Strict Target
+rejects them before commit. A consumer performing Strict preflight with
+`validate_project` alone will therefore miss static-hardware errors and must
+combine the passes (the `DomainSession` transaction path already does). In the
+implementation, `DomainSession` applies the registry and static-hardware pass
+during every transaction. A successful Composer-mode `ChangeSet` may contain
+`Severity::Error` hardware/driver diagnostics by design; `ValidationReport::is_valid()`
+is not the commit decision in Composer mode. `EffectTiming` is a
+structural/display classification; tick execution descriptors remain
+engine-owned.
 
 ### Transaction semantics
 
 - `ProjectSession` is constructed with an injected `DriverProvider`. Each transaction resolves `project.export.driver` to an exact `DriverProfile` (or fails closed if Strict Target and the driver is unavailable); no GUI registry lookup or `nes-domain → nes-export` dependency is introduced.
 - `apply` reads the single source of truth from `project.validation.mode`; callers cannot supply a conflicting mode. Structural/integrity errors always fail. Strict Target fails any error-severity hardware/driver violation; diagnostics retain the primary layer so a driver restriction is never presented as an APU fact. Composer mode may commit musically unsupported but structurally representable values. `DriverProfile` is a shared headless type defined in `nes-domain`; its versioned content is supplied by the selected driver registry.
 - Switching Composer→Strict Target is a domain command that first validates the entire project against the active target. Existing errors reject the switch and leave the project in Composer mode; switching Strict Target→Composer is allowed. A driver/profile change in Strict Target mode is likewise atomic and rejected if the new target has errors.
-- A failed Strict Target transaction leaves project and history unchanged and returns diagnostics.
+- A failed Strict Target transaction leaves project and history unchanged and returns diagnostics. If the Strict Target driver cannot be resolved, `DriverUnavailable` takes precedence over the hardware/driver report, matching the pre-existing precedence; the unresolved-driver error identifies the missing target. Composer mode reports an unavailable driver as a warning and continues.
 - `ChangeSet` identifies all indirect changes (for example, reused pattern references are not separate entity mutations but affected song locations can be queried).
 - Undo/redo uses the same validation/integrity path and cannot produce dangling IDs.
+- `DomainSession::new` validates the initial state. In Strict Target an invalid initial state returns `StrictTarget`/`DriverUnavailable`; in Composer it may compute hardware/driver diagnostics but the constructor returns only the session, so those initial diagnostics are not surfaced. Consumers should use transaction `ChangeSet.diagnostics` for Composer diagnostics.
+
+### Diagnostic envelope
+
+```rust
+pub const DIAGNOSTIC_SCHEMA_VERSION: u32 = 1;
+
+impl Diagnostic {
+    pub const SCHEMA_VERSION: u32 = DIAGNOSTIC_SCHEMA_VERSION;
+}
+```
+
+**Owner decision OD-07 (2026-12-04):** the stable diagnostic core is
+`rule_id`, `severity`, `layer`, `stage`, `message`, and `location`. These are the
+only guaranteed fields for schema version 1. `rule_version`, related
+locations/layers, observed/expected values, source references, remediation, loss
+behavior, target identity, and full suppression metadata remain provisional and
+are not implemented by this remediation. `Diagnostic` is `#[non_exhaustive]`, so
+additive fields remain possible. Diagnostics are not persisted in project or
+preset packages.
 
 ### Project persistence
 
@@ -99,7 +168,38 @@ pub struct LoadedProject {
 }
 ```
 
-File-backed implementation runs on a background job. An in-memory implementation supports GUI/domain tests. Load is all-or-nothing and save is atomic as specified in [Project Format](08-project-format.md). `ProjectCodec` and `PresetCodec` are provisional implementation types; `ProjectStore`/`PresetStore` are the intended consumer boundary pending the Phase 1 freeze decision.
+File-backed implementation runs on a background job. An in-memory implementation supports GUI/domain tests. Load is all-or-nothing and save is atomic as specified in [Project Format](08-project-format.md). **Owner decision OD-06 (2026-12-04):** `ProjectCodec` and `PresetCodec` remain public but explicitly provisional; `ProjectStore`/`PresetStore` are the intended stable persistence boundaries, still subject to owner freeze approval. No codec visibility change is authorized in this remediation.
+
+### Package failure contract
+
+```rust
+#[non_exhaustive]
+pub enum PackageFailureKind {
+    Io, Zip, TooManyEntries, TooLarge,
+    UnsafeAssetPath, SymlinkEntry, CaseCollidingEntry, DuplicateEntry,
+    MalformedEntryName, MalformedChecksums, SuspiciousCompressionRatio,
+    JsonDepthExceeded, JsonStringTooLarge,
+}
+
+pub struct PackageFailure { /* private fields */ }
+
+impl PackageFailure {
+    pub fn kind(&self) -> PackageFailureKind;
+    pub fn path(&self) -> Option<&str>;
+    pub fn limit(&self) -> Option<usize>;
+    pub fn count(&self) -> Option<usize>;
+    pub fn message(&self) -> &str;
+}
+```
+
+**Owner decision D-13 (2026-12-04):** package-level failures use the typed
+`PackageFailure`/`PackageFailureKind` shape instead of opaque strings. The
+display `message` is non-contractual; match on `kind()` and structured
+path/limit/count accessors. `ProjectLoadError` retains its existing specific
+path/checksum/version variants; JSON-limit failures use the typed package
+failure. Direct `Zip`/`Json` wrapper variants on load/save/preset errors remain
+provisional and are excluded from the scoped freeze until separately reviewed.
+This is not a complete package-error freeze.
 
 ### Instrument preset persistence
 
@@ -122,6 +222,10 @@ pub struct PresetPackage {
     pub parameters: InstrumentParameters,
     pub sequences: InstrumentSequences,
     pub sample_assets: Vec<PresetSampleAsset>,
+    // Carried in the optional `extensions.json` package entry, not in
+    // instrument.json. The field is serde-skipped so the preset document
+    // schema does not change.
+    pub extensions: Extensions,
 }
 
 pub struct PresetMetadata {
@@ -150,7 +254,14 @@ pub struct PresetImportResult {
 }
 ```
 
-Preset decode validates format/minimum-reader versions, name/tags/channel/metadata and asset hashes without mutating the open project. Import is one domain transaction that allocates new project-local instrument/sample IDs, remaps DMC references, remaps embedded asset paths under the new sample ID, and returns the ID/path maps plus unresolved-asset diagnostics. Self-contained DMC presets include source+converted assets. `Unresolved` records the preset-local ID and available content hashes explicitly; the user must map it to a verified existing sample or approve an imported replacement before commit. Every `DmcInstrument.sample` reference is remapped through the returned ID map, and an unresolved reference can never silently point at an unrelated project sample.
+`PresetPackage` currently derives `PartialEq` only (the extension map contains
+JSON values), and `extensions` is `#[serde(skip)]`. Direct `serde_json`
+round-tripping of `PresetPackage` therefore omits extensions; only
+`PresetStore`/`PresetCodec` preserve them. Adding the public `extensions` field
+was a pre-freeze source break for struct-literal consumers; the record is not
+`#[non_exhaustive]` and its final stable shape still requires review.
+
+Preset decode validates format/minimum-reader versions, name/tags/channel/metadata and asset hashes without mutating the open project. **Owner decision OD-11 (2026-12-04):** opaque namespaced preset extensions are preserved in an optional `extensions.json` package entry; manifest `extensions` names mirror the keys. The extension map is not written into `instrument.json`, so the preset document schema is unchanged. A package without `extensions.json` still loads with an empty map. If the manifest declares extension names, the entry is required and its key set must match the manifest names; a names-only package or a missing/mismatched entry is a typed `PresetError` rather than silent normalization. Import preserves the package but does **not** auto-merge extension data into the project instrument; that remains an explicit limitation. Import is one domain transaction that allocates new project-local instrument/sample IDs, remaps DMC references, remaps embedded asset paths under the new sample ID, and returns the ID/path maps plus unresolved-asset diagnostics. Self-contained DMC presets include source+converted assets. `Unresolved` records the preset-local ID and available content hashes explicitly; the user must map it to a verified existing sample or approve an imported replacement before commit. Every `DmcInstrument.sample` reference is remapped through the returned ID map, and an unresolved reference can never silently point at an unrelated project sample.
 
 ## 4. APU register/cycle contract (`nes-apu`)
 
@@ -242,16 +353,27 @@ pub fn compile_song(
 ) -> Result<CompiledSong, CompileError>;
 ```
 
-`CompiledSong` is immutable after publication. It owns or strongly references all memory needed for playback. It contains no GUI references, paths requiring runtime I/O, or unbounded callback commands. The application resolves the target through `DriverProvider` and supplies both that exact `DriverProfile` and the engine's versioned `EffectExecutionRegistry`; the compiler performs no hidden registry/GUI lookup. `content_hash` covers canonical musical input, `project.hardware`, exact driver profile, compiler/effect execution registry versions, and sample bytes.
+`CompiledSong` is immutable after publication. It owns or strongly references all memory needed for playback. It contains no GUI references, paths requiring runtime I/O, or unbounded callback commands. The proposed contract resolves the target through `DriverProvider` and supplies both that exact `DriverProfile` and the engine's versioned `EffectExecutionRegistry`; the compiler performs no hidden registry/GUI lookup. `content_hash` covers canonical musical input, `project.hardware`, exact driver profile, compiler/effect execution registry versions, and sample bytes.
+
+> **Current implementation warning:** `CompilationIdentity` currently hashes
+> project revision, song, region, refresh, timeline, and a driver reference only.
+> It does not yet include driver-profile content, effect-execution registry
+> version, or export provenance. It must not be treated as a target/parity or
+> export cache key until M1-F04 alignment is completed.
 
 The compiler resolves note-to-timer conversion, groove/tick timing, effect programs, instrument semantics, loop targets, DMC placement, and seek checkpoints. Diagnostics returned with a successful Composer-mode compilation are part of `CompiledMetadata`; strict errors return no snapshot.
 
-> **Pre-freeze implementation note:** the initial engine compiler covers notes,
-> hardware instrument parameters, DMC samples, grooves, four initial effects,
-> instrument volume/duty/arpeggio/pitch macros, and order/section/song loop
-> ranges. Other effect-registry entries, checkpoint seek, and target-driver
-> encoding remain open. Mock and CPAL-backed `PlaybackController` implementations
-> are present; real-device recovery/latency evidence and a real target/direct
+> **Pre-freeze implementation note (2026-12-04):** the engine compiler covers
+> notes, hardware instrument parameters, DMC samples, grooves, four initial
+> effects, instrument volume/duty/arpeggio/pitch macros, and order/section/song
+> loop ranges; the engine context provides checkpoint/replay seek. It does
+> **not** yet accept the injected
+> `DriverProfile`/`EffectExecutionRegistry` shown above, does not expose the
+> proposed driver-provenance identity fields, and still hardcodes the initial
+> effect subset. Those gaps are provisional Phase 3 limitations, not an accepted
+> replacement contract. Other effect-registry entries and target-driver encoding
+> remain open. Mock and CPAL-backed `PlaybackController` implementations are
+> present; real-device recovery/latency evidence and a real target/direct
 > fixture corpus are not yet present. No direct-vs-exported parity claim is made.
 
 ## 6. Offline engine contract
@@ -611,6 +733,14 @@ pub struct ConvertedDmc {
 The same source, region, settings and converter version produce identical bytes; the returned region must equal `settings.region`. WAV decoding/encoding via `hound` and file I/O stay outside this pure conversion boundary. Raw passthrough validates legal encoding without silently changing bytes. The Export/Driver Developer is accountable; Audio and QA review DSP/hardware conformance.
 
 ## 11. Driver ABI contract (target runtime, versioned independently)
+
+**Owner decision OD-08 (2026-12-04):** `DriverProfile`, `DriverLimits`, and
+`EffectSpec` are growth-sensitive and use `#[non_exhaustive]` plus constructors.
+`NoteRange` uses private fields and a fallible constructor so an inverted range
+cannot silently disable note validation. These type-shape changes do **not**
+freeze driver content, effect semantics, ABI data, or provenance. Domain
+`DriverProfile` remains a capability projection; ABI, source/binary hashes,
+licensing, memory maps, and export mappings remain export/driver-owned.
 
 Each supported `DriverProfile` SHALL publish:
 

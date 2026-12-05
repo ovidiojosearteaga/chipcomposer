@@ -14,7 +14,7 @@ use crate::instrument::{
     DmcInstrument, Instrument, InstrumentParameters, InstrumentSequences, PresetMetadata,
 };
 use crate::persistence::{LoadSource, SaveReceipt, SaveTarget};
-use crate::project::Project;
+use crate::project::{Extensions, Project};
 use crate::sample::DmcSample;
 use crate::validation::{
     AnalysisStage, Diagnostic, MAX_SAMPLES_PER_PROJECT, RuleId, RuleLayer, Severity,
@@ -22,7 +22,7 @@ use crate::validation::{
 };
 
 /// An independent instrument preset.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PresetPackage {
     /// Preset display name.
@@ -40,6 +40,12 @@ pub struct PresetPackage {
     pub sequences: InstrumentSequences,
     /// Embedded or unresolved DMC sample material.
     pub sample_assets: Vec<PresetSampleAsset>,
+    /// Opaque namespaced third-party preset data. Carried in the optional
+    /// `extensions.json` package entry, not in `instrument.json`, so the preset
+    /// document schema does not change. Preserved on supported package
+    /// load/save round-trips; import does not auto-merge it into the project.
+    #[serde(skip)]
+    pub extensions: Extensions,
 }
 
 /// Sample material carried by a preset.
@@ -156,9 +162,25 @@ pub enum PresetError {
     /// JSON failure.
     #[error("preset JSON error: {0}")]
     Json(#[from] serde_json::Error),
-    /// Lower-level package failure.
-    #[error("preset package error: {0}")]
-    Package(String),
+    /// A typed lower-level package failure.
+    #[error(transparent)]
+    Package(crate::package::PackageFailure),
+    /// No supported preset migration exists for the package version.
+    #[error("no preset migration from format version {from_version} to {to_version}")]
+    NoMigration {
+        /// Package format version.
+        from_version: u32,
+        /// Reader preset format version.
+        to_version: u32,
+    },
+    /// Manifest extension names and `extensions.json` keys disagree.
+    #[error("preset manifest extension names do not match extensions.json")]
+    ExtensionManifestMismatch {
+        /// Manifest names missing from the extension entry.
+        missing: Vec<String>,
+        /// Extension entry keys not declared in the manifest.
+        unexpected: Vec<String>,
+    },
     /// The package is not an instrument preset.
     #[error("unsupported preset format `{format}`")]
     UnsupportedFormat {
@@ -225,11 +247,10 @@ impl From<crate::package::PackageError> for PresetError {
     fn from(error: crate::package::PackageError) -> Self {
         match error {
             crate::package::PackageError::Io(error) => Self::Io(error),
-            crate::package::PackageError::Zip(error) => Self::Zip(error),
             crate::package::PackageError::UnsafeAssetPath { path } => {
                 Self::UnsafeAssetPath { path }
             }
-            other => Self::Package(other.to_string()),
+            other => Self::Package(other.into()),
         }
     }
 }
@@ -569,6 +590,7 @@ mod tests {
                 pitch: None,
             },
             sample_assets: Vec::new(),
+            extensions: BTreeMap::new(),
         }
     }
 

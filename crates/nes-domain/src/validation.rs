@@ -1,10 +1,11 @@
 //! Deterministic structural validation for the canonical project.
 //!
-//! This milestone validates document integrity and the invariants that do not
+//! This module validates document integrity and the invariants that do not
 //! require a resolved driver profile: references, channel compatibility, row and
 //! effect ordering, identifier allocation, timing shape, loop targets, sample
-//! metadata, and DMC length legality. Hardware/driver compatibility analysis is
-//! a later phase and is not silently implied here.
+//! metadata, and DMC length legality. Static hardware rules live in
+//! [`crate::hardware_validation`], and driver capability checks live in
+//! [`crate::driver`]; neither is silently implied here.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -143,7 +144,17 @@ pub enum ProjectLocation {
     Export,
 }
 
+/// Version of the stable diagnostic core documented for consumers.
+///
+/// This is an envelope version, not a project-format version. Diagnostics are
+/// not persisted in project or preset packages.
+pub const DIAGNOSTIC_SCHEMA_VERSION: u32 = 1;
+
 /// One deterministic diagnostic.
+///
+/// **Stable core (schema version 1):** `rule_id`, `severity`, `layer`, `stage`,
+/// `message`, and `location`. Additional fields are provisional and may be
+/// added under `#[non_exhaustive]`; consumers must not treat them as frozen.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[non_exhaustive]
@@ -163,6 +174,9 @@ pub struct Diagnostic {
 }
 
 impl Diagnostic {
+    /// Current stable diagnostic envelope version.
+    pub const SCHEMA_VERSION: u32 = DIAGNOSTIC_SCHEMA_VERSION;
+
     /// Construct a diagnostic for adapters/compilers that share the domain
     /// diagnostic contract.
     pub fn new(
@@ -273,8 +287,9 @@ pub const MAX_TOTAL_PATTERN_ROWS: u64 = 1_000_000;
 
 /// Run deterministic structural validation.
 ///
-/// Warnings do not make the report invalid. Strict Target acceptance is a later
-/// driver-aware transaction layer, not an alternative interpretation here.
+/// Warnings do not make the report invalid. Strict Target acceptance is the
+/// session transaction layer combining integrity, effect, static-hardware, and
+/// driver checks; it is not an alternative interpretation of this pass.
 ///
 /// `Diagnostic` is a forward-compatible subset of the full shared diagnostic
 /// schema: it carries stable rule IDs, severity, layer, stage, message, and

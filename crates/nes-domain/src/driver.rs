@@ -20,21 +20,52 @@ use crate::validation::{
 /// A driver-provided musical note range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NoteRange {
-    /// Lowest supported MIDI note.
-    pub lowest: MidiNote,
-    /// Highest supported MIDI note.
-    pub highest: MidiNote,
+    lowest: MidiNote,
+    highest: MidiNote,
 }
 
 impl NoteRange {
+    /// Construct an inclusive note range, rejecting an inverted order.
+    pub fn new(lowest: MidiNote, highest: MidiNote) -> Result<Self, NoteRangeError> {
+        if lowest.0 > highest.0 {
+            return Err(NoteRangeError::Inverted { lowest, highest });
+        }
+        Ok(Self { lowest, highest })
+    }
+
+    /// Lowest supported MIDI note.
+    pub const fn lowest(self) -> MidiNote {
+        self.lowest
+    }
+
+    /// Highest supported MIDI note.
+    pub const fn highest(self) -> MidiNote {
+        self.highest
+    }
+
     /// Whether `note` is inside the inclusive range.
     pub const fn contains(self, note: MidiNote) -> bool {
         note.0 >= self.lowest.0 && note.0 <= self.highest.0
     }
 }
 
+/// Failure to construct a valid note range.
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum NoteRangeError {
+    /// Lowest note is above the highest note.
+    #[error("note range is inverted: lowest {lowest:?} exceeds highest {highest:?}")]
+    Inverted {
+        /// Lowest note supplied.
+        lowest: MidiNote,
+        /// Highest note supplied.
+        highest: MidiNote,
+    },
+}
+
 /// Driver software/resource limits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct DriverLimits {
     /// Maximum songs in one project.
     pub max_songs: usize,
@@ -48,12 +79,32 @@ pub struct DriverLimits {
     pub max_samples: usize,
 }
 
+impl DriverLimits {
+    /// Construct a driver limit set.
+    pub const fn new(
+        max_songs: usize,
+        max_pattern_rows: u32,
+        max_orders_per_song: u32,
+        max_instruments: usize,
+        max_samples: usize,
+    ) -> Self {
+        Self {
+            max_songs,
+            max_pattern_rows,
+            max_orders_per_song,
+            max_instruments,
+            max_samples,
+        }
+    }
+}
+
 /// Capabilities of one exact driver version.
 ///
 /// This is not a serialized project authority and does not encode source or
 /// binary provenance; those fields belong to the driver registry/export
 /// contracts. The profile is injected into the domain transaction layer.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct DriverProfile {
     /// Exact driver identity this profile describes.
     pub reference: DriverRef,
@@ -71,6 +122,32 @@ pub struct DriverProfile {
     pub supported_effects: BTreeSet<EffectId>,
     /// Driver software/resource limits.
     pub limits: DriverLimits,
+}
+
+impl DriverProfile {
+    /// Construct a provisional driver capability profile.
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        reference: DriverRef,
+        profile_version: u32,
+        supported_regions: BTreeSet<Region>,
+        supported_channels: BTreeSet<Channel>,
+        supports_custom_refresh: bool,
+        note_range: Option<NoteRange>,
+        supported_effects: BTreeSet<EffectId>,
+        limits: DriverLimits,
+    ) -> Self {
+        Self {
+            reference,
+            profile_version,
+            supported_regions,
+            supported_channels,
+            supports_custom_refresh,
+            note_range,
+            supported_effects,
+            limits,
+        }
+    }
 }
 
 /// Failure to resolve a driver reference.
@@ -232,7 +309,9 @@ pub fn validate_against_driver(project: &Project, target: &DriverProfile) -> Val
                         "DRV-NOTE-RANGE",
                         format!(
                             "MIDI note {} is outside driver range {}..={}",
-                            midi.0, range.lowest.0, range.highest.0
+                            midi.0,
+                            range.lowest().0,
+                            range.highest().0
                         ),
                         Some(ProjectLocation::Event {
                             pattern: pattern.id,
@@ -325,4 +404,24 @@ fn push_driver(
         message: message.into(),
         location,
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{NoteRange, NoteRangeError};
+    use crate::ids::MidiNote;
+
+    #[test]
+    fn inverted_note_range_is_rejected() {
+        assert!(matches!(
+            NoteRange::new(MidiNote(72), MidiNote(60)),
+            Err(NoteRangeError::Inverted { .. })
+        ));
+        let range = NoteRange::new(MidiNote(60), MidiNote(72)).unwrap();
+        assert_eq!(range.lowest(), MidiNote(60));
+        assert_eq!(range.highest(), MidiNote(72));
+        assert!(range.contains(MidiNote(60)));
+        assert!(range.contains(MidiNote(72)));
+        assert!(!range.contains(MidiNote(59)));
+    }
 }

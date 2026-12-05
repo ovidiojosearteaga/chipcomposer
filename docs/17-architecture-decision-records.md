@@ -2,6 +2,12 @@
 
 **Status:** consolidated proposed ADRs. `Accepted` means recommended by this blueprint for approval; `Provisional` requires the stated Phase 0 gate. Implementation must not treat a provisional selection as an audited fact.
 
+> **Owner decision note (2026-12-04):** the project owner approved a staged
+> Phase 0 technical baseline → Phase 1 scoped-ratification process and authorized
+> Milestone 1 remediation. No ADR status below is thereby changed to “frozen,”
+> no Phase 0 exit is recorded, and Milestone 1 remains **NOT ACCEPTED**. See
+> `docs/implementation/milestone-1-remediation/00-owner-decisions.md`.
+
 ## ADR-001 — Rust is the application language
 
 - **Status:** Accepted / mandatory
@@ -72,14 +78,14 @@
 - **Decision:** `.chipcomposer` contains manifest/project JSON and hashed source/converted assets. TOML stores app settings; binary-only formats are not canonical.
 - **Alternatives:** Base64 JSON, directory-only, TOML project, postcard/rkyv.
 - **Rationale:** Readable versioned musical data plus efficient audio assets and single-file portability.
-- **Consequences:** ZIP security/resource validation, migrations and atomic whole-package saves required. Content hashes, not compressed bytes, define identity.
+- **Consequences:** ZIP security/resource validation, migrations and atomic whole-package saves required. Content hashes, not compressed bytes, define identity. The current v2 project schema and preset package remain pre-freeze pending the staged owner-approved contract process; “Accepted” here does not mean the format is frozen.
 
 ## ADR-010 — Hardware and driver validation are separate layers
 
 - **Status:** Accepted
 - **Decision:** Stable diagnostic IDs identify Hardware, Driver, Export, Emulation, ProductPolicy or Integrity. Strict Target rejects unrepresentable values for the selected hardware+driver; hardware-valid silence/quirks are warnings unless optional policy elevates them.
 - **Rationale:** Prevents false hardware claims and makes Composer experimentation safe.
-- **Consequences:** Every rule needs provenance/tests. DMC total memory and cycle cost are driver/layout concerns, not universal APU constants.
+- **Consequences:** Every rule needs provenance/tests. DMC total memory and cycle cost are driver/layout concerns, not universal APU constants. Phase 1 now implements the documented pulse/triangle timer-representability rules plus selected static warnings; the full rule catalog and compiled/measured rules remain Phase 6 work.
 
 ## ADR-011 — Driver-neutral domain, provisional pinned FamiStudio runtime
 

@@ -308,7 +308,14 @@ fn deeply_nested_json_is_rejected_on_save_and_load() {
 
     let mut store = memory_store();
     match store.save(&project, SaveTarget::Memory) {
-        Err(nes_domain::ProjectSaveError::JsonLimit(_)) => {}
+        Err(nes_domain::ProjectSaveError::Package(failure)) => {
+            assert_eq!(
+                failure.kind(),
+                nes_domain::PackageFailureKind::JsonDepthExceeded
+            );
+            assert_eq!(failure.limit(), Some(64));
+            assert!(!failure.message().is_empty());
+        }
         other => panic!("expected a save-side JSON limit, got {other:?}"),
     }
 
@@ -326,7 +333,13 @@ fn deeply_nested_json_is_rejected_on_save_and_load() {
     refresh_checksums(&mut entries);
     let malicious = write_entries(&entries);
     match store.load(LoadSource::Bytes(malicious)) {
-        Err(ProjectLoadError::JsonLimit(_)) => {}
+        Err(ProjectLoadError::Package(failure)) => {
+            assert_eq!(
+                failure.kind(),
+                nes_domain::PackageFailureKind::JsonDepthExceeded
+            );
+            assert_eq!(failure.limit(), Some(64));
+        }
         other => panic!("expected a load-side JSON limit, got {other:?}"),
     }
 }

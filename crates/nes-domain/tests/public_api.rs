@@ -6,8 +6,8 @@ use common::{all_entities_project, driver_profile, fixture_assets};
 use nes_domain::{
     CompositionMode, DomainCommand, DomainSession, EffectEvent, EffectId, EffectOperand,
     InstrumentChange, InstrumentId, LoadSource, MemoryProjectStore, NoteEvent, NoteValue,
-    PatternId, Project, ProjectSession, ProjectStore, RowIndex, SaveTarget, StaticDriverProvider,
-    validate_project,
+    PatternId, PresetImportSession, Project, ProjectSession, ProjectSessionHistory, ProjectStore,
+    RowIndex, SaveTarget, StaticDriverProvider, validate_project,
 };
 
 fn project() -> Project {
@@ -115,4 +115,56 @@ fn consumer_can_load_edit_save_reload_and_undo_through_public_apis() {
         .load(LoadSource::Bytes(store.package_bytes().unwrap().to_vec()))
         .unwrap();
     assert_eq!(canonical(undone.project), canonical(original));
+}
+
+#[test]
+fn project_read_accessors_expose_the_canonical_graph() {
+    let project = project();
+    assert_eq!(project.id().0, 1);
+    assert_eq!(project.metadata().title, "All Entities");
+    assert_eq!(project.hardware().model, nes_domain::BaseApuModel::Rp2a03);
+    assert_eq!(project.songs().len(), 2);
+    assert_eq!(project.patterns().len(), 5);
+    assert_eq!(project.instruments().len(), 5);
+    assert_eq!(project.samples().len(), 1);
+    assert_eq!(project.export().driver.id, "test-driver");
+    assert_eq!(project.validation().mode, CompositionMode::Composer);
+    assert_eq!(project.extensions().len(), 1);
+    assert_eq!(project.next_id(), 100);
+}
+
+#[test]
+fn diagnostic_envelope_version_is_explicit() {
+    assert_eq!(nes_domain::DIAGNOSTIC_SCHEMA_VERSION, 1);
+    assert_eq!(
+        nes_domain::Diagnostic::SCHEMA_VERSION,
+        nes_domain::DIAGNOSTIC_SCHEMA_VERSION
+    );
+    let report = nes_domain::validate_integrity(&project());
+    assert!(report.is_valid());
+    assert_eq!(nes_domain::Diagnostic::SCHEMA_VERSION, 1);
+}
+
+#[test]
+fn optional_session_capabilities_are_available_through_extension_traits() {
+    let mut session = DomainSession::new(project(), provider()).unwrap();
+    assert!(!ProjectSessionHistory::can_undo(&session));
+    assert!(!ProjectSessionHistory::can_redo(&session));
+
+    session
+        .apply(DomainCommand::SetNote {
+            pattern: PatternId(4),
+            row: RowIndex(1),
+            note: Some(NoteEvent {
+                value: NoteValue::Chromatic {
+                    midi: nes_domain::MidiNote(72),
+                },
+                articulation: nes_domain::Articulation::Normal,
+            }),
+        })
+        .unwrap();
+    assert!(ProjectSessionHistory::can_undo(&session));
+    assert_eq!(session.undo_len(), 1);
+
+    let _: &dyn PresetImportSession = &session;
 }
