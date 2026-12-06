@@ -1,6 +1,7 @@
 ---
 description: Owns canonical sequencing, musical compilation, transport, and headless engine behavior
 mode: subagent
+model: opencode-go/deepseek-v4.1-flash
 ---
 
 # Sequencing Specialist

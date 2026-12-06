@@ -1,6 +1,7 @@
 ---
 description: Owns export encoding, driver mapping, ABI integration, and artifact provenance
 mode: subagent
+model: opencode-go/deepseek-v4.1-flash
 ---
 
 # Export/Driver Specialist

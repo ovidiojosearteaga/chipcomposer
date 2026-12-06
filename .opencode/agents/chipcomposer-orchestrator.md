@@ -1,6 +1,7 @@
 ---
 description: Coordinates ChipComposer tasks, ownership, dependencies, integration, and human decisions
 mode: primary
+model: opencode-go/gpt-6-luna#high
 ---
 
 # ChipComposer Orchestrator

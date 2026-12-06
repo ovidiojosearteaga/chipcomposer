@@ -1,6 +1,7 @@
 ---
 description: Owns MIDI protocol/device integration and normalized timestamped event handling
 mode: subagent
+model: opencode-go/deepseek-v4.1-flash
 ---
 
 # MIDI Specialist

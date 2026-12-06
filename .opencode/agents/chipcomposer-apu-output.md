@@ -1,6 +1,7 @@
 ---
 description: Proposed owner for NES hardware-table implementation; owns APU behavior and audio-output adaptation
 mode: subagent
+model: opencode-go/deepseek-v4.1-flash
 ---
 
 # NES APU/Output Specialist

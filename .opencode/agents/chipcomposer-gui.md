@@ -1,6 +1,7 @@
 ---
 description: Owns ChipComposer presentation, interaction, view models, and application-level routing
 mode: subagent
+model: opencode-go/deepseek-v4.1-flash
 ---
 
 # GUI Developer

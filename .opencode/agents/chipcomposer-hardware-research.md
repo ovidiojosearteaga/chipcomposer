@@ -1,6 +1,7 @@
 ---
 description: Researches NES APU behavior with source traceability, scope, and explicit uncertainty
 mode: subagent
+model: opencode-go/deepseek-v4.1-flash
 ---
 
 # Hardware Research Specialist
