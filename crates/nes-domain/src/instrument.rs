@@ -1,7 +1,7 @@
 //! Instrument definitions as stored domain data.
 
 use nes_hardware::Channel;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::ids::{DutyIndex, InstrumentId, SampleId};
 use crate::project::Extensions;
@@ -44,7 +44,7 @@ pub struct PresetMetadata {
 
 /// Channel-family instrument parameters.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum InstrumentParameters {
     /// Pulse instrument.
     Pulse {
@@ -121,8 +121,8 @@ pub struct PulseInstrument {
 }
 
 /// Pulse volume source.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum PulseVolumeMode {
     /// Constant 4-bit volume.
     Constant {
@@ -136,6 +136,29 @@ pub enum PulseVolumeMode {
     },
     /// Driver sequence values live in [`InstrumentSequences`].
     DriverSequence,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+enum PulseVolumeModeWire {
+    Constant { volume: u8 },
+    HardwareEnvelope { settings: EnvelopeSettings },
+    DriverSequence {},
+}
+
+impl<'de> Deserialize<'de> for PulseVolumeMode {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        Ok(match PulseVolumeModeWire::deserialize(deserializer)? {
+            PulseVolumeModeWire::Constant { volume } => Self::Constant { volume },
+            PulseVolumeModeWire::HardwareEnvelope { settings } => {
+                Self::HardwareEnvelope { settings }
+            }
+            PulseVolumeModeWire::DriverSequence {} => Self::DriverSequence,
+        })
+    }
 }
 
 /// Hardware envelope settings.
@@ -221,8 +244,8 @@ pub enum NoiseMode {
 }
 
 /// Noise volume source.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum NoiseVolumeMode {
     /// Constant 4-bit volume.
     Constant {
@@ -236,6 +259,29 @@ pub enum NoiseVolumeMode {
     },
     /// Driver sequence values live in [`InstrumentSequences`].
     DriverSequence,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+enum NoiseVolumeModeWire {
+    Constant { volume: u8 },
+    HardwareEnvelope { settings: EnvelopeSettings },
+    DriverSequence {},
+}
+
+impl<'de> Deserialize<'de> for NoiseVolumeMode {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        Ok(match NoiseVolumeModeWire::deserialize(deserializer)? {
+            NoiseVolumeModeWire::Constant { volume } => Self::Constant { volume },
+            NoiseVolumeModeWire::HardwareEnvelope { settings } => {
+                Self::HardwareEnvelope { settings }
+            }
+            NoiseVolumeModeWire::DriverSequence {} => Self::DriverSequence,
+        })
+    }
 }
 
 /// DMC channel parameters.

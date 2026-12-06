@@ -13,12 +13,18 @@
 ## 1. Design rules
 
 - Stable typed IDs connect entities; array positions are never permanent references.
-- Every edit is a domain command that can be validated, serialized for undo/redo if useful, and applied without a GUI.
+- The implemented `DomainCommand` set provides validated transactional operations for a supported subset of composition edits. It is not complete coverage of every possible `Project` mutation; command/API coverage remains provisional.
 - Channel-specific types prevent impossible controls from appearing generic. Serialization still requires channel/kind cross-validation.
 - Musical events are row/tick based. Piano-roll note spans are derived by pairing note-ons with cuts/retrigger/order boundaries.
 - Hardware profiles describe the APU/region; driver profiles describe runtime capabilities. Neither is inferred from the other.
 - Project validation is deterministic and independent of whether an audio device is open.
-- Types with cross-field or reference invariants expose read access and validated mutation paths; document mutation goes through `ProjectSession` commands. Public mutable fields retained for the pre-freeze prototype are a serialization/read surface only and are not a supported mutation API. The per-type classification and any accessor/encapsulation migration are recorded in [Public API Contracts](16-api-contracts.md) and the proposed freeze inventory; they are not frozen.
+- Public `Project` fields remain available and the Rust domain source API is
+  provisional. `ProjectSession` commands are the supported, tested transactional
+  mutation path for the operations they currently implement; they do not cover
+  every field or possible mutation. Direct field mutation is possible but is
+  outside transaction, revision, validation, and history guarantees. The
+  Project JSON Schema v2 freeze is separate from this Rust API and mutation
+  policy.
 
 ## 2. Entity relationship diagram
 
@@ -449,16 +455,18 @@ pub struct ValidationPreferences {
 ```
 
 **Owner decision OD-09 (2026-12-04):** the current driver-only
-`ExportConfiguration` is the accepted v2 scope. It explicitly excludes
+`ExportConfiguration` is the implemented v2 scope. It explicitly excludes
 NSF/game/render/MIDI option groups. Adding any of those groups requires a new
-project-format version and a documented format-version review; v2 is not frozen.
-The pseudo-type above is illustrative only and is not implemented.
+project-format version and a documented format-version review. The owner has
+authorized a Project JSON Schema v2-only freeze; the exact inventory, including
+`ExportConfiguration`, remains subject to Record A owner approval. The
+pseudo-type above is illustrative only and is not implemented.
 
 A `DriverProfile` is resolved from a versioned registry, not serialized as trusted capabilities supplied by a project file. Custom drivers require a signed/trusted local registration decision or explicit user approval; loading a project never installs executable code.
 
 ## 11. Validation model
 
-**Implemented minimal envelope (owner decision OD-07, 2026-12-04):**
+**Approved in-process core (owner decision ODR-03, 2026-12-06):**
 
 ```rust
 pub const DIAGNOSTIC_SCHEMA_VERSION: u32 = 1;
@@ -473,11 +481,15 @@ pub struct Diagnostic {
 }
 ```
 
-The six fields above are the stable schema-version-1 core. The following fuller
-sketch is a **future proposal**, not an implemented contract; rule versions,
-related locations/layers, target identity, source references, observed/expected
-values, remediation, loss behavior, and full suppression metadata remain
-provisional. Diagnostics are not persisted in project or preset packages.
+The six fields above are the approved in-process representation only.
+`DIAGNOSTIC_SCHEMA_VERSION` is a Rust constant, not a serialized version field.
+Diagnostic Serde/wire compatibility, long-term `RuleId` values,
+warning-suppression behavior/persistence, and compiler-facing completeness are
+not part of this boundary. The following fuller sketch is a **future proposal**,
+not an implemented contract; rule versions, related locations/layers, target
+identity, source references, observed/expected values, remediation, loss
+behavior, and full suppression metadata remain provisional. Diagnostics are
+not persisted in project or preset packages.
 
 ```rust
 pub struct Diagnostic {

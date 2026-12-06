@@ -1,18 +1,22 @@
 # Native Project and Preset Format
 
-**Status:** proposed  
+**Status:** Project JSON Schema v2 is the authorized freeze scope; the exact
+symbol-level inventory is prepared for owner approval. It is not frozen until
+the owner approves Record A.
 **Recommended extension:** `.chipcomposer` for projects, `.chipinst` for instrument presets  
 **Primary technologies:** Rust, Serde, JSON, ZIP container, SHA-256 asset hashes; TOML only for application configuration.
 
-> **Pre-freeze implementation note (2026-12-03):** the headless prototype now
-> writes native project format **v2**. Version 2 adds optional instrument
+> **Implementation and scope note (2026-12-06):** the headless prototype writes
+> native project format **v2**. Version 2 adds optional instrument
 > `preset_metadata` and has a tested v1→v2 migration. Canonical v2 JSON always
-> writes the field, using `null` for no preset provenance. The `.chipinst`
-> preset package is implemented at preset format v1. Neither version is frozen;
-> the normative schema below remains the proposed baseline until contract
-> review.
+> writes the field, using `null` for no preset provenance; current deserialization
+> also accepts an omitted v2 value as `None`. The owner authorized a Project JSON
+> v2-only freeze, separate from Rust API stability, package-store behavior,
+> validation semantics, and runtime/compiler behavior. The exact inventory is
+> awaiting Record A approval. The `.chipinst` preset package is implemented at
+> preset format v1; its package/store guarantees are recorded separately.
 
-The earlier planning draft used `.nesstudio`/`.nesinst`, `nes-studio-*` package identifiers, and the `strict_hardware` mode value. Those names were never implemented or released; the pre-implementation format-v1 names are `.chipcomposer`/`.chipinst`, `chipcomposer-*`, and `strict_target`. If prototype data using the former draft names exists, it must be explicitly identified and migrated before format v1 is frozen; no shipped-file compatibility is implied.
+The earlier planning draft used `.nesstudio`/`.nesinst`, `nes-studio-*` package identifiers, and the `strict_hardware` mode value. Those names were never implemented or released; the pre-implementation format-v1 names are `.chipcomposer`/`.chipinst`, `chipcomposer-*`, and `strict_target`. If prototype data using the former draft names exists, it must be explicitly identified and migrated before any applicable format contract is frozen; no shipped-file compatibility is implied.
 
 ## 1. Requirements and decision
 
@@ -72,7 +76,13 @@ These are pre-release format identifiers. The superseded `nes-studio-project`/`.
 - `format_version` is an integer schema generation. Breaking structural/semantic changes increment it.
 - `minimum_reader_version` is the oldest reader schema that can safely interpret the package. A reader with schema version `R` accepts only when `minimum_reader_version <= R`; otherwise it reports an upgrade requirement before parsing the musical document.
 - `created_by` is diagnostic metadata and never selects runtime semantics.
-- If `format_version > R` but `minimum_reader_version <= R`, the package may be read only through an explicitly declared compatible path using fields known to that reader. Unknown core fields still fail. The reader never silently drops data and resaves; saving writes the reader's current format only after an explicit migration/upgrade confirmation.
+- A future reader may support an explicitly declared compatible path when
+  `format_version > R` but `minimum_reader_version <= R`; that path must reject
+  unknown core fields and must not silently drop data on resave. **No such
+  forward-compatible path is implemented by the current v2 reader:** any
+  `format_version > 2` is rejected (`FutureVersion`, or `UpgradeRequired` when
+  `minimum_reader_version > 2`). Adding a compatible path requires a separately
+  reviewed compatibility rule and fixture.
 
 ## 4. `project.json`
 
@@ -126,6 +136,11 @@ or, when imported from a preset:
 - Use string names for channels, regions, effect IDs, and enum variants.
 - Required structural fields have no defaults. Defaults are permitted only for optional fields explicitly known to the reader's supported schema.
 - Unknown core fields produce a load error. Forward-compatible third-party data belongs in `extensions`. Consequently, every new core field increments `format_version` and sets `minimum_reader_version` to at least the version that understands it; old readers reject it by version before unknown-field parsing.
+- This strict rule applies to nested object fields and to payload fields for
+  tagged enum variants, including unit variants. The implementation uses strict
+  deserialization for these forms; tests cover known forms, unknown nested
+  fields, and package-load rejection. Unknown keys inside the explicit
+  `extensions` maps remain opaque and are preserved.
 - Numeric range checks occur after deserialization through validated constructors. Serde accepting a `u8` does not make every value valid.
 - No floating-point values are required for canonical music timing. Display-only BPM can be derived; any future decimal uses a versioned string/fixed-point representation.
 
@@ -158,6 +173,22 @@ registry, and it does not claim that every historical v1 effect is semantically
 valid under current effect semantics. That semantic gap is a documented
 compatibility limitation; future normalization requires its own specification,
 mappings, tests, and architecture review.
+
+The migration changes no historical effect IDs or operands: it adds
+`preset_metadata: null` only where absent.
+
+**Accepted historical v1 limitation (owner decision ODR-06, 2026-12-06):**
+structural migration/load may succeed without guaranteeing that every historical
+effect is executable by the current Composer implementation. The genuine
+all-entity fixture passes structural integrity, but the current provisional
+effect registry reports `EFFECT-OPERAND`; `DomainSession::new` then returns that
+integrity diagnostic, including in Composer mode. The original effect content
+remains present and identifiable. The migration report does not promise effect
+execution, and successful package load does not imply editable-session
+construction. Semantic incompatibility is reported at effect validation/session
+initialization, not in the migration report or structural load warnings. No
+silent data loss, normalization, or validation bypass is allowed. Any future
+semantic compatibility path requires a separate specification and approval.
 
 ### Migration pipeline
 
@@ -261,9 +292,13 @@ preserves the entry and its checksum. If the manifest declares extension names,
 the entry is required and its key set must match those names; a names-only or
 mismatched package is rejected rather than silently normalized. An older reader
 that predates this entry may not preserve it on resave; current reader/writer
-round-trips are the supported guarantee. Import does not automatically merge preset extensions into
-the project instrument; that limitation is intentional until a reserved
-import-namespace policy exists.
+round-trips are the supported guarantee. Import does not automatically merge
+preset extensions into the project instrument; when they are present, the import
+result reports `PRESET-EXTENSIONS-NOT-IMPORTED`. This keeps the current
+limitation explicit until a reserved import-namespace policy exists. Direct
+Serde serialization of `PresetPackage` is not a lossless persistence path
+because `extensions` is Serde-skipped; the supported preservation guarantee is
+the package/store round-trip.
 
 A pulse/triangle/noise preset may be JSON-only inside its package. A DMC preset must either embed referenced sample assets or explicitly declare an unresolved external reference; strict import requires resolving it. Preset import allocates new project-local IDs while preserving names/tags and reports collisions. Import also remaps embedded asset paths under `assets/samples/<new-id>/` so a preset from another project cannot collide with an existing asset path.
 
@@ -286,7 +321,11 @@ Device names are hints, not stable hardware IDs. Missing devices do not invalida
 - DMC `.dmc` contains sample bytes only.
 - WAV is rendered audio only.
 
-Only `.chipcomposer` is guaranteed to reconstruct the full editable project without loss.
+`.chipcomposer` is the native persistence format intended to preserve the full
+Project document and required assets. This data-preservation guarantee does not
+mean that every migrated historical effect is executable by the current
+Composer implementation or that every structurally migrated file can initialize
+a `DomainSession`; see §5 for the accepted v1 limitation.
 
 ## 13. Required format tests
 

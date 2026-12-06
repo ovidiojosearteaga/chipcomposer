@@ -516,6 +516,13 @@ fn preset_import_preserves_extensions_in_the_package_only() {
         imported.extensions.is_empty(),
         "preset package extensions are preserved in the package, not silently merged into project instrument data"
     );
+    assert!(
+        result
+            .warnings
+            .iter()
+            .any(|diagnostic| diagnostic.rule_id.0 == "PRESET-EXTENSIONS-NOT-IMPORTED"),
+        "unimported preset extensions must be reported explicitly"
+    );
 }
 
 #[cfg(unix)]
@@ -554,7 +561,11 @@ fn file_preset_write_failure_preserves_the_previous_target() {
 #[test]
 fn file_preset_store_round_trips_metadata_and_assets() {
     let project = all_entities_project();
-    let preset = dmc_preset(&project);
+    let mut preset = dmc_preset(&project);
+    preset.extensions.insert(
+        "org.example.file-preset".to_owned(),
+        serde_json::json!({"origin": "file-store", "flags": [1, 2]}),
+    );
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("kick.chipinst");
 
@@ -568,6 +579,11 @@ fn file_preset_store_round_trips_metadata_and_assets() {
     assert_eq!(
         loaded.preset.metadata.description, "embedded DMC preset",
         "preset metadata survives the file-backed path"
+    );
+    assert_eq!(
+        loaded.preset.extensions.get("org.example.file-preset"),
+        preset.extensions.get("org.example.file-preset"),
+        "preset extensions survive the supported file package/store round-trip"
     );
     assert_eq!(
         store.asset("presets/kick/pal.dmc").map(<[u8]>::len),

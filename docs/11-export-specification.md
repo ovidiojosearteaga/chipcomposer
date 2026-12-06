@@ -43,7 +43,7 @@ The manifest always contains source format identity (`NesStudioProject { format_
 
 ## 2. Native project export
 
-Native `.chipcomposer` is the only lossless editable format. It uses `LosslessPersistence`: integrity errors block, but Strict Target-incompatible Composer values are preserved rather than rejected or lowered. It follows [Project Format](08-project-format.md), including JSON schema, binary source/converted samples, version/migrations and atomic save. “Export project package” may include presets/manifests but must not strip source assets, hardware parameters, or validation preferences/suppressions; a separate manifest can capture the current diagnostic report.
+Native `.chipcomposer` is the only lossless Project persistence format. It uses `LosslessPersistence`: integrity errors block, but Strict Target-incompatible Composer values are preserved rather than rejected or lowered. This data-preservation guarantee does not imply that every historical effect is executable by the current Composer implementation or that every migrated project initializes a `DomainSession`; see [Project Format](08-project-format.md) §5. It preserves the JSON document, binary source/converted samples, and version/migration data through atomic save. “Export project package” may include presets/manifests but must not strip source assets, hardware parameters, or validation preferences/suppressions; a separate manifest can capture the current diagnostic report.
 
 ## 3. WAV/audio export
 

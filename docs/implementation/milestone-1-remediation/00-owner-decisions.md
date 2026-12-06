@@ -2,7 +2,7 @@
 
 **Date recorded:** 2026-12-04
 **Recorded by:** ChipComposer Orchestrator
-**Status:** Owner decisions recorded. No contract freeze. No Phase 0 exit. Milestone 1 remains **NOT ACCEPTED**.
+**Current status (2026-12-06):** Record A approved for its exact inventory; Record B accepted; Milestone 1 **ACCEPTED**; Phase 0 **NOT EXITED**.
 
 > This record transcribes the project owner's approved directions for Milestone 1
 > remediation. It is not an acceptance record, an ADR approval, a freeze record, or
@@ -273,9 +273,10 @@ Before any freeze:
 - the Orchestrator must provide an exact freeze inventory;
 - the project owner must receive the proposed freeze record.
 
-Do not mark Milestone 1 ACCEPTED. Do not declare Phase 0 formally exited. Do not
-mark Phase 2 or Phase 3 contracts stable merely because implementation tests
-pass.
+At the time this original record was issued, do not mark Milestone 1 ACCEPTED
+or declare Phase 0 formally exited. The later explicit Record B acceptance is
+recorded in §8; Phase 0 remains not exited. Do not mark Phase 2 or Phase 3
+contracts stable merely because implementation tests pass.
 
 ## 6. Approved remediation workstreams
 
@@ -293,3 +294,104 @@ The owner authorized assessment and remediation of:
 
 Any new unresolved contract question must be returned to the project owner
 rather than inventing a rule.
+
+---
+
+## 7. Owner decision addendum — Milestone 1 closure (2026-12-06)
+
+**Recorded by:** Orchestrator from the explicit owner direction in the
+Milestone 1 Closure and Scoped Contract Freeze task.
+**Effect:** This addendum controls where earlier proposed inventories, follow-up
+reports, or provisional wording conflict with the decisions below. Historical
+reports remain unchanged evidence of their earlier status. It authorizes
+preparing the exact freeze and acceptance records; Record A and Record B still
+require separate explicit owner sign-off.
+
+### ODR-01 — Project JSON v2 freeze scope
+
+Freeze only the Project JSON Schema v2 representation and its documented
+compatibility behavior. Do not freeze the complete Rust public API. Keep the
+serialized Project JSON representation, Rust domain types/mutation API, package
+persistence, validation semantics, and runtime/compiler behavior as distinct
+boundaries. The exact JSON structures, fields, enum variants, required/optional
+properties, Serde behavior, and compatibility guarantees must be listed
+symbol-by-symbol in `12-project-json-v2-freeze-inventory.md`. No unrelated API or
+runtime behavior is included.
+
+### ODR-02 — Public fields and command coverage
+
+Existing public `Project` and entity fields may remain public; full
+privatization is deferred. Rust mutation/source compatibility remains
+provisional. The command API is not claimed to cover every possible Project
+mutation. Documentation shall describe existing accessors and the operations
+actually supported/tested, without broad redesign.
+
+### ODR-03 — Diagnostic boundary
+
+The only approved stable in-process diagnostic boundary is the six-field
+representation: `rule_id`, `severity`, `layer`, `stage`, `message`, and
+`location`. Diagnostic Serde, diagnostic wire schema, long-term `RuleId` value
+stability, warning-suppression persistence/behavior, unknown or removed rule
+handling, and future compiler diagnostic completeness remain provisional.
+
+### ODR-04 — Store asset transfer
+
+Generic asset-byte transfer is outside the Milestone 1 `ProjectStore` and
+`PresetStore` guarantees. Preserve verified project and preset package
+persistence behavior, but do not claim that generic store traits provide
+complete asset insertion or retrieval. Concrete asset operations remain
+provisional where applicable. The missing generic asset-exchange boundary is
+deferred. No new asset-store architecture is authorized absent a demonstrated
+correctness blocker and further owner approval.
+
+### ODR-05 — Preset extensions and direct Serde
+
+The supported preset-extension preservation guarantee is the documented
+package/store round-trip. Direct Serde serialization/deserialization of
+`PresetPackage` is not guaranteed to preserve extensions and shall not be
+advertised as a lossless persistence interface. Extensions must not be silently
+merged into the project or silently discarded during import; the current
+non-merge behavior must be explicit and reported.
+
+### ODR-06 — Historical v1 limitation
+
+Accept the documented historical v1 limitation provided the original historical
+information, including effect IDs and operands, remains identifiable and is not
+silently normalized or discarded. Structural migration may succeed without
+guaranteeing that every historical effect is executable by the current Composer
+implementation. Semantic incompatibility must be explicitly reported; the
+current fixture reports `EFFECT-OPERAND` during effect validation/session
+initialization. This is not full historical execution compatibility.
+
+### ODR-07 — Phase 0 and Milestone 1 status
+
+Phase 0 exit and Milestone 1 acceptance remain separate decisions. This closure
+task authorizes the technical baseline and contract work for Milestone 1; it
+does not authorize automatic Phase 0 exit or agent-declared Milestone 1
+acceptance. Record A (contract freeze) and Record B (Milestone 1 acceptance)
+remain separate owner approvals.
+
+---
+
+## 8. Owner sign-off — Record A and Record B (2026-12-06)
+
+**Recorded by:** Orchestrator from the explicit project-owner approval in this
+task.
+
+- **Record A — APPROVED.** Approval is limited strictly to the serialized
+  Project JSON v2 contract and guarantees explicitly stated in
+  `12-project-json-v2-freeze-inventory.md`. Its documented exclusions and
+  limitations remain in force; no additional API, validation, asset-transfer,
+  preset-Serde/import, historical editability, byte-identity, hardware, driver,
+  runtime, or licensing guarantee is approved.
+- **Record B — ACCEPTED.** Milestone 1 is accepted based on the evidence and
+  limitations documented in `13-milestone-1-acceptance-preparation.md`, within
+  its stated scope. This does not imply production readiness, external hardware
+  conformance, driver parity, GUI/MIDI completion, or deferred-work completion.
+- **Phase 0 — NOT EXITED.** Phase 0 exit criteria and pending owner decisions
+  remain separate open work.
+
+This sign-off records the two separate owner decisions and supersedes the
+pending approval status stated when ODR-07 and the closure packet were prepared.
+It does not expand either approved scope or modify earlier reports as historical
+evidence.

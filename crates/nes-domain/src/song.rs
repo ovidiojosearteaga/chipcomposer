@@ -1,6 +1,6 @@
 //! Songs, sections, arrangement, timing, and loops.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::ids::{PatternId, RowIndex, SectionId, SongId};
 use crate::project::Extensions;
@@ -65,8 +65,8 @@ pub struct SongTiming {
 }
 
 /// Music refresh selection.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum RefreshProfile {
     /// Region/driver standard refresh.
     Standard,
@@ -75,6 +75,25 @@ pub enum RefreshProfile {
         /// Period in microseconds.
         period_us: u32,
     },
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+enum RefreshProfileWire {
+    Standard {},
+    CustomRefresh { period_us: u32 },
+}
+
+impl<'de> Deserialize<'de> for RefreshProfile {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        Ok(match RefreshProfileWire::deserialize(deserializer)? {
+            RefreshProfileWire::Standard {} => Self::Standard,
+            RefreshProfileWire::CustomRefresh { period_us } => Self::CustomRefresh { period_us },
+        })
+    }
 }
 
 /// A song position in arrangement coordinates.
@@ -100,8 +119,8 @@ pub struct LoopPoint {
 }
 
 /// Loop scope. At coincident boundaries order beats section beats song.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum LoopScope {
     /// Whole-song loop.
     Song,
@@ -117,4 +136,25 @@ pub enum LoopScope {
         /// Order-row index.
         order: u32,
     },
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+enum LoopScopeWire {
+    Song {},
+    Section { section: SectionId },
+    Order { section: SectionId, order: u32 },
+}
+
+impl<'de> Deserialize<'de> for LoopScope {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        Ok(match LoopScopeWire::deserialize(deserializer)? {
+            LoopScopeWire::Song {} => Self::Song,
+            LoopScopeWire::Section { section } => Self::Section { section },
+            LoopScopeWire::Order { section, order } => Self::Order { section, order },
+        })
+    }
 }

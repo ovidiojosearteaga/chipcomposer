@@ -10,7 +10,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use nes_hardware::Channel;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::ids::{FieldId, InstrumentId, PatternId, PeriodIndex, SampleId, SectionId, SongId};
 use crate::instrument::{Instrument, InstrumentParameters, InstrumentSequences, LengthPolicy};
@@ -18,7 +18,12 @@ use crate::pattern::{NoteValue, Pattern, VolumeOperation};
 use crate::project::{Project, WarningSuppression};
 use crate::sample::DmcSample;
 
-/// Stable diagnostic rule identifier.
+/// Diagnostic rule identifier.
+///
+/// The JSON string representation is used by project suppressions. The
+/// long-term stability and lifecycle policy for individual rule values remains
+/// provisional; only the six-field in-process diagnostic core is approved as a
+/// stable boundary for Milestone 1.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct RuleId(pub String);
@@ -79,8 +84,8 @@ pub enum AnalysisStage {
 }
 
 /// Location of a diagnostic in the project.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 #[non_exhaustive]
 pub enum ProjectLocation {
     /// Song-level location.
@@ -144,22 +149,110 @@ pub enum ProjectLocation {
     Export,
 }
 
-/// Version of the stable diagnostic core documented for consumers.
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+enum ProjectLocationWire {
+    Song {
+        song: SongId,
+    },
+    Section {
+        song: SongId,
+        section: SectionId,
+    },
+    Cell {
+        song: SongId,
+        section: SectionId,
+        order: u32,
+        #[serde(with = "crate::serde_helpers::channel")]
+        channel: Channel,
+    },
+    PatternUse {
+        song: SongId,
+        section: SectionId,
+        order: u32,
+        #[serde(with = "crate::serde_helpers::channel")]
+        channel: Channel,
+        pattern: PatternId,
+    },
+    Event {
+        pattern: PatternId,
+        row: crate::ids::RowIndex,
+        field: FieldId,
+    },
+    Instrument {
+        instrument: InstrumentId,
+    },
+    Sample {
+        sample: SampleId,
+    },
+    Export {},
+}
+
+impl<'de> Deserialize<'de> for ProjectLocation {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        Ok(match ProjectLocationWire::deserialize(deserializer)? {
+            ProjectLocationWire::Song { song } => Self::Song { song },
+            ProjectLocationWire::Section { song, section } => Self::Section { song, section },
+            ProjectLocationWire::Cell {
+                song,
+                section,
+                order,
+                channel,
+            } => Self::Cell {
+                song,
+                section,
+                order,
+                channel,
+            },
+            ProjectLocationWire::PatternUse {
+                song,
+                section,
+                order,
+                channel,
+                pattern,
+            } => Self::PatternUse {
+                song,
+                section,
+                order,
+                channel,
+                pattern,
+            },
+            ProjectLocationWire::Event {
+                pattern,
+                row,
+                field,
+            } => Self::Event {
+                pattern,
+                row,
+                field,
+            },
+            ProjectLocationWire::Instrument { instrument } => Self::Instrument { instrument },
+            ProjectLocationWire::Sample { sample } => Self::Sample { sample },
+            ProjectLocationWire::Export {} => Self::Export,
+        })
+    }
+}
+
+/// Version marker for the approved in-process diagnostic core.
 ///
-/// This is an envelope version, not a project-format version. Diagnostics are
-/// not persisted in project or preset packages.
+/// This is not a serialized version field or wire-format guarantee. Diagnostics
+/// are not persisted in project or preset packages.
 pub const DIAGNOSTIC_SCHEMA_VERSION: u32 = 1;
 
 /// One deterministic diagnostic.
 ///
-/// **Stable core (schema version 1):** `rule_id`, `severity`, `layer`, `stage`,
+/// **Approved in-process core:** `rule_id`, `severity`, `layer`, `stage`,
 /// `message`, and `location`. Additional fields are provisional and may be
 /// added under `#[non_exhaustive]`; consumers must not treat them as frozen.
+/// The Serde implementation does not establish a diagnostic wire contract.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 #[non_exhaustive]
 pub struct Diagnostic {
-    /// Stable rule identifier.
+    /// Rule identifier; individual values and their long-term stability remain provisional.
     pub rule_id: RuleId,
     /// Severity.
     pub severity: Severity,
@@ -174,7 +267,7 @@ pub struct Diagnostic {
 }
 
 impl Diagnostic {
-    /// Current stable diagnostic envelope version.
+    /// In-process diagnostic core version marker; not serialized.
     pub const SCHEMA_VERSION: u32 = DIAGNOSTIC_SCHEMA_VERSION;
 
     /// Construct a diagnostic for adapters/compilers that share the domain
@@ -240,8 +333,8 @@ impl ValidationReport {
 }
 
 /// Scope of a warning suppression.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 #[non_exhaustive]
 pub enum SuppressionScope {
     /// One exact location.
@@ -259,6 +352,34 @@ pub enum SuppressionScope {
     Rule,
     /// The whole project.
     Project,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+enum SuppressionScopeWire {
+    ExactInstance {
+        location: ProjectLocation,
+    },
+    Channel {
+        #[serde(with = "crate::serde_helpers::channel")]
+        channel: Channel,
+    },
+    Rule {},
+    Project {},
+}
+
+impl<'de> Deserialize<'de> for SuppressionScope {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        Ok(match SuppressionScopeWire::deserialize(deserializer)? {
+            SuppressionScopeWire::ExactInstance { location } => Self::ExactInstance { location },
+            SuppressionScopeWire::Channel { channel } => Self::Channel { channel },
+            SuppressionScopeWire::Rule {} => Self::Rule,
+            SuppressionScopeWire::Project {} => Self::Project,
+        })
+    }
 }
 
 /// Maximum software rows per pattern/order row (a product limit, not APU fact).
@@ -1157,7 +1278,22 @@ fn validate_songs(
             );
         }
 
+        let mut loop_scopes = BTreeSet::new();
         for loop_point in &song.loops {
+            let scope_key = match &loop_point.scope {
+                crate::song::LoopScope::Song => (0, 0, 0),
+                crate::song::LoopScope::Section { section } => (1, section.0, 0),
+                crate::song::LoopScope::Order { section, order } => (2, section.0, *order),
+            };
+            if !loop_scopes.insert(scope_key) {
+                push(
+                    diagnostics,
+                    "DOMAIN-LOOP-SCOPE-DUPLICATE",
+                    Severity::Error,
+                    "song contains more than one loop for the same scope",
+                    Some(ProjectLocation::Song { song: song.id }),
+                );
+            }
             validate_loop_point(diagnostics, song, loop_point);
         }
     }

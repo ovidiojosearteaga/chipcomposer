@@ -1,10 +1,12 @@
 //! Persistence boundary shared by domain consumers and GUI/background jobs.
 //!
-//! [`ProjectStore`] is the intended headless persistence boundary for loading
-//! and saving native projects; its stable scope is proposed for owner review and
-//! is not frozen. The concrete [`crate::ProjectCodec`] remains provisional;
-//! memory and file stores are provided here. A future asset store can implement
-//! the same trait without changing the project document.
+//! [`ProjectStore`] is the headless package load/save boundary. Its methods
+//! operate on complete native packages, but the generic trait does not expose
+//! asset-byte insertion or retrieval; concrete stores currently own that
+//! provisional capability. The exact Project JSON v2 package behavior is
+//! reviewed separately from Rust API compatibility and remains subject to the
+//! owner's exact freeze record. The concrete [`crate::ProjectCodec`] is
+//! provisional.
 
 use std::path::PathBuf;
 
@@ -71,11 +73,12 @@ pub struct SaveReceipt {
     pub content_hash: [u8; 32],
 }
 
-/// Headless project load/save boundary.
+/// Headless project package load/save boundary.
 ///
 /// Implementations own their asset cache. Load is all-or-nothing: a failed load
 /// must not discard or replace previously loaded assets, and a failed save must
-/// not publish a partial target.
+/// not publish a partial target. This trait does not expose generic asset-byte
+/// insertion or retrieval; that capability is deferred for Milestone 1.
 pub trait ProjectStore {
     /// Load one complete package.
     fn load(&mut self, source: LoadSource) -> Result<LoadedProject, ProjectLoadError>;

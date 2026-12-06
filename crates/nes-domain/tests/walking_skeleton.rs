@@ -7,9 +7,9 @@ use nes_domain::{
     ExportConfiguration, HardwareProfile, Instrument, InstrumentId, InstrumentParameters,
     InstrumentSequences, LengthPolicy, MidiNote, NoiseInstrument, NoiseMode, NoiseVolumeMode,
     NoteEvent, NoteValue, OrderRow, Pattern, PatternId, PatternRow, PeriodIndex, Project,
-    ProjectCodec, ProjectId, ProjectLoadError, ProjectMetadata, ProjectSaveError, PulseInstrument,
-    PulseVolumeMode, RefreshProfile, RowIndex, SampleId, SamplePlacement, Section, SectionColor,
-    SectionId, Song, SongId, SongTiming, SourceAudioAsset, TriangleInstrument,
+    ProjectCodec, ProjectId, ProjectLoadError, ProjectMetadata, ProjectSaveError, ProjectStore,
+    PulseInstrument, PulseVolumeMode, RefreshProfile, RowIndex, SampleId, SamplePlacement, Section,
+    SectionColor, SectionId, Song, SongId, SongTiming, SourceAudioAsset, TriangleInstrument,
     TriangleRetriggerPolicy, ValidationPreferences, validate_integrity,
 };
 use nes_hardware::{Channel, Region};
@@ -461,6 +461,459 @@ fn unknown_core_fields_are_rejected_by_deserialization() {
 }
 
 #[test]
+fn omitted_v2_preset_metadata_is_accepted_but_canonical_output_emits_null() {
+    let (project, _) = fixture();
+    let mut value = serde_json::to_value(project).unwrap();
+    let instrument = value["instruments"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|instrument| instrument["preset_metadata"].is_null())
+        .unwrap();
+    instrument
+        .as_object_mut()
+        .unwrap()
+        .remove("preset_metadata");
+
+    let loaded: Project = serde_json::from_value(value).unwrap();
+    let canonical = serde_json::to_value(loaded).unwrap();
+    assert!(
+        canonical["instruments"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|instrument| instrument["preset_metadata"].is_null()),
+        "canonical v2 JSON emits preset_metadata as null when absent"
+    );
+}
+
+#[test]
+fn downmix_channel_uses_the_external_json_variant_form() {
+    let encoded = serde_json::to_value(DownmixMode::Channel(2)).unwrap();
+    assert_eq!(encoded, serde_json::json!({"channel": 2}));
+    assert_eq!(
+        serde_json::from_value::<DownmixMode>(encoded).unwrap(),
+        DownmixMode::Channel(2)
+    );
+}
+
+#[test]
+fn effect_operand_none_accepts_explicit_null_but_serializes_canonically_without_value() {
+    let input = serde_json::json!({"type": "none", "value": null});
+    let parsed = serde_json::from_value::<EffectOperand>(input).unwrap();
+    assert_eq!(parsed, EffectOperand::None);
+    assert_eq!(
+        serde_json::to_value(parsed).unwrap(),
+        serde_json::json!({"type": "none"})
+    );
+}
+
+#[test]
+fn omitted_optional_v2_fields_are_accepted_and_canonicalized_as_null() {
+    let (project, _) = fixture();
+    let mut value = serde_json::to_value(project).unwrap();
+    value["songs"][0]["sections"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("color");
+    let pattern_row = &mut value["patterns"][0]["rows"][0];
+    for field in ["note", "instrument", "volume"] {
+        pattern_row.as_object_mut().unwrap().remove(field);
+    }
+
+    let pulse = &mut value["instruments"][0]["parameters"]["instrument"];
+    pulse.as_object_mut().unwrap().remove("sweep");
+    pulse["length"].as_object_mut().unwrap().remove("index");
+    let sequences = value["instruments"][0]["sequences"]
+        .as_object_mut()
+        .unwrap();
+    sequences.remove("duty");
+    sequences.remove("arpeggio");
+    sequences.remove("pitch");
+    sequences.insert(
+        "volume".to_owned(),
+        serde_json::json!({
+            "steps": [1],
+            "loop_point": 0,
+            "release_point": 0,
+            "speed_ticks": 1
+        }),
+    );
+    value["instruments"][0]["sequences"]["volume"]
+        .as_object_mut()
+        .unwrap()
+        .remove("loop_point");
+    value["instruments"][0]["sequences"]["volume"]
+        .as_object_mut()
+        .unwrap()
+        .remove("release_point");
+
+    let dmc_instrument = value["instruments"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .find(|instrument| instrument["parameters"]["type"] == "dmc")
+        .unwrap();
+    dmc_instrument["parameters"]["instrument"]
+        .as_object_mut()
+        .unwrap()
+        .remove("initial_output");
+    value["samples"][0]["variants"][0]["conversion"]
+        .as_object_mut()
+        .unwrap()
+        .remove("trim_frames");
+
+    let loaded: Project = serde_json::from_value(value).unwrap();
+    let canonical = serde_json::to_value(loaded).unwrap();
+    assert!(canonical["songs"][0]["sections"][0]["color"].is_null());
+    assert!(canonical["patterns"][0]["rows"][0]["note"].is_null());
+    assert!(canonical["patterns"][0]["rows"][0]["instrument"].is_null());
+    assert!(canonical["patterns"][0]["rows"][0]["volume"].is_null());
+    assert!(canonical["instruments"][0]["parameters"]["instrument"]["sweep"].is_null());
+    assert!(canonical["instruments"][0]["parameters"]["instrument"]["length"]["index"].is_null());
+    assert!(canonical["instruments"][0]["sequences"]["duty"].is_null());
+    assert!(canonical["instruments"][0]["sequences"]["arpeggio"].is_null());
+    assert!(canonical["instruments"][0]["sequences"]["pitch"].is_null());
+    assert!(canonical["instruments"][0]["sequences"]["volume"]["loop_point"].is_null());
+    assert!(canonical["instruments"][0]["sequences"]["volume"]["release_point"].is_null());
+    assert!(canonical["samples"][0]["variants"][0]["conversion"]["trim_frames"].is_null());
+    assert!(
+        canonical["instruments"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|instrument| instrument["parameters"]["type"] == "dmc")
+            .unwrap()["parameters"]["instrument"]["initial_output"]
+            .is_null()
+    );
+}
+
+fn assert_tagged_variant_rejects_unknown_fields<T: serde::de::DeserializeOwned>(
+    mut value: serde_json::Value,
+) {
+    let known_form = value.to_string();
+    assert!(
+        serde_json::from_value::<T>(value.clone()).is_ok(),
+        "known tagged variant must deserialize: {value}"
+    );
+    value["unexpected_core_field"] = serde_json::json!(true);
+    assert!(
+        serde_json::from_value::<T>(value).is_err(),
+        "unknown tagged payload fields must be rejected: {known_form}"
+    );
+}
+
+#[test]
+fn tagged_enum_payloads_reject_unknown_core_fields_and_accept_known_forms() {
+    let instrument_parameters = serde_json::json!({
+        "type": "pulse",
+        "instrument": {
+            "duty": 2,
+            "volume_mode": { "type": "constant", "volume": 15 },
+            "sweep": null,
+            "length": { "halt": false, "index": 1 }
+        }
+    });
+    assert!(
+        serde_json::from_value::<InstrumentParameters>(instrument_parameters.clone()).is_ok(),
+        "canonical instrument parameters must deserialize"
+    );
+    let mut unknown_instrument_parameters = instrument_parameters;
+    unknown_instrument_parameters["unexpected"] = serde_json::json!(true);
+    assert!(
+        serde_json::from_value::<InstrumentParameters>(unknown_instrument_parameters).is_err(),
+        "internally tagged instrument payloads reject unknown fields"
+    );
+    let unknown_nested_instrument_parameters = serde_json::json!({
+        "type": "pulse",
+        "instrument": {
+            "duty": 2,
+            "volume_mode": {
+                "type": "constant",
+                "volume": 15,
+                "unexpected": true
+            },
+            "sweep": null,
+            "length": { "halt": false, "index": 1 }
+        }
+    });
+    assert!(
+        serde_json::from_value::<InstrumentParameters>(unknown_nested_instrument_parameters)
+            .is_err(),
+        "nested internally tagged volume payloads reject unknown fields"
+    );
+
+    let note_value = serde_json::json!({ "type": "chromatic", "midi": 60 });
+    assert!(
+        serde_json::from_value::<NoteValue>(note_value.clone()).is_ok(),
+        "canonical note values must deserialize"
+    );
+    let mut unknown_note_value = note_value;
+    unknown_note_value["unexpected"] = serde_json::json!(true);
+    assert!(
+        serde_json::from_value::<NoteValue>(unknown_note_value).is_err(),
+        "internally tagged note payloads reject unknown fields"
+    );
+
+    let loop_scope = serde_json::json!({ "type": "section", "section": 3 });
+    assert!(
+        serde_json::from_value::<nes_domain::LoopScope>(loop_scope.clone()).is_ok(),
+        "canonical loop scopes must deserialize"
+    );
+    let mut unknown_loop_scope = loop_scope;
+    unknown_loop_scope["unexpected"] = serde_json::json!(true);
+    assert!(
+        serde_json::from_value::<nes_domain::LoopScope>(unknown_loop_scope).is_err(),
+        "internally tagged loop payloads reject unknown fields"
+    );
+
+    let effect_operand = serde_json::json!({
+        "type": "pair",
+        "value": { "high": 1, "low": 2 }
+    });
+    assert!(
+        serde_json::from_value::<EffectOperand>(effect_operand.clone()).is_ok(),
+        "canonical adjacent-tagged effect operands must deserialize"
+    );
+    let mut unknown_effect_operand = effect_operand;
+    unknown_effect_operand["value"]["unexpected"] = serde_json::json!(true);
+    assert!(
+        serde_json::from_value::<EffectOperand>(unknown_effect_operand).is_err(),
+        "adjacently tagged structured effect payloads reject unknown fields"
+    );
+}
+
+#[test]
+fn all_project_tagged_enum_variants_reject_unknown_payload_fields() {
+    for value in [
+        serde_json::json!({"type": "pulse", "instrument": {
+            "duty": 1, "volume_mode": {"type": "constant", "volume": 8},
+            "sweep": null, "length": {"halt": false, "index": null}
+        }}),
+        serde_json::json!({"type": "triangle", "instrument": {
+            "linear_counter": 1, "control": false,
+            "length": {"halt": false, "index": null},
+            "retrigger": "restart_linear_counter"
+        }}),
+        serde_json::json!({"type": "noise", "instrument": {
+            "mode": "normal", "volume_mode": {"type": "driver_sequence"},
+            "length": {"halt": false, "index": null}
+        }}),
+        serde_json::json!({"type": "dmc", "instrument": {
+            "sample": 1, "looped": false, "initial_output": null
+        }}),
+    ] {
+        assert_tagged_variant_rejects_unknown_fields::<InstrumentParameters>(value);
+    }
+
+    for value in [
+        serde_json::json!({"type": "constant", "volume": 8}),
+        serde_json::json!({"type": "hardware_envelope", "settings": {
+            "period": 2, "looped": false, "start_on_note": true
+        }}),
+        serde_json::json!({"type": "driver_sequence"}),
+    ] {
+        assert_tagged_variant_rejects_unknown_fields::<PulseVolumeMode>(value.clone());
+        assert_tagged_variant_rejects_unknown_fields::<NoiseVolumeMode>(value);
+    }
+
+    for value in [
+        serde_json::json!({"type": "chromatic", "midi": 60}),
+        serde_json::json!({"type": "noise", "period": 3}),
+        serde_json::json!({"type": "dmc", "rate": 3}),
+        serde_json::json!({"type": "cut"}),
+        serde_json::json!({"type": "release"}),
+    ] {
+        assert_tagged_variant_rejects_unknown_fields::<NoteValue>(value);
+    }
+
+    for value in [
+        serde_json::json!({"type": "set", "value": 8}),
+        serde_json::json!({"type": "driver_offset", "offset": -1}),
+    ] {
+        assert_tagged_variant_rejects_unknown_fields::<nes_domain::VolumeOperation>(value);
+    }
+
+    for value in [
+        serde_json::json!({"type": "none"}),
+        serde_json::json!({"type": "byte", "value": 1}),
+        serde_json::json!({"type": "word", "value": 256}),
+        serde_json::json!({"type": "pair", "value": {"high": 1, "low": 2}}),
+        serde_json::json!({"type": "signed", "value": -1}),
+    ] {
+        assert_tagged_variant_rejects_unknown_fields::<EffectOperand>(value);
+    }
+
+    for value in [
+        serde_json::json!({"type": "standard"}),
+        serde_json::json!({"type": "custom_refresh", "period_us": 16667}),
+    ] {
+        assert_tagged_variant_rejects_unknown_fields::<RefreshProfile>(value);
+    }
+
+    for value in [
+        serde_json::json!({"type": "song"}),
+        serde_json::json!({"type": "section", "section": 3}),
+        serde_json::json!({"type": "order", "section": 3, "order": 1}),
+    ] {
+        assert_tagged_variant_rejects_unknown_fields::<nes_domain::LoopScope>(value);
+    }
+
+    for value in [
+        serde_json::json!({"type": "exact_instance", "location": {
+            "type": "song", "song": 2
+        }}),
+        serde_json::json!({"type": "channel", "channel": "pulse1"}),
+        serde_json::json!({"type": "rule"}),
+        serde_json::json!({"type": "project"}),
+    ] {
+        assert_tagged_variant_rejects_unknown_fields::<nes_domain::SuppressionScope>(value);
+    }
+
+    for value in [
+        serde_json::json!({"type": "song", "song": 2}),
+        serde_json::json!({"type": "section", "song": 2, "section": 3}),
+        serde_json::json!({
+            "type": "cell", "song": 2, "section": 3, "order": 1, "channel": "pulse1"
+        }),
+        serde_json::json!({
+            "type": "pattern_use", "song": 2, "section": 3, "order": 1,
+            "channel": "pulse1", "pattern": 4
+        }),
+        serde_json::json!({"type": "event", "pattern": 4, "row": 1, "field": "note"}),
+        serde_json::json!({"type": "instrument", "instrument": 5}),
+        serde_json::json!({"type": "sample", "sample": 6}),
+        serde_json::json!({"type": "export"}),
+    ] {
+        assert_tagged_variant_rejects_unknown_fields::<nes_domain::ProjectLocation>(value);
+    }
+}
+
+#[test]
+fn remaining_tagged_enum_payloads_reject_unknown_fields() {
+    let preset_sample_asset = serde_json::json!({
+        "type": "unresolved",
+        "preset_local_id": 7,
+        "name": "Kick"
+    });
+    assert!(
+        serde_json::from_value::<nes_domain::PresetSampleAsset>(preset_sample_asset.clone())
+            .is_ok(),
+        "canonical preset sample assets must deserialize"
+    );
+    let mut unknown_preset_sample_asset = preset_sample_asset;
+    unknown_preset_sample_asset["unexpected"] = serde_json::json!(true);
+    assert!(
+        serde_json::from_value::<nes_domain::PresetSampleAsset>(unknown_preset_sample_asset)
+            .is_err(),
+        "preset sample asset payloads reject unknown fields"
+    );
+
+    let suppression_scope = serde_json::json!({
+        "type": "channel",
+        "channel": "pulse1"
+    });
+    assert!(
+        serde_json::from_value::<nes_domain::SuppressionScope>(suppression_scope.clone()).is_ok(),
+        "canonical suppression scopes must deserialize"
+    );
+    let mut unknown_suppression_scope = suppression_scope;
+    unknown_suppression_scope["unexpected"] = serde_json::json!(true);
+    assert!(
+        serde_json::from_value::<nes_domain::SuppressionScope>(unknown_suppression_scope).is_err(),
+        "suppression scope payloads reject unknown fields"
+    );
+
+    let project_location = serde_json::json!({ "type": "song", "song": 2 });
+    assert!(
+        serde_json::from_value::<nes_domain::ProjectLocation>(project_location.clone()).is_ok(),
+        "canonical diagnostic locations must deserialize"
+    );
+    let mut unknown_project_location = project_location;
+    unknown_project_location["unexpected"] = serde_json::json!(true);
+    assert!(
+        serde_json::from_value::<nes_domain::ProjectLocation>(unknown_project_location).is_err(),
+        "diagnostic location payloads reject unknown fields"
+    );
+}
+
+#[test]
+fn nested_unknown_project_fields_fail_package_load_instead_of_being_resaved() {
+    let (project, codec) = fixture();
+    let encoded = codec.encode(&project).unwrap();
+    let mut store = nes_domain::MemoryProjectStore::new();
+    store
+        .insert_asset("assets/samples/20/source.dmc", vec![0x55; 17])
+        .unwrap();
+    store
+        .insert_asset("assets/samples/20/ntsc.dmc", vec![0xAA; 17])
+        .unwrap();
+    store
+        .load(nes_domain::LoadSource::Bytes(encoded.bytes.clone()))
+        .unwrap();
+    let cached_asset = store.asset("assets/samples/20/ntsc.dmc").unwrap().to_vec();
+
+    let original_package = encoded.bytes.clone();
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(original_package.clone())).unwrap();
+    let mut project_json = String::new();
+    let mut checksum_text = String::new();
+    {
+        use std::io::Read;
+        archive
+            .by_name("project.json")
+            .unwrap()
+            .read_to_string(&mut project_json)
+            .unwrap();
+        archive
+            .by_name("checksums.sha256")
+            .unwrap()
+            .read_to_string(&mut checksum_text)
+            .unwrap();
+    }
+
+    let mut project_value: serde_json::Value = serde_json::from_str(&project_json).unwrap();
+    project_value["instruments"][0]["parameters"]["instrument"]["volume_mode"] = serde_json::json!({
+        "type": "driver_sequence",
+        "unexpected_core_field": {"must_not_be_discarded": true}
+    });
+    let changed_project = serde_json::to_vec_pretty(&project_value).unwrap();
+    let changed_hash = hash_hex(&changed_project);
+    let updated_checksums = checksum_text
+        .lines()
+        .map(|line| {
+            if line.ends_with("  project.json") {
+                format!("{changed_hash}  project.json")
+            } else {
+                line.to_owned()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+        + "\n";
+
+    let replacements = BTreeMap::from([
+        ("project.json".to_owned(), changed_project),
+        (
+            "checksums.sha256".to_owned(),
+            updated_checksums.into_bytes(),
+        ),
+    ]);
+    let rebuilt = rewrite_package(&original_package, &replacements, &BTreeMap::new());
+    assert!(
+        matches!(
+            store.load(nes_domain::LoadSource::Bytes(rebuilt)),
+            Err(ProjectLoadError::Json(_))
+        ),
+        "unsupported nested core fields must fail package load"
+    );
+    assert_eq!(
+        store.asset("assets/samples/20/ntsc.dmc"),
+        Some(cached_asset.as_slice()),
+        "failed package loads must retain the previously loaded asset cache"
+    );
+}
+
+#[test]
 fn future_package_format_is_rejected() {
     let (project, codec) = fixture();
     let encoded = codec.encode(&project).unwrap();
@@ -656,6 +1109,129 @@ fn validation_rejects_invalid_loop_targets() {
     project.songs[0].loops[0].target.row = RowIndex(99);
     let report = validate_integrity(&project);
     assert!(has_error(&report, "DOMAIN-LOOP-ROW-MISSING"), "{report:?}");
+}
+
+#[test]
+fn validation_rejects_duplicate_loop_scopes_at_the_song() {
+    let (mut project, _) = fixture();
+    project.songs[0].loops = vec![
+        nes_domain::LoopPoint {
+            scope: nes_domain::LoopScope::Song,
+            target: nes_domain::SongPosition {
+                section: SectionId(3),
+                order: 0,
+                row: RowIndex(0),
+            },
+        },
+        nes_domain::LoopPoint {
+            scope: nes_domain::LoopScope::Song,
+            target: nes_domain::SongPosition {
+                section: SectionId(3),
+                order: 0,
+                row: RowIndex(1),
+            },
+        },
+    ];
+
+    let report = validate_integrity(&project);
+    let diagnostic = report
+        .errors()
+        .find(|diagnostic| diagnostic.rule_id.0 == "DOMAIN-LOOP-SCOPE-DUPLICATE")
+        .expect("duplicate loop scopes must be an integrity error");
+    assert_eq!(diagnostic.severity, nes_domain::Severity::Error);
+    assert_eq!(diagnostic.layer, nes_domain::RuleLayer::Integrity);
+    assert_eq!(diagnostic.stage, nes_domain::AnalysisStage::SchemaReference);
+    assert_eq!(
+        diagnostic.location,
+        Some(nes_domain::ProjectLocation::Song { song: SongId(2) })
+    );
+}
+
+#[test]
+fn validation_rejects_duplicate_section_and_order_loop_scopes() {
+    let duplicate_cases = [
+        (
+            nes_domain::LoopScope::Section {
+                section: SectionId(3),
+            },
+            nes_domain::LoopScope::Section {
+                section: SectionId(3),
+            },
+        ),
+        (
+            nes_domain::LoopScope::Order {
+                section: SectionId(3),
+                order: 0,
+            },
+            nes_domain::LoopScope::Order {
+                section: SectionId(3),
+                order: 0,
+            },
+        ),
+    ];
+
+    for (first_scope, second_scope) in duplicate_cases {
+        let (mut project, _) = fixture();
+        project.songs[0].loops = [first_scope, second_scope]
+            .into_iter()
+            .map(|scope| nes_domain::LoopPoint {
+                scope,
+                target: nes_domain::SongPosition {
+                    section: SectionId(3),
+                    order: 0,
+                    row: RowIndex(0),
+                },
+            })
+            .collect();
+        let report = validate_integrity(&project);
+        assert!(
+            has_error(&report, "DOMAIN-LOOP-SCOPE-DUPLICATE"),
+            "duplicate scope must be rejected: {report:?}"
+        );
+    }
+}
+
+#[test]
+fn validation_accepts_distinct_loop_scopes() {
+    let (mut project, _) = fixture();
+    project.songs[0].loops = vec![
+        nes_domain::LoopPoint {
+            scope: nes_domain::LoopScope::Song,
+            target: nes_domain::SongPosition {
+                section: SectionId(3),
+                order: 0,
+                row: RowIndex(0),
+            },
+        },
+        nes_domain::LoopPoint {
+            scope: nes_domain::LoopScope::Section {
+                section: SectionId(3),
+            },
+            target: nes_domain::SongPosition {
+                section: SectionId(3),
+                order: 0,
+                row: RowIndex(1),
+            },
+        },
+        nes_domain::LoopPoint {
+            scope: nes_domain::LoopScope::Order {
+                section: SectionId(3),
+                order: 0,
+            },
+            target: nes_domain::SongPosition {
+                section: SectionId(3),
+                order: 0,
+                row: RowIndex(2),
+            },
+        },
+    ];
+
+    let report = validate_integrity(&project);
+    assert!(report.is_valid(), "{report:?}");
+    assert!(
+        !has_error(&report, "DOMAIN-LOOP-SCOPE-DUPLICATE"),
+        "{report:?}"
+    );
 }
 
 #[test]

@@ -33,7 +33,7 @@ Phase numbers denote integration order, not a prohibition on parallel research/p
 
 ### Contract ratification sequence (owner decision 2026-12-04)
 
-The Phase 0 contract tasks below and the Phase 1 public API/schema freeze are
+The Phase 0 technical-baseline tasks and the later scoped schema freeze are
 staged requirements, not alternative readings:
 
 1. **Phase 0 technical baseline.** Establish the technical baseline for the
@@ -42,16 +42,19 @@ staged requirements, not alternative readings:
    baseline.
 2. **Consistency review.** Check that baseline against the implementation,
    fixtures, consumer needs, and the separate provisional-contract list.
-3. **Phase 1 ratification.** Ratify the approved scoped public API and schema
-   scope, including the exact included/excluded symbols and compatibility rules.
+3. **Phase 1 ratification.** Ratify the exact approved contract scope and
+   compatibility rules. For this Milestone 1 closure, the owner-authorized scope
+   is Project JSON Schema v2 only; the complete Rust public API is excluded.
 4. **Freeze record.** Only after owner approval, Rust Architect review, and
    independent QA evidence may the approved contracts be marked frozen.
 5. **Phase 0 exit.** Phase 0 exit and formal baseline acceptance remain separate
    owner decisions. No implementation report or passing test grants them.
 
-The current workspace is a pre-gate prototype at project format v2. The
-2026-12-04 owner decision authorizes remediation against this prototype but does
-**not** grant the staged freeze or Phase 0 exit. See
+The current workspace is a pre-gate prototype at project format v2. The owner
+approved Record A on 2026-12-06, freezing only the Project JSON Schema v2 contract
+and guarantees in its exact inventory. Record B separately accepts Milestone 1.
+Phase 0 remains **NOT EXITED**; its exit criteria and pending owner decisions
+remain separate. See
 `docs/implementation/milestone-1-remediation/00-owner-decisions.md`.
 
 ## 2. Phase 0 — Research and architecture
@@ -93,12 +96,17 @@ Approved ADRs and public contracts; GUI and APU spike reports; a pinned FamiStud
 - Golden all-entity project round-trip and migrations pass.
 - Strict/Composer transaction behavior and undo/redo/property tests pass.
 - No dependency on `nes-apu`, engine, CPAL, midir or GUI.
-- Public API and JSON schema are frozen for Phase 3 consumers; changes require contract review.
+- Project JSON Schema v2 and its documented compatibility behavior are frozen
+  for Phase 3 consumers within the exact owner-approved inventory.
+  Complete Rust public API/source compatibility and complete mutation-command
+  coverage are explicitly excluded and remain provisional; serialized schema
+  changes still require format-version/migration review.
 
-> **Current status (2026-12-04):** the public API and JSON schema are **not
-> frozen**. The owner approved a scoped-freeze process and remediation against
-> the current pre-gate prototype. The exact proposed inventory remains subject to
-> owner approval. Milestone 1 remains **NOT ACCEPTED**.
+> **Current status (2026-12-06):** Record A is **APPROVED** for the exact
+> Project JSON v2 inventory; the complete Rust API/source compatibility and
+> complete mutation-command coverage remain provisional. Record B is **ACCEPTED**;
+> Milestone 1 is accepted within its stated scope and limitations. Phase 0 is
+> **NOT EXITED** and remains a separate owner decision.
 
 ## 4. Phase 2 — NES Audio Core
 

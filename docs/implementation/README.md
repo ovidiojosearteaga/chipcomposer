@@ -16,7 +16,8 @@ not a substitute for the numbered specifications or ADRs.
 | Phase 2A: DMC, nonlinear mixer, and integer PCM | **Complete for the declared prototype APU scope** (pre-gate) | [phase-2a-dmc-mixer-pcm.md](phase-2a-dmc-mixer-pcm.md) |
 | Phase 2B: Headless engine and CPAL adapter | **Complete for the declared prototype scope** (pre-gate) | [phase-2b-headless-engine-audio-output.md](phase-2b-headless-engine-audio-output.md) |
 | Phase 3: Domain→engine compiler, macros, loops, checkpoint, mock/CPAL controllers, consumer workflow | **Prototype integration complete; Mandatory Milestone 3 not fully met** | [phase-3-domain-engine-integration.md](phase-3-domain-engine-integration.md) |
-| Phase 1F: Owner-decision remediation (Strict Target static hardware, historical v1 golden, typed package errors, preset extensions, API/status reconciliation) | **Implementation and independent QA complete (D-1 rechecked); owner freeze review pending; no freeze; M1 NOT ACCEPTED** | [phase-1f-owner-decision-remediation.md](phase-1f-owner-decision-remediation.md) |
+| Phase 1F: Owner-decision remediation (Strict Target static hardware, historical v1 golden, typed package errors, preset extensions, API/status reconciliation) | **Prior remediation record; later Milestone 1 closure and scoped Record A approval are recorded below** | [phase-1f-owner-decision-remediation.md](phase-1f-owner-decision-remediation.md) |
+| Milestone 1 closure: Project JSON v2 scope, exact inventory, package/store boundaries | **Record A APPROVED; Record B/Milestone 1 ACCEPTED within stated scope; Phase 0 NOT EXITED** | [closure packet](milestone-1-remediation/13-milestone-1-acceptance-preparation.md) |
 
 The initial foundation is complete as a headless prototype: the workspace builds,
 the domain round-trips a five-channel project through the native package, the
@@ -96,9 +97,9 @@ exit approval.
 | Driver profile | `DriverProfile` is an injected, minimal, provisional capability description. No FamiStudio profile is approved. |
 | Command surface | Core song/section/order/pattern/sample commands and preset import are implemented. Section/order reordering, advanced selection/paste operations, and broader metadata editing remain deferred. |
 | Migration chain | Format v1→v2 is implemented and fixture-tested. Preset format v1 is the first preset schema and has no historical migration yet. |
-| Project-format freeze | Do **not** freeze v2 yet. The all-entity fixture is a regression artifact, not schema approval. Phase 1D reviewed the surface and did not grant a freeze. |
+| Project-format freeze | Record A approved the Project JSON Schema v2-only inventory; complete Rust API/source compatibility remains provisional. The all-entity fixture was regression evidence, not itself owner approval. |
 | Phase 1D verdict | Full API/format freeze is **NOT READY**. A scoped freeze is conditional on the owner decisions listed in the Phase 1D report. |
-| Phase 1E remediation | Canonical `preset_metadata: null`, non-exhaustive growth policy, effect-registry transaction validation, preset asset-path remapping, JSON/entity limits, expanded tests, CI, and `cargo deny` are implemented. The freeze remains **NOT granted**. |
+| Phase 1E remediation | Canonical `preset_metadata: null`, non-exhaustive growth policy, effect-registry transaction validation, preset asset-path remapping, JSON/entity limits, expanded tests, CI, and `cargo deny` were implemented. At that stage, the freeze was **NOT granted**; Record A subsequently approved the narrower Project JSON v2 inventory. |
 | CI/dependency gate | `.github/workflows/ci.yml` and a provisional `deny.toml` exist. A prior local `cargo deny check` passed, but `cargo-deny` is not installed in the current remediation environment, so the current tree has not been rechecked; the project license itself remains undecided. |
 | APU noise/frame counter | Noise LFSR/modes/tables and the automatic `$4017` frame counter are implemented as a pre-gate trace/fallback path. Initial LFSR=1 and the 3/4-cycle write delay are labeled deterministic skeleton policies. |
 | Engine/audio output | `nes-engine` provides a manual immutable timeline, bounded transport commands, offline/RT contexts, and block-invariant rendering. `nes-audio-output` is the isolated CPAL 0.18.2 adapter. Domain song compilation and checkpoints are present; real-device recovery and latency evidence remain future work. |
@@ -130,17 +131,33 @@ Milestone 1 acceptance. The full record is
 | Strict Target static hardware | Timer representability, pulse low-timer warning, DMC active-region variant, and DMC wrap checks implemented; ambiguous rules deferred. |
 | Historical v1 evidence | Genuine v1 fixture recovered from `d610a9b`; canonical v2 golden verified; historical effect semantics not normalized. |
 
+## Owner closure decisions (2026-12-06)
+
+The current scope is recorded in the addendum to
+`milestone-1-remediation/00-owner-decisions.md`. The previous owner directions
+and follow-up reports remain historical records; the closure addendum controls
+where their provisional broad-freeze language conflicts.
+
+| Boundary | Current direction |
+|---|---|
+| Project format | Project JSON Schema v2 plus documented compatibility only; Record A approved the exact symbol inventory at `milestone-1-remediation/12-project-json-v2-freeze-inventory.md`. |
+| Rust domain API | Public fields may remain; API/source compatibility and complete command coverage remain provisional. Document actual supported operations only. |
+| Diagnostics | Six-field in-process core only; Serde/wire form, RuleId values, suppression behavior/persistence, and compiler completeness remain provisional. |
+| Stores/assets | Preserve verified package/store behavior; no generic asset-byte insertion/retrieval guarantee. The missing exchange boundary is deferred. |
+| Preset extensions | Package/store round-trip only; direct `PresetPackage` Serde is not lossless. Import does not merge extensions and now reports when it does not carry them into the project. |
+| Historical v1 | Structural migration preserves original data and can still fail current effect/session semantics with `EFFECT-OPERAND`; no normalization or full execution-compatibility claim. |
+| Governance | Phase 0 exit and Milestone 1 acceptance are separate owner decisions. Record B accepted Milestone 1; Phase 0 remains **NOT EXITED**. |
+| Independent verification | Focused QA passed with one ODR-06 documentation correction rechecked; see `milestone-1-remediation/15-independent-qa-closure-review.md`. Owner approval/acceptance are recorded in Records A and B. |
+
 ## Remaining approval gates
 
 1. Phase 0 exit approval and formal baseline authorization.
 2. ADR-006 production APU selection (TetaNES reuse, fresh Rust, or another path).
-3. Project-format v2 scoped-freeze approval after Architect/QA review; the v1→v2 migration and genuine historical golden are implemented but do not authorize the freeze. See `docs/implementation/milestone-1-remediation/02-proposed-freeze-inventory.md`.
-4. Driver-profile/ABI approval and FamiStudio source/binary/license decisions.
-5. Dependency/license/advisory acceptance before baseline or release.
-6. External APU trace/ROM conformance before any hardware-accuracy claim.
-7. Project-owner approval of shared ADRs/contracts where the documents still mark them proposed or provisional.
-8. Preset/effect registry schema freeze and final effect-ID/driver-mapping review.
-9. Phase 1 scoped-freeze inventory review and owner approval; Phase 0 exit remains separate.
+3. Driver-profile/ABI approval and FamiStudio source/binary/license decisions.
+4. Dependency/license/advisory acceptance before baseline or release.
+5. External APU trace/ROM conformance before any hardware-accuracy claim.
+6. Project-owner approval of shared ADRs/contracts where the documents still mark them proposed or provisional.
+7. Preset/effect registry schema freeze and final effect-ID/driver-mapping review.
 
 ## Next milestone
 
@@ -150,5 +167,6 @@ evidence, and a direct-vs-target-driver fixture corpus before Mandatory
 Milestone 3 can be claimed. Checkpoint/replay seek and the mock/CPAL playback
 controllers exist as pre-gate prototype surfaces.
 
-The Phase 1 freeze decisions and external APU conformance gates remain open.
+The Project JSON v2 freeze is approved within Record A's exact scope; external
+APU conformance and other listed gates remain open.
 Phase 2 is a declared prototype scope, not a production accuracy claim.

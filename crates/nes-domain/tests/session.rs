@@ -582,6 +582,79 @@ fn delete_order_row_rejects_a_loop_target() {
 }
 
 #[test]
+fn duplicate_song_loop_scopes_reject_transaction_without_changing_history() {
+    let mut session = composer_session();
+
+    // Keep both undo and redo history populated so rejection proves neither
+    // history stack is changed by the failed transaction.
+    session
+        .apply(DomainCommand::SetNote {
+            pattern: PatternId(4),
+            row: RowIndex(1),
+            note: Some(chromatic(61)),
+        })
+        .unwrap();
+    session
+        .apply(DomainCommand::SetNote {
+            pattern: PatternId(4),
+            row: RowIndex(2),
+            note: Some(chromatic(62)),
+        })
+        .unwrap();
+    session.undo().unwrap();
+    assert!(session.can_undo());
+    assert!(session.can_redo());
+
+    let before_project = session.project().clone();
+    let before_revision = session.revision();
+    let before_undo_len = session.undo_len();
+    let before_redo_len = session.redo_len();
+    let duplicated_scope = nes_domain::LoopScope::Song;
+    let loops = vec![
+        nes_domain::LoopPoint {
+            scope: duplicated_scope.clone(),
+            target: nes_domain::SongPosition {
+                section: nes_domain::SectionId(3),
+                order: 0,
+                row: RowIndex(0),
+            },
+        },
+        nes_domain::LoopPoint {
+            scope: duplicated_scope,
+            target: nes_domain::SongPosition {
+                section: nes_domain::SectionId(3),
+                order: 0,
+                row: RowIndex(1),
+            },
+        },
+    ];
+
+    let error = match session.apply(DomainCommand::SetSongLoops {
+        song: nes_domain::SongId(2),
+        loops,
+    }) {
+        Err(error) => error,
+        Ok(_) => panic!("duplicate loop scopes must reject the transaction"),
+    };
+    match error {
+        DomainError::Integrity { report } => assert!(
+            report
+                .errors()
+                .any(|diagnostic| diagnostic.rule_id.0 == "DOMAIN-LOOP-SCOPE-DUPLICATE"),
+            "expected the duplicate-loop-scope integrity diagnostic: {report:?}"
+        ),
+        other => panic!("expected an integrity rejection, got {other:?}"),
+    }
+
+    assert_eq!(session.project(), &before_project);
+    assert_eq!(session.revision(), before_revision);
+    assert_eq!(session.undo_len(), before_undo_len);
+    assert_eq!(session.redo_len(), before_redo_len);
+    assert!(session.can_undo());
+    assert!(session.can_redo());
+}
+
+#[test]
 fn sample_import_allocates_a_new_id_and_delete_is_guarded() {
     let mut session = composer_session();
     let mut sample = session.project().samples[0].clone();

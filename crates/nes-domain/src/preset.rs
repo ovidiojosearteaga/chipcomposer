@@ -2,7 +2,9 @@
 //!
 //! A preset is an independent, versioned `.chipinst` package. Import into a
 //! project is a deterministic operation that allocates new project-local IDs and
-//! remaps embedded or explicitly resolved DMC sample references.
+//! remaps embedded or explicitly resolved DMC sample references. The generic
+//! [`PresetStore`] exposes package load/save but not generic asset-byte transfer;
+//! concrete asset operations remain provisional.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -43,14 +45,15 @@ pub struct PresetPackage {
     /// Opaque namespaced third-party preset data. Carried in the optional
     /// `extensions.json` package entry, not in `instrument.json`, so the preset
     /// document schema does not change. Preserved on supported package
-    /// load/save round-trips; import does not auto-merge it into the project.
+    /// load/save round-trips; import does not merge it into the project and
+    /// reports that omission in its warnings.
     #[serde(skip)]
     pub extensions: Extensions,
 }
 
 /// Sample material carried by a preset.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 #[non_exhaustive]
 pub enum PresetSampleAsset {
     /// Fully embedded sample metadata and package assets.
@@ -105,7 +108,11 @@ pub struct LoadedPreset {
     pub warnings: Vec<Diagnostic>,
 }
 
-/// Preset load/save boundary.
+/// Preset package load/save boundary.
+///
+/// The generic trait does not expose asset-byte insertion or retrieval. That
+/// transfer capability is deferred for Milestone 1; current asset operations
+/// belong to concrete stores/codecs.
 pub trait PresetStore {
     /// Load one complete preset package.
     fn load(&mut self, source: LoadSource) -> Result<LoadedPreset, PresetError>;
@@ -350,7 +357,8 @@ pub fn import_preset_into(
     if !report.is_valid() {
         return Err(PresetError::InvalidPreset { report });
     }
-    let warnings = report.warnings().cloned().collect();
+    let mut warnings = report.warnings().cloned().collect::<Vec<_>>();
+    let unimported_extensions = preset.extensions.keys().cloned().collect::<Vec<_>>();
 
     let mut sample_id_map = BTreeMap::new();
     let mut asset_path_map = Vec::new();
@@ -429,6 +437,22 @@ pub fn import_preset_into(
         sequences: preset.sequences,
         extensions: BTreeMap::new(),
     });
+
+    if !unimported_extensions.is_empty() {
+        warnings.push(Diagnostic {
+            rule_id: RuleId::new("PRESET-EXTENSIONS-NOT-IMPORTED"),
+            severity: Severity::Warning,
+            layer: RuleLayer::ProductPolicy,
+            stage: AnalysisStage::SchemaReference,
+            message: format!(
+                "preset extensions were not imported: {}",
+                unimported_extensions.join(", ")
+            ),
+            location: Some(crate::validation::ProjectLocation::Instrument {
+                instrument: instrument_id,
+            }),
+        });
+    }
 
     Ok(PresetImportResult {
         instrument: instrument_id,

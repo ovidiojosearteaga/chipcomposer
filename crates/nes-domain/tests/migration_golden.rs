@@ -16,10 +16,12 @@ mod common;
 use std::collections::BTreeMap;
 
 use common::fixture_assets;
+use nes_domain::driver::StaticDriverProvider;
 use nes_domain::{
-    EffectRegistry, LoadSource, MemoryProjectStore, MigrationReport, Project, ProjectStore,
-    SaveTarget, validate_integrity,
+    CompositionMode, DomainError, DomainSession, EffectRegistry, LoadSource, MemoryProjectStore,
+    MigrationReport, Project, ProjectStore, SaveTarget, validate_integrity,
 };
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 
 const HISTORICAL_V1: &str = include_str!("fixtures/all_entities_v1.json");
@@ -93,6 +95,23 @@ fn historical_v1_fixture_migrates_to_canonical_v2_and_resaves_deterministically(
 
     let expected: Project = serde_json::from_str(MIGRATED_V2).expect("migrated v2 golden");
     assert_eq!(loaded.project, expected);
+    let mut expected_preservation: Value =
+        serde_json::from_str(HISTORICAL_V1).expect("historical v1 JSON");
+    for instrument in expected_preservation["instruments"]
+        .as_array_mut()
+        .expect("historical instruments")
+    {
+        instrument
+            .as_object_mut()
+            .expect("historical instrument object")
+            .entry("preset_metadata")
+            .or_insert(Value::Null);
+    }
+    let expected_golden: Value = serde_json::from_str(MIGRATED_V2).expect("migrated v2 JSON");
+    assert_eq!(
+        expected_preservation, expected_golden,
+        "the historical information is unchanged except for the v1→v2 metadata field"
+    );
     assert_eq!(
         serde_json::to_string_pretty(&loaded.project).unwrap(),
         MIGRATED_V2,
@@ -146,6 +165,12 @@ fn historical_v1_effect_semantics_are_documented_as_limited_not_normalized() {
         .load(LoadSource::Bytes(historical_v1_package()))
         .expect("genuine historical v1 package must load");
 
+    assert_eq!(loaded.project.validation.mode, CompositionMode::Composer);
+    assert!(
+        validate_integrity(&loaded.project).is_valid(),
+        "the historical migration result remains structurally valid"
+    );
+
     let effects = EffectRegistry::with_provisional_builtins().validate(&loaded.project);
     assert!(
         !effects.is_valid(),
@@ -157,4 +182,20 @@ fn historical_v1_effect_semantics_are_documented_as_limited_not_normalized() {
             .any(|diagnostic| diagnostic.rule_id.0 == "EFFECT-OPERAND"),
         "the documented limitation is the old effect operand encoding: {effects:?}"
     );
+
+    let session_error = match DomainSession::new(loaded.project, StaticDriverProvider::new()) {
+        Err(error) => error,
+        Ok(_) => panic!(
+            "Composer-mode session initialization must report the historical effect operand mismatch"
+        ),
+    };
+    match session_error {
+        DomainError::Integrity { report } => assert!(
+            report
+                .errors()
+                .any(|diagnostic| diagnostic.rule_id.0 == "EFFECT-OPERAND"),
+            "session initialization must reject the historical operand mismatch: {report:?}"
+        ),
+        other => panic!("expected effect integrity failure, got {other:?}"),
+    }
 }

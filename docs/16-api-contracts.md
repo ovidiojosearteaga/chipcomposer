@@ -1,6 +1,8 @@
 # Public API and Data Contracts
 
-**Status:** proposed contracts for parallel implementation  
+**Status:** proposed Rust contracts for parallel implementation. Project JSON
+Schema v2 has a separate owner-authorized freeze scope; this document does not
+freeze the complete Rust public API.
 **Language:** Rust. Snippets define responsibilities and semantics, not final code. Contract changes require updating this document and an ADR; parallel agents must not fork these interfaces locally.
 
 ## 1. Contract principles
@@ -11,7 +13,13 @@
 - Real-time entry points are explicitly marked and have allocation/complexity guarantees.
 - Offline functions receive all inputs explicitly; no global project, clock, or device singleton.
 - Semantic versions apply to public Rust APIs during development; project format and driver ABI versions are separate.
-- Public entity fields are a serialization/read surface for the pre-freeze prototype; mutations go through `ProjectSession` commands. Types with cross-field or reference invariants are classified for accessor/encapsulation migration before any stable freeze (owner decision OD-04). Public mutable fields are not a supported mutation API.
+- Public `Project` and entity fields remain public and the Rust API/source
+  compatibility policy is provisional (owner decision ODR-02, 2026-12-06).
+  `ProjectSession` commands provide validated transactions only for their
+  implemented operations; they do not cover every possible mutation. Direct
+  field mutation remains possible but is outside transaction, revision,
+  validation, and history guarantees. None of these Rust API details is frozen
+  by the Project JSON Schema v2 decision.
 - Public command/change/error enums expected to grow are `#[non_exhaustive]`; consumers must include wildcard handling.
 
 ### Public field classification (owner decision OD-04, 2026-12-04)
@@ -20,16 +28,28 @@ The pre-freeze prototype classifies public types as follows:
 
 | Category | Current treatment | Status |
 |---|---|---|
-| `Project` aggregate | Public fields remain for serialization/diagnostic construction; read accessors (`id()`, `metadata()`, `songs()`, `patterns()`, `instruments()`, `samples()`, `export()`, `validation()`, `extensions()`, `next_id()`) are available. Supported mutation is through `ProjectSession` commands. Field privatization is a freeze prerequisite, not completed in this remediation. | **Provisional** |
-| Invariant-bearing config | `NoteRange` has private fields and a fallible `new` that rejects an inverted range. | Implemented, proposed-stable shape |
-| Growth-sensitive config | `DriverProfile`, `DriverLimits`, and `EffectSpec` are `#[non_exhaustive]` with constructors. Content/semantics remain provisional. | Implemented, provisional content |
+| `Project` aggregate | Public fields remain. Read accessors (`id()`, `metadata()`, `hardware()`, `songs()`, `patterns()`, `instruments()`, `samples()`, `export()`, `validation()`, `extensions()`, `next_id()`) are available. Commands provide the supported transactional operations they implement, not complete mutation coverage. Field privatization is deferred. | **Provisional Rust API; JSON shape reviewed separately** |
+| Invariant-bearing config | `NoteRange` currently has private fields and a fallible `new` that rejects an inverted range. | Implemented; Rust API provisional |
+| Growth-sensitive config | `DriverProfile`, `DriverLimits`, and `EffectSpec` currently use `#[non_exhaustive]` with constructors. Content/semantics remain provisional. | Rust API and content provisional |
 | Plain serialized records | `ProjectMetadata`, `HardwareProfile`, `Song`, `Section`, `Pattern`, `Instrument`, sample records, and similar structs keep public fields as serialization/read data. | Provisional read surface |
 | IDs/indexes | Transparent tuple newtypes keep public `.0` for diagnostic construction; range validity is checked by validation, not by the constructor. | Provisional read surface |
 | Enums | Struct-variant payload fields are inherently public; `validate_integrity` enforces semantic constraints. Growth uses `#[non_exhaustive]` where present. | Provisional |
 | Services/state holders | `ProjectCodec`, `PresetCodec`, stores, providers, and registries keep private fields; stability is governed by OD-06/OD-08. | Provisional boundary |
 
-This classification does not freeze any field. The exact proposed freeze
-inventory is a separate owner-review artifact.
+This classification does not freeze any Rust field, method signature, command
+set, constructor, or source-compatibility behavior. The exact Project JSON v2
+wire inventory is a separate artifact.
+
+### Owner-directed Project JSON v2 scope
+
+The 2026-12-06 owner decision authorizes freezing the serialized Project JSON v2
+representation and documented v1-to-v2 compatibility behavior only, after
+approval of the exact inventory in
+`docs/implementation/milestone-1-remediation/12-project-json-v2-freeze-inventory.md`.
+It does not freeze this document's complete Rust API, public-field mutation,
+command coverage, package codec implementation, validation-rule semantics,
+compiler/runtime behavior, or driver contracts. The JSON wire representation
+must remain compatible even if Rust types or their APIs later change.
 
 ## 2. Hardware contract (`nes-hardware`)
 
@@ -134,6 +154,29 @@ engine-owned.
 - Undo/redo uses the same validation/integrity path and cannot produce dangling IDs.
 - `DomainSession::new` validates the initial state. In Strict Target an invalid initial state returns `StrictTarget`/`DriverUnavailable`; in Composer it may compute hardware/driver diagnostics but the constructor returns only the session, so those initial diagnostics are not surfaced. Consumers should use transaction `ChangeSet.diagnostics` for Composer diagnostics.
 
+### Implemented command coverage (provisional Rust API)
+
+The current `DomainCommand` variants support:
+
+- pattern row note, instrument, volume, and effect edits; pattern create,
+  duplicate, rename, resize, and guarded delete;
+- song create, rename, guarded delete; section create, rename, guarded delete;
+  order-row create, delete, pattern-cell and row-count changes;
+- song timing and loop replacement; sample import/delete; instrument name,
+  tags, preset metadata, parameter, and sequence updates;
+- composition-mode and driver changes; atomic command batches.
+
+`InstrumentChange` currently supports `Name`, `Tags`, `PresetMetadata`,
+`Parameters`, and `Sequences`. Tests exercise representative transaction,
+validation, undo/redo, batch atomicity, preset-import, and failure-rollback
+paths. This is a description of implemented operations, not complete coverage of
+every possible `Project` mutation. There are no current commands for general
+project metadata, hardware, project/song/instrument extensions, section/order
+reordering, or every validation preference/suppression edit. Public-field edits
+remain possible but do not pass through `ProjectSession` guarantees. The
+command/session API remains provisional and is not included in the JSON schema
+freeze.
+
 ### Diagnostic envelope
 
 ```rust
@@ -144,14 +187,18 @@ impl Diagnostic {
 }
 ```
 
-**Owner decision OD-07 (2026-12-04):** the stable diagnostic core is
-`rule_id`, `severity`, `layer`, `stage`, `message`, and `location`. These are the
-only guaranteed fields for schema version 1. `rule_version`, related
-locations/layers, observed/expected values, source references, remediation, loss
-behavior, target identity, and full suppression metadata remain provisional and
-are not implemented by this remediation. `Diagnostic` is `#[non_exhaustive]`, so
-additive fields remain possible. Diagnostics are not persisted in project or
-preset packages.
+**Owner decision ODR-03 (2026-12-06):** the approved stable in-process
+`Diagnostic` representation consists only of `rule_id`, `severity`, `layer`,
+`stage`, `message`, and `location`. `DIAGNOSTIC_SCHEMA_VERSION` /
+`Diagnostic::SCHEMA_VERSION` is a Rust constant, not a serialized version field.
+This decision does not establish diagnostic Serde or wire compatibility, a
+message-value compatibility guarantee, long-term `RuleId` values,
+warning-suppression behavior/persistence, or future compiler diagnostic
+completeness. Diagnostics themselves are not stored
+in project/preset packages. `RuleId` appears as a JSON string inside the
+Project-v2 `WarningSuppression` shape; its serialized type is part of that
+schema, but the set and stability of identifier values and suppression
+semantics remain provisional.
 
 ### Project persistence
 
@@ -168,7 +215,16 @@ pub struct LoadedProject {
 }
 ```
 
-File-backed implementation runs on a background job. An in-memory implementation supports GUI/domain tests. Load is all-or-nothing and save is atomic as specified in [Project Format](08-project-format.md). **Owner decision OD-06 (2026-12-04):** `ProjectCodec` and `PresetCodec` remain public but explicitly provisional; `ProjectStore`/`PresetStore` are the intended stable persistence boundaries, still subject to owner freeze approval. No codec visibility change is authorized in this remediation.
+File-backed implementation runs on a background job. An in-memory implementation supports GUI/domain tests. The verified package path validates project structure and required assets, checks hashes, reports v1 migration, preserves extensions, and uses atomic file replacement; exact test evidence and limits are in the scoped inventory. `ProjectStore` exposes package load/save only and does not provide generic asset-byte insertion/retrieval. Concrete asset operations remain provisional; no complete generic DMC asset-transfer guarantee is made. `PresetStore` has the same asset-boundary exclusion.
+
+`ProjectCodec` and `PresetCodec` remain public but provisional; the package
+behavior is separate from their implementation details and from the Rust API
+freeze. The supported preset-extension guarantee is package/store round-trip
+through the optional `extensions.json` entry. Direct Serde serialization of
+`PresetPackage` is not a lossless persistence interface because its `extensions`
+field is skipped. Import does not merge extensions into the project instrument;
+when present, it reports `PRESET-EXTENSIONS-NOT-IMPORTED` rather than silently
+discarding them.
 
 ### Package failure contract
 

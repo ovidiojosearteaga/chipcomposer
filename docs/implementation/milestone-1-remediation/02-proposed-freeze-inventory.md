@@ -3,6 +3,13 @@
 **Date:** 2026-12-04
 **Status:** **Proposed for owner review. NOT FROZEN.**
 **Related decisions:** OD-01 through OD-12, D-13 through D-15.
+
+> **Superseded for the 2026-12-06 closure:** this earlier broad Rust/domain
+> inventory is retained as historical proposal, not as the current approval
+> target. ODR-01 authorizes Project JSON Schema v2 and its documented
+> compatibility behavior only; the current exact wire-level inventory is
+> `12-project-json-v2-freeze-inventory.md`. Do not treat any proposed-stable
+> Rust API row below as included in Record A.
 **Related evidence:** `docs/implementation/milestone-1-remediation/00-owner-decisions.md`, `01-remediation-backlog.md`, and the Milestone 1 audit reports.
 
 > This inventory is not a freeze record and does not grant Phase 0 exit or

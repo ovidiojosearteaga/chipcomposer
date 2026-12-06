@@ -8,6 +8,16 @@
 > no Phase 0 exit is recorded, and Milestone 1 remains **NOT ACCEPTED**. See
 > `docs/implementation/milestone-1-remediation/00-owner-decisions.md`.
 
+> **Owner closure decision note (2026-12-06):** the authorized freeze scope is
+> Project JSON Schema v2 and its documented compatibility behavior only. The
+> owner approved the exact inventory in
+> `docs/implementation/milestone-1-remediation/12-project-json-v2-freeze-inventory.md`;
+> no broader Rust API stability is implied. Record B separately accepts
+> Milestone 1 within its stated scope and limitations. Phase 0 remains
+> **NOT EXITED**. These owner decisions do not change the status of any ADR
+> below. See
+> `docs/implementation/milestone-1-remediation/00-owner-decisions.md`.
+
 ## ADR-001 — Rust is the application language
 
 - **Status:** Accepted / mandatory
@@ -78,7 +88,7 @@
 - **Decision:** `.chipcomposer` contains manifest/project JSON and hashed source/converted assets. TOML stores app settings; binary-only formats are not canonical.
 - **Alternatives:** Base64 JSON, directory-only, TOML project, postcard/rkyv.
 - **Rationale:** Readable versioned musical data plus efficient audio assets and single-file portability.
-- **Consequences:** ZIP security/resource validation, migrations and atomic whole-package saves required. Content hashes, not compressed bytes, define identity. The current v2 project schema and preset package remain pre-freeze pending the staged owner-approved contract process; “Accepted” here does not mean the format is frozen.
+- **Consequences:** ZIP security/resource validation, migrations and atomic whole-package saves required. Content hashes, not compressed bytes, define identity. The owner approved the exact Project JSON Schema v2 inventory in Record A; preset package behavior is separate. “Accepted” here does not extend the approved inventory or imply a broader Project API/format freeze.
 
 ## ADR-010 — Hardware and driver validation are separate layers
 

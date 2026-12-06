@@ -1,6 +1,6 @@
 //! Channel patterns, rows, notes, and stored effects.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::ids::{FieldId, InstrumentId, MidiNote, PatternId, PeriodIndex, RowIndex};
 
@@ -48,8 +48,8 @@ pub struct NoteEvent {
 }
 
 /// Channel-specific note value.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum NoteValue {
     /// Chromatic note for pulse/triangle.
     Chromatic {
@@ -72,6 +72,31 @@ pub enum NoteValue {
     Release,
 }
 
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+enum NoteValueWire {
+    Chromatic { midi: MidiNote },
+    Noise { period: PeriodIndex },
+    Dmc { rate: PeriodIndex },
+    Cut {},
+    Release {},
+}
+
+impl<'de> Deserialize<'de> for NoteValue {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        Ok(match NoteValueWire::deserialize(deserializer)? {
+            NoteValueWire::Chromatic { midi } => Self::Chromatic { midi },
+            NoteValueWire::Noise { period } => Self::Noise { period },
+            NoteValueWire::Dmc { rate } => Self::Dmc { rate },
+            NoteValueWire::Cut {} => Self::Cut,
+            NoteValueWire::Release {} => Self::Release,
+        })
+    }
+}
+
 /// Note articulation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -84,7 +109,7 @@ pub enum Articulation {
 
 /// Stored volume operation.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum VolumeOperation {
     /// Set a channel/driver volume.
     Set {
@@ -116,8 +141,13 @@ pub struct EffectEvent {
 pub struct EffectId(pub String);
 
 /// Effect operand.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "type", content = "value", rename_all = "snake_case")]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(
+    tag = "type",
+    content = "value",
+    rename_all = "snake_case",
+    deny_unknown_fields
+)]
 pub enum EffectOperand {
     /// No operand.
     None,
@@ -134,6 +164,67 @@ pub enum EffectOperand {
     },
     /// Signed operand.
     Signed(i16),
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum EffectOperandTag {
+    None,
+    Byte,
+    Word,
+    Pair,
+    Signed,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EffectOperandWire {
+    #[serde(rename = "type")]
+    kind: EffectOperandTag,
+    #[serde(default)]
+    value: Option<serde_json::Value>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EffectOperandPair {
+    high: u8,
+    low: u8,
+}
+
+impl<'de> Deserialize<'de> for EffectOperand {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        use serde::de::Error as _;
+
+        let wire = EffectOperandWire::deserialize(deserializer)?;
+        match (wire.kind, wire.value) {
+            (EffectOperandTag::None, None) => Ok(Self::None),
+            (EffectOperandTag::None, Some(_)) => {
+                Err(D::Error::custom("the `none` effect operand has no `value`"))
+            }
+            (EffectOperandTag::Byte, Some(value)) => serde_json::from_value(value)
+                .map(Self::Byte)
+                .map_err(D::Error::custom),
+            (EffectOperandTag::Word, Some(value)) => serde_json::from_value(value)
+                .map(Self::Word)
+                .map_err(D::Error::custom),
+            (EffectOperandTag::Pair, Some(value)) => {
+                let pair: EffectOperandPair =
+                    serde_json::from_value(value).map_err(D::Error::custom)?;
+                Ok(Self::Pair {
+                    high: pair.high,
+                    low: pair.low,
+                })
+            }
+            (EffectOperandTag::Signed, Some(value)) => serde_json::from_value(value)
+                .map(Self::Signed)
+                .map_err(D::Error::custom),
+            (_, None) => Err(D::Error::custom("effect operand variant requires `value`")),
+        }
+    }
 }
 
 impl PatternRow {
