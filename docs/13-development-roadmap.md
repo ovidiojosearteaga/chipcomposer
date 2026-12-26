@@ -181,6 +181,37 @@ Native Rust Audio Core independently executes register sequences and representat
 > and `implementation/milestone-2-owner-decisions.md`. Milestone 1 remains
 > accepted and closed; ADR-006 remains provisional. M2 is not accepted. Do not
 > start or extend Mandatory Milestone 3 until M2 owner acceptance is recorded.
+>
+> **Criterion 2 update (2026-12-26):** the isolated rsemu DMC reference adapter
+> was corrected to declare a common deterministic reset model and the APU-only
+> synchronous reader-service abstraction; the exact comparator now passes with
+> 0 mismatches and the fixture is unchanged. Independent QA returned PASS for
+> that DMC sub-scope but **NOT MET** for overall Criterion 2 because the required
+> versioned base-APU ROM/trace coverage, reproducible external capture, and
+> owner acceptance of the shared-policy scope remain outstanding. Follow-up
+> reference-coverage investigation confirmed rsemu capability and identifiable
+> ChipComposer hardware-accuracy discrepancies, but requires explicit owner
+> decisions before production/test/golden corrections or mixer/PCM tolerance
+> policies can be applied. See
+> `implementation/milestone-2-criterion-2-independent-reference.md` and
+> `implementation/milestone-2-criterion-2-owner-decision-request.md`.
+>
+> **Final Criterion 2 closure (2026-12-26): PASS on owner-approved C2-D1–D8
+> scope.** The owner approved C2-D1–D8 in
+> `implementation/milestone-2-owner-decisions.md` §5. Approved production
+> corrections (frame IRQ inhibit/read-clear, triangle reset/timer, noise `$400E`,
+> pulse sweep low-timer muting), causal Criteria 1/3/5 golden refreshes, a new
+> reproducible rsemu base-APU/deeper-DMC corpus, preserved DMC corpus, a
+> reproducible external MesenCE CPU-emitted probe, quantitative mixer bounds,
+> and shared-algorithm PCM were implemented and verified. Independent QA
+> returned PASS after reproducing all commands, hashes, and fixed corpus
+> fixtures (370 workspace tests passed, 0 failed, 3 ignored; fmt/check/clippy
+> clean on system toolchain 1.101.0; pinned 1.100.1 unavailable). Documented
+> scope exclusions and shared comparison-policy limitations remain. See
+> `implementation/milestone-2-criterion-2-implementation-and-evidence.md` and
+> `implementation/milestone-2-criterion-2-independent-reference.md` §10.
+> M2 overall remains not accepted; this closure does not change or accept
+> Criteria 1, 3, 4, or 5.
 
 ## 5. Phase 3 — Audio Core and Domain integration
 

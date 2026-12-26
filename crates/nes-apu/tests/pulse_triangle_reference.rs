@@ -6,7 +6,9 @@
 //! `docs/01-hardware-research.md`:
 //!
 //! - region: NTSC;
-//! - reset model: deterministic zero/phase-0 skeleton reset;
+//! - reset model: deterministic phase-0 skeleton reset with triangle sequence
+//!   step 0 and held DAC output 15 (`TRIANGLE_SEQUENCE[0]`), a selected
+//!   deterministic model rather than universal physical power-on proof;
 //! - CPU/APU alignment: cycle 0 is the first CPU cycle, pulse timers tick every
 //!   two CPU cycles, triangle timers tick every CPU cycle;
 //! - all register writes and expected checkpoints are explicitly listed below.
@@ -42,7 +44,7 @@ const CHECKPOINTS: &[Checkpoint] = &[
         pulse1_output: 15,
         pulse1_length: 10,
         triangle_step: 0,
-        triangle_output: 0,
+        triangle_output: 15,
         triangle_linear: 0,
         triangle_length: 0,
     },
@@ -52,7 +54,7 @@ const CHECKPOINTS: &[Checkpoint] = &[
         pulse1_output: 15,
         pulse1_length: 10,
         triangle_step: 0,
-        triangle_output: 0,
+        triangle_output: 15,
         triangle_linear: 0,
         triangle_length: 0,
     },
@@ -62,7 +64,7 @@ const CHECKPOINTS: &[Checkpoint] = &[
         pulse1_output: 15,
         pulse1_length: 10,
         triangle_step: 0,
-        triangle_output: 0,
+        triangle_output: 15,
         triangle_linear: 0,
         triangle_length: 0,
     },
@@ -72,7 +74,7 @@ const CHECKPOINTS: &[Checkpoint] = &[
         pulse1_output: 15,
         pulse1_length: 10,
         triangle_step: 0,
-        triangle_output: 0,
+        triangle_output: 15,
         triangle_linear: 0,
         triangle_length: 0,
     },
@@ -82,7 +84,7 @@ const CHECKPOINTS: &[Checkpoint] = &[
         pulse1_output: 0,
         pulse1_length: 10,
         triangle_step: 0,
-        triangle_output: 0,
+        triangle_output: 15,
         triangle_linear: 0,
         triangle_length: 0,
     },

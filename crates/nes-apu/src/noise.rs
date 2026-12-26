@@ -6,6 +6,10 @@
 //! Deterministic reset policy: the LFSR starts at 1 and mode changes do not
 //! reset it. The hardware documentation conflicts on physical power-up LFSR
 //! state; this skeleton value is an explicitly labeled test/emulation policy.
+//!
+//! Writing `$400E` updates only the LFSR mode and the divider's period reload
+//! value. It preserves the current timer countdown; the next expiry reloads
+//! the counter using the newly selected period.
 
 use nes_hardware::{LENGTH_TABLE, Region, noise_period_cpu_cycles};
 
@@ -106,7 +110,8 @@ impl Noise {
         };
         self.period_index = value & 0x0F;
         self.period = noise_period_cpu_cycles(region, self.period_index).unwrap_or(4);
-        self.timer_counter = self.period;
+        // The divider's period reload value changes; its current countdown is
+        // preserved until the next expiry reloads the counter.
     }
 
     pub(crate) fn write_length(&mut self, value: u8) {

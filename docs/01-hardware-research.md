@@ -120,7 +120,7 @@ Two independent conditions mute:
 
 The target-overflow condition applies even when sweep enable is clear and does not require a sweep update. NESdev documents writing `$08` to the sweep register (disabled, negate set, shift zero) to prevent overflow muting when fully disabling sweep behavior.
 
-On half-frame clocks, a current-period update requires divider zero, enabled sweep, nonzero shift, and no current muting. Divider reload/update details and the reload flag set by sweep-register writes must be modeled; nominal interval is `P+1` half frames subject to those conditions.
+On half-frame clocks, a current-period update requires divider zero, enabled sweep, nonzero shift, and no current muting. “No current muting” includes **both** conditions above: the update is skipped when `t < 8` even if the calculated target itself would fit in `$7FF` (for example current `t=4`, shift 1, target 6), as well as when the target overflows `$7FF`. The target-overflow mute applies even when the sweep is disabled and does not require an update clock. Divider reload/update details and the reload flag set by sweep-register writes must be modeled; nominal interval is `P+1` half frames subject to those conditions. This update-muting rule is documented by NESdev APU Pulse—Sweep unit operation and agreed by pinned rsemu 0.2.2 / MesenCE; no AccuracyCoin sweep test exists.
 
 ## 4. Envelope and length counter
 
@@ -186,11 +186,14 @@ At each quarter frame, in order:
 
 `$400B` sets the reload flag. `C` is also length-counter halt. While `C=1`, reload flag is not cleared, so a pending reload can occur every quarter frame.
 
-The sequencer advances only while both linear and length counters are nonzero. When either is zero:
+The sequencer advances only while both linear and length counters are nonzero. The **timer divider itself continues clocking on every CPU cycle** regardless of those counters; the counters gate only the sequencer step/output update. If a timer expiry occurs while gated, the timer reloads and continues its phase without advancing the step. When either counter is zero:
 
-- phase stops without reset;
+- phase stops without reset (the held sequence step is retained);
 - output **holds the current 4-bit DAC value**, not necessarily zero;
+- the timer divider continues running, so after resuming the next timer expiry advances from the held step at the timer's preserved phase;
 - `$4015` triangle status reports only length-counter nonzero, not linear-counter state.
+
+NESdev “APU Triangle”/“APU Glossary” document the CPU-rate timer and the sequencer gating condition; the explicit free-running-divider interpretation while gated is the C2-D2 correction supported by pinned rsemu 0.2.2 and MesenCE agreement (medium-high confidence; no AccuracyCoin triangle test exists).
 
 Triangle has no conventional volume register and no pulse-like high-write phase reset. Driver tricks using DMC level affect its perceived/mixed gain through the nonlinear TND mixer, but do not add a triangle volume register.
 
@@ -222,6 +225,8 @@ Values are direct CPU cycles between LFSR clocks, with no `+1` reload adjustment
 ```text
 f_shift = f_CPU / table_period
 ```
+
+**Reload value versus current countdown (corrected hardware fact):** Changing a divider's period reload value does not affect its current counter (NESdev “APU Glossary” — Divider). Writing `$400E` updates only the LFSR mode and the period reload value; the noise timer's current countdown is preserved, and the new period is used when the counter next expires and reloads. This C2-D2 behavior is documented by NESdev “APU Noise”/“APU Glossary” and agreed by pinned rsemu 0.2.2 / MesenCE; no AccuracyCoin noise test exists.
 
 Normal/short sequence repetition is approximately shift rate divided by 32767 or 31/93. This is not a guaranteed sinusoidal fundamental. Piano-roll pitch mappings are therefore approximate product/driver mappings.
 
@@ -302,7 +307,9 @@ Read `IF-D NT21`:
 - bit 6: frame IRQ pending;
 - bit 7: DMC IRQ pending.
 
-A read clears frame IRQ, not DMC IRQ. If frame IRQ is set at the same moment as the read, it returns 1 and remains set. Any `$4015` write clears DMC IRQ but does not provide frame-IRQ-clear behavior. `$4015` is disconnected from the external cartridge bus; open-bus handling needs a defined CPU bus context for full emulation.
+A read arms the frame-IRQ clear (not the DMC IRQ) as described below; the NESdev summary's simpler wording is refined by the get/put evidence. If frame IRQ is set at the same moment as the read, it returns 1 and remains set. Any `$4015` write clears DMC IRQ but does not provide frame-IRQ-clear behavior. `$4015` is disconnected from the external cartridge bus; open-bus handling needs a defined CPU bus context for full emulation.
+
+**Frame-IRQ read-clear get/put nuance (corrected hardware fact):** A non-debug (non-peek) `$4015` read reports the current frame-IRQ flag and arms a clear rather than clearing immediately at the read cycle. The armed clear lands on the next **get** cycle: with an even=get / odd=put APU grid, a get-cycle read arms the clear two CPU cycles later, while a put-cycle read arms it on the immediately following get cycle. A frame-counter IRQ set event on that same get cycle wins over the armed clear, leaving the flag set; therefore a read on the same cycle as a flag-set event returns 1 and leaves it pending. Two reads straddling the boundary can both observe the flag (get read followed by put read), while a put read followed by the next get read sees the armed clear applied first when no set event intervenes. Evidence: AccuracyCoin commit `725a87f0`, frame-counter tests 6–7/E–H on NTSC RP2A03G, with pinned rsemu 0.2.2 / MesenCE agreement; the NESdev “APU” summary states the simpler “read clears” rule and the same-moment exception, but not this get/put timing. CPU/APU power-on get-put alignment is physically random with two phases (NESdev DMA); ChipComposer's deterministic reset phase 0 maps even CPU cycles to get and odd cycles to put, and its `$4017` delay policy (4 cycles on get/even, 3 on put/odd) shares that grid. That phase choice is an emulation policy, not hardware phase proof. ChipComposer has no debug/peek read API, so every `read_register($4015)` is a side-effecting non-peek read; the armed clear is applied chronologically during cycle advancement even when a caller jumps over intermediate cycles.
 
 The public APU contract therefore accepts the CPU's pre-read open-bus byte for `$4015`; bit 5 is returned from that bus value. An APU-only profile that does not supply CPU bus context must explicitly mark bit 5 as approximate rather than claiming complete status-read bus behavior.
 
@@ -312,7 +319,11 @@ Source: [APU Frame Counter](https://www.nesdev.org/wiki/APU_Frame_Counter).
 
 Current NESdev terminology calls M=0 **freerun** (traditional 4-step) and M=1 **external synchronization** (traditional 5-step). Quarter clocks drive envelopes/linear counter; half clocks drive lengths/sweeps.
 
-`$4017` writes reset the counter with a 3- or 4-CPU-cycle delayed effect depending on APU phase. M=1 also generates immediate quarter+half clocks when the delayed write takes effect. IRQ inhibit clears a pending frame IRQ; M=1 does not generate frame IRQ.
+`$4017` writes reset the counter with a 3- or 4-CPU-cycle delayed effect depending on APU phase (ChipComposer's deterministic policy: 4 cycles on get/even cycles, 3 cycles on put/odd cycles). M=1 also generates immediate quarter+half clocks when the delayed write takes effect. IRQ inhibit clears a pending frame IRQ; M=1 does not generate frame IRQ, and writing M=1 without inhibit does not clear an existing flag (AccuracyCoin test 8).
+
+**Frame-IRQ flag while inhibited (corrected hardware fact):** In four-step mode the frame-IRQ status flag (readable via `$4015` bit 6) is raised at offsets 29828 and 29829 regardless of the `$4017` inhibit bit; inhibit gates the IRQ line, not those two flag writes. At offset 29830 the flag is cleared when inhibit is set and set when inhibit is clear. PAL uses the analogous 33252/33253/33254 positions. Evidence: AccuracyCoin commit `725a87f0` frame-counter tests I–M on NTSC RP2A03G explicitly expect `$4015.6=1` at 29828/29829 and `0` at 29830 while inhibited, with no IRQ line assertion; pinned rsemu 0.2.2 and MesenCE agree. The archived NESdev frame-counter table's “set if inhibit clear” wording on the 29828/29829 rows is outdated/incomplete relative to that hardware-test evidence. Direct test-ROM evidence is NTSC; the PAL mapping follows the documented PAL offsets and pinned reference agreement. Five-step mode never sets the frame-IRQ flag. ChipComposer has no IRQ-line API; its `frame_irq` flag/status surface implements these set/clear positions, while the line-gating distinction is documented only.
+
+**Unresolved timing/ordering policies (C2-D3, retained):** The exact split of which `$4017` effects apply immediately at the write versus at the delayed reset cycle is not settled by NESdev/AccuracyCoin; rsemu applies inhibit/mode immediately while MesenCE delays mode but clears inhibit/flag immediately. ChipComposer retains applying mode, inhibit, flag clear, sequence reset, and M=1 immediate clocks together at the delayed effective cycle. Likewise, same-cycle ordering between frame quarter/half clocks and channel timers is not explicit in NESdev: ChipComposer advances channel timers to the cycle before applying frame clocks, whereas rsemu/MesenCE apply frame clocks first. These remain declared comparison policies/uncertainties pending direct hardware timing/audio-phase evidence.
 
 Exact event positions relative to reset, including documented signal delay:
 
@@ -322,10 +333,10 @@ Exact event positions relative to reset, including documented signal delay:
 | Quarter 2 + half 2 | 14913 | 16627 | 14913 | 16627 |
 | Quarter 3 | 22371 | 24939 | 22371 | 24939 |
 | Fourth position, no Q/H in M=1 | — | — | 29829 | 33253 |
-| First final IRQ assertion | 29828 | 33252 | never | never |
-| Quarter 4 + half 4 | 29829 | 33253 | — | — |
+| Frame-IRQ flag position | 29828 | 33252 | never | never |
+| Quarter 4 + half 4 + flag position | 29829 | 33253 | — | — |
 | Quarter 5 + half 5 | — | — | 37281 | 41565 |
-| Final IRQ assertion | 29830 | 33254 | never | never |
+| Final IRQ/wrap flag position (cleared if inhibited) | 29830 | 33254 | never | never |
 | Counter wraps | 29830 | 33254 | 37282 | 41566 |
 
 ## 11. Nonlinear mixer and analog output
@@ -359,7 +370,8 @@ Sources: [CPU power-up state — APU](https://www.nesdev.org/wiki/CPU_power_up_s
 
 - Power-on/reset clears `$4015` enables; power-on `$4017` is zero. Reset behavior is not identical for every internal unit.
 - Many registers are zero at tested power-on, but several reset/internal states are uncertain or unchanged.
-- Triangle has no software phase reset; power-on phase is not portable.
+- Triangle has no software phase reset; power-on phase is not portable. ChipComposer's selected deterministic reset sets triangle sequence phase/step 0 and held DAC output 15 (`TRIANGLE_SEQUENCE[0]`), matching NESdev's documented reset-phase row but explicitly a selected deterministic model, not universal physical power-on proof (C2-D3).
+- NESdev establishes the noise timer period (index 0 = 4 CPU cycles), the `P+1` divider rule, clocking every second CPU cycle, and `$400E` countdown preservation, but does not specify the noise divider counter value at power-on/reset. ChipComposer selects a deterministic reset with the divider countdown at the full period (NTSC/PAL index 0 first shift at CPU cycle 4 under its declared APU phase 0), consistent with initializing the divider counter to P. The rsemu comparison reset is patched to `timer = period_cpu_cycles/2 - 1` (1 APU tick for index 0) as a declared shared comparison input. MesenCE 2.2.1 resets its noise timer at 0 and shifts earlier with a different phase; MesenCE noise output is diagnostic only, while the rsemu corpus covers exact noise traces under the declared reset policy. Physical noise divider reset phase remains unproven.
 - DMA get/put alignment has two power-on phases.
 - **Documentation conflict:** `APU Noise` says LFSR is loaded with 1 at power-up and unaffected by reset; `CPU power-up state` lists power-up LFSR as 0 and reset uncertain/unchanged. Deterministic ChipComposer tests must explicitly establish the model state and label it, not claim a universal physical initial noise phase.
 - Early frame-counter behavior and DMC internal states can be revision-dependent.
@@ -374,18 +386,18 @@ The following stable rule families are mandatory; detailed severities and modes 
 |---|---|---|
 | `HW-PULSE-TIMER` | 11-bit; `<8` silent, not unwritable | Values 0, 7, 8, 2047 and NTSC/PAL frequencies |
 | `HW-PULSE-DUTY` | Four exact sequences | All sequences; duty 3 complement of duty 1 |
-| `HW-PULSE-SWEEP` | Channel-specific negate; target overflow mutes even disabled | P1/P2 difference, S=0, overflow, negative clamp |
+| `HW-PULSE-SWEEP` | Channel-specific negate; both `t<8` and target overflow mute the channel and skip the half-frame period update (muting applies even when sweep update is disabled by its enable bit) | P1/P2 difference, S=0, low-timer update skip, overflow, negative clamp |
 | `HW-ENVELOPE` | `V+1` quarters; start semantics; shared loop/halt | Start, decay 0, loop, constant mode |
 | `HW-LENGTH` | 32-entry table; enable/halt/half-frame | Index 1/3, disabled load, re-enable |
 | `HW-TRI-TIMER` | `32(t+1)`, no low-timer mute | t=0/2047 and region conversion |
-| `HW-TRI-COUNTERS` | Both counters gate sequencer; holds DAC; no volume/phase reset | Linear/length zero and resume |
-| `HW-NOISE` | 15-bit taps; 31/93/32767; direct region tables | Known-state sequences and all table indices |
+| `HW-TRI-COUNTERS` | Both counters gate sequencer only; timer free-runs; holds DAC; reset model step 0/DAC 15 | Reset, linear/length zero during timer run, resume phase, held DAC |
+| `HW-NOISE` | 15-bit taps; 31/93/32767; direct region tables; `$400E` preserves countdown | Known-state sequences, all table indices, mid-countdown period change |
 | `HW-DMC-ENC` | LSB-first, conditional ±2 with unchanged out-of-range attempts, 7-bit | `$00`, `$FF`, levels 1 and 126, direct level |
 | `HW-DMC-LAYOUT` | `C000+64A`, `16L+1`, wrap to `$8000` | Min/max/alignment/wrap |
 | `HW-DMC-IRQ` | Final-byte fetch IRQ; loop/$4015 semantics | Last fetch vs last bit, loop, restart active |
 | `HW-DMC-DMA` | Normal 3/4 cycles plus documented special cases | Get/put phases, write delay, OAM cases as scoped |
-| `HW-STATUS` | `$4015` read/write side effects/races | Frame vs DMC IRQ clearing |
-| `HW-FRAME` | Exact NTSC/PAL event table and delayed `$4017` | Every event and immediate M=1 Q/H |
+| `HW-STATUS` | `$4015` read/write side effects/races; get/put read-clear | Frame vs DMC IRQ clearing, get/put double-read and set-wins races |
+| `HW-FRAME` | Exact NTSC/PAL event table, delayed `$4017`, inhibit transient flag | Every event, inhibited 29828–29830 / 33252–33254 flag, immediate M=1 Q/H |
 | `HW-MIXER` | Nonlinear pulse/TND equations and zero groups | Zero, max, DMC gain interaction |
 
 ## 14. Explicit non-hardware concerns

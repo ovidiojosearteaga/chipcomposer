@@ -2,6 +2,13 @@
 //!
 //! This is a self-golden regression fixture derived from the documented model.
 //! It is not an external ROM or emulator conformance corpus.
+//!
+//! Revision note (2026-12-26, C2-D2/C2-D3): the PCM digest changed from
+//! `95b3219d3361bbec6c9476126b6a8c1248de112173847bfff54badf55d1a5885` to
+//! `e525014703ba341e4f06367d8f08583913374fe9b6899b46c2f8ad45d2ca7107`
+//! because of approved behavior corrections: triangle deterministic reset
+//! phase 0 with held DAC 15, triangle timer progression while length/linear
+//! gated, and noise `$400E` preserving the current divider countdown.
 
 use serde::Deserialize;
 use sha2::{Digest, Sha256};

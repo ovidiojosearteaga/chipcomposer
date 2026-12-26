@@ -240,7 +240,7 @@ fn mode_one_delayed_write_immediate_clocks_and_no_irq_cover_both_regions() {
 }
 
 #[test]
-fn frame_irq_same_cycle_read_race_covers_both_assertions_in_both_regions() {
+fn frame_irq_offsets_and_get_put_read_races_cover_both_regions() {
     for region in [Region::Ntsc, Region::Pal] {
         let irq_offsets: Vec<u64> = frame_sequence(region, FrameMode::FourStep)
             .iter()
@@ -250,13 +250,18 @@ fn frame_irq_same_cycle_read_race_covers_both_assertions_in_both_regions() {
         assert_eq!(
             irq_offsets,
             match region {
-                Region::Ntsc => vec![29_828, 29_830],
-                Region::Pal => vec![33_252, 33_254],
+                Region::Ntsc => vec![29_828, 29_829, 29_830],
+                Region::Pal => vec![33_252, 33_253, 33_254],
             },
-            "{region:?} documented IRQ assertion boundaries"
+            "{region:?} documented IRQ flag/event boundaries"
         );
 
         let first = irq_offsets[0];
+        let second = irq_offsets[1];
+        let wrap = irq_offsets[2];
+
+        // A put-cycle read before the first assertion arms a clear for the
+        // first assertion's get cycle; the frame-counter set event wins.
         let mut apu = Apu::new(region);
         apu.advance_to(first - 1).unwrap();
         assert_eq!(
@@ -268,10 +273,12 @@ fn frame_irq_same_cycle_read_race_covers_both_assertions_in_both_regions() {
         apu.advance_to(first).unwrap();
         assert!(
             apu.digital_state().frame.frame_irq,
-            "{region:?}: assertion at cycle {first}"
+            "{region:?}: set event at cycle {first} wins over the armed clear"
         );
-        // Right-edge ordering: the event at `first` is applied before the read,
-        // the read reports it set, and the same-cycle read leaves it pending.
+
+        // A read on the get cycle reports the flag and arms its clear for the
+        // next get cycle; the second read and the intervening set events leave
+        // it pending.
         assert_eq!(
             apu.read_register(first, 0x4015, 0).unwrap() & 0x40,
             0x40,
@@ -283,46 +290,41 @@ fn frame_irq_same_cycle_read_race_covers_both_assertions_in_both_regions() {
         );
         assert_eq!(apu.read_register(first, 0x4015, 0).unwrap() & 0x40, 0x40);
         assert!(apu.digital_state().frame.frame_irq);
-        assert_eq!(
-            apu.read_register(first + 1, 0x4015, 0).unwrap() & 0x40,
-            0x40,
-            "{region:?}: later read still reports the pending IRQ"
-        );
-        assert!(
-            !apu.digital_state().frame.frame_irq,
-            "{region:?}: ordinary later-cycle read clears frame IRQ"
-        );
-        assert_eq!(apu.read_register(first + 1, 0x4015, 0).unwrap() & 0x40, 0);
 
-        let second = irq_offsets[1];
-        let mut apu = Apu::new(region);
-        apu.advance_to(second - 2).unwrap(); // crosses the first assertion
-        assert!(apu.digital_state().frame.frame_irq);
         assert_eq!(
-            apu.read_register(second - 1, 0x4015, 0).unwrap() & 0x40,
-            0x40
+            apu.read_register(second, 0x4015, 0).unwrap() & 0x40,
+            0x40,
+            "{region:?}: second final event sets the flag again"
         );
+        assert!(
+            apu.digital_state().frame.frame_irq,
+            "{region:?}: flag remains pending after the {second} read arms clear"
+        );
+        assert_eq!(
+            apu.read_register(wrap, 0x4015, 0).unwrap() & 0x40,
+            0x40,
+            "{region:?}: uninhibited wrap event sets the flag"
+        );
+        assert!(apu.digital_state().frame.frame_irq);
+
+        // The wrap-cycle read armed a clear for wrap + 2. The put cycle at
+        // wrap + 1 still sees the flag and re-arms the same next get clear.
+        assert_eq!(
+            apu.read_register(wrap + 1, 0x4015, 0).unwrap() & 0x40,
+            0x40,
+            "{region:?}: put-cycle read before the get still reports set"
+        );
+        assert!(apu.digital_state().frame.frame_irq);
+        apu.advance_to(wrap + 2).unwrap();
         assert!(
             !apu.digital_state().frame.frame_irq,
-            "{region:?}: later read clears the first assertion"
-        );
-        assert_eq!(apu.read_register(second - 1, 0x4015, 0).unwrap() & 0x40, 0);
-        apu.advance_to(second).unwrap();
-        assert!(
-            apu.digital_state().frame.frame_irq,
-            "{region:?}: second assertion at cycle {second}"
-        );
-        assert_eq!(apu.read_register(second, 0x4015, 0).unwrap() & 0x40, 0x40);
-        assert!(
-            apu.digital_state().frame.frame_irq,
-            "{region:?}: same-cycle second-assertion read leaves it pending"
+            "{region:?}: armed read-clear lands on the next get cycle"
         );
         assert_eq!(
-            apu.read_register(second + 1, 0x4015, 0).unwrap() & 0x40,
-            0x40
+            apu.read_register(wrap + 2, 0x4015, 0).unwrap() & 0x40,
+            0,
+            "{region:?}: status reads clear after the get-cycle clear"
         );
-        assert!(!apu.digital_state().frame.frame_irq);
-        assert_eq!(apu.read_register(second + 1, 0x4015, 0).unwrap() & 0x40, 0);
     }
 }
 

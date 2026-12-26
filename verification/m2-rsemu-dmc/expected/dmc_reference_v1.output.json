@@ -17,22 +17,24 @@
         "license": "MIT"
       }
     },
-    "reset_model": "rsemu-dev-nes 0.2.2 cold construction (Apu::new with region, put-phase=0, sample-buffer=0): DMC output=0, buffer=None, shift=0, bits_remaining=8, silence=true, timer=0, bytes_remaining=0, irq=false, DMA request=None. This is a deterministic emulator construction state, not a physical power-on/reset claim.",
-    "phase_model": "Apu::new(put-phase=0): CPU cycle 1 is the first APU get cycle, odd CPU cycles are get cycles and even cycles are put cycles. The DMC timer starts at timer=0; its first clock occurs on CPU cycle 1, then every region rate-table period in CPU cycles (NTSC/PAL rates as implemented by rsemu-dev-nes 0.2.2). The output unit starts in an eight-clock empty-shifter/silence interval before loading a fetched byte. rsemu write_control does not reset the DMC timer, and the harness only observes cycles; see the recorded phase limitation.",
-    "dma_service_policy": "Test-harness APU-side byte-delivery stub only (not CPU DMA timing): after a CPU-cycle tick, a visible DmaRequest is recorded once per serial and completed at the first CPU cycle c with c >= not_before (same cycle when the request appears during that cycle's tick and is already eligible). Requests created by fixture operations at cycle c are recorded then and become serviceable no earlier than c+1. Completion reads the fixture byte at request.addr and calls Apu::dma_complete(serial, byte) at cycle c. No halt, dummy, alignment, get/put choreography, stall length, OAM arbitration, aborted-DMA timing, or game-cycle timing is modeled or claimed.",
-    "event_order": "For c = 0..=end_cycle: at c>0 call Apu::advance(1) once; record any newly visible DMA request; service an eligible request at c; apply fixture operations stamped c in listed order; record any DMA request newly created by operations (serviced no earlier than c+1); then sample DMC output level and IRQ line and record transitions. Output-level events are changes from the reset baseline level 0, sampled after the cycle's operations. Status reads call Apu::read(0x15, open_bus). Observations and final state call Apu::peek(0x15, 0), which reports the status byte without side effects.",
-    "comparison_method": "Reference golden comparison in this tool is exact UTF-8 byte equality between generated canonical JSON output (serde_json pretty serialization with trailing newline, pinned serde/serde_json versions in tool-local Cargo.lock) and the checked-in expected output. For later ChipComposer comparison, feed the same fixture without public API changes: fixture writes -> Apu::write_register(cycle, address, value), fixture reads -> Apu::read_register(cycle, 0x4015, open_bus), fixture DMC memory -> DmcMemory::read_dmc, end_cycle -> advance_to, and DmcFetchObserver records DmcFetch { cpu_cycle, address }. Compare integers/sequences exactly: output_level_events (cycle, level), status_reads (cycle, open_bus, value), observations (cycle, output_level, status_value; label is metadata), fetch_completions (cycle, address; byte is the fixture memory byte at address), and final_state (cycle, output_level, status_value); compare booleans derived from status bits. Do not apply tolerances or silently normalize reset-phase/DMA-service differences: rsemu's documented reset timer/shifter phase and the harness dma_request/dma_complete service schedule are reference-specific, so any cycle mismatch is reported as an exact discrepancy requiring a separate approved mapping decision. fetch_requests scheduling metadata (serial/kind/requested_cycle/not_before_cycle/first_observed_cycle), fetch_withdrawals, observations.irq_line, and irq_line_edges are recorded reference metadata; ChipComposer's current public API has no IRQ-line getter or request metadata equivalent.",
+    "reset_model": "Declared deterministic comparison reset model built from rsemu-dev-nes 0.2.2 cold construction (Apu::new with region, sample-buffer=0, put-phase=1) then restored through the public Device::save/Device::load seam from a runtime-generated baseline nes.apu v4 chunk payload whose v4 layout and reset values are pinned by assertions/tests (not a checked-in artifact) and in which only the DMC timer u16 is set to the region's rate-index-0 divider reload count (NTSC 213, PAL 198) and DMC bits_remaining is set to 1 (silence=true). All other fields match cold construction: ticks=0, DMC output=0, buffer=None, shift=0, bytes_remaining=0, irq=false, DMA request=None, and frame/pulse/triangle/noise cold state. The first APU get cycle is CPU cycle 2; the first DMC output/divider-expiry clock occurs at the rate-index-0 CPU-cycle period (NTSC 428 / PAL 398) and takes the empty-shifter buffer-check path (equivalent to ChipComposer's declared deterministic empty-shifter reset boundary: the first clock loads the buffered byte without applying a delta; subsequent clocks apply bits and use the selected rate reload period; rsemu's timer input ticks on get cycles, so 428/398 is the divider expiry/output clock, not the first timer input tick). This is a deterministic emulation/comparison policy aligned with ChipComposer's declared reset policy, not a physical power-on/reset claim; NESdev leaves CPU/APU get-put alignment random (two phases) and DMC internal reset/output-unit phase undocumented/revision-dependent. Because this reset model is a declared comparison input aligned with ChipComposer's APU-only reset policy, exact agreement does not independently validate ChipComposer's reset-phase policy against hardware or another model; it validates rsemu's independent DMC delta/8-bit-shifter/loop/IRQ/reader/status implementation under the shared boundary conditions. rsemu's not_before/enable-latch/fetch-spacing behavior is deliberately not exercised as a comparison input.",
+    "phase_model": "Apu::new(put-phase=1): CPU cycle 1 is a put cycle and CPU cycle 2 is the first APU get cycle; odd CPU cycles are put and even cycles are get. With the loaded DMC timer starting at P0 (NTSC 213 / PAL 198 APU ticks) and rsemu's timer input ticking on get cycles, the first DMC output/divider-expiry clock occurs at CPU cycle 428 NTSC / 398 PAL (the rate-index-0 period); at that clock the one-clock empty-shifter boundary loads the buffered byte without a delta, and later clocks reload using the selected $4010 rate period (rate 15 first level update: 482 NTSC / 448 PAL; rate 0: 856 NTSC / 796 PAL). rsemu write_control does not reset the DMC timer; the declared comparison reset state is a deterministic emulation policy aligned to ChipComposer, not hardware truth.",
+    "dma_service_policy": "Declared M2 APU-only synchronous byte-service abstraction (not CPU/DMA timing): after advancing one CPU cycle, and after each fixture operation in listed order, the adapter immediately observes any visible rsemu DmaRequest, reads the fixture byte at request.addr, and calls the public Apu::dma_complete(serial, byte) in the same logical cycle at that point in operation order. A request created by a fixture operation at cycle c is serviced immediately after that operation before later same-cycle operations; a request created by an output clock during advance(1) is serviced at that same cycle before fixture operations; loop reload requests are serviced at the same logical cycle as the output buffer-empty clock. Completion is not gated on request.not_before: rsemu's enable-latch/fetch-spacing not_before values remain recorded in fetch_requests as CPU-facing reference metadata, not as this adapter's declared service timing, and rsemu's not_before/enable-latch/fetch-spacing behavior is deliberately not exercised as a comparison input. This shared synchronous service policy is a declared comparison input aligned with ChipComposer's APU-only reader-service policy, so exact agreement validates rsemu's independent reader/status implementation under shared boundary conditions and does not independently validate ChipComposer's synchronous-reader-service policy against hardware or another model. No halt, dummy, alignment, get/put choreography, stall length, OAM arbitration, aborted-DMA timing, or game-cycle timing is modeled or claimed.",
+    "event_order": "For c = 0..=end_cycle: at c>0 call Apu::advance(1) once; then service any DMC request created by that tick at cycle c (recording request metadata before completion); then apply fixture operations stamped c in listed order, servicing any request created by each operation immediately after that operation and before later same-cycle operations; then sample DMC output level and IRQ line and record transitions. Output-level events are changes from the reset baseline level 0, sampled after the cycle's operations. Status reads call Apu::read(0x15, open_bus). Observations and final state call Apu::peek(0x15, 0), which reports the status byte without side effects. The fixture's cycle-0 multiple register writes and same-cycle $4015 write/read are an abstract CPU-level input sequence, not CPU-emittable/hardware timing evidence; cycle-0 status is not hardware timing evidence.",
+    "comparison_method": "Reference golden comparison in this tool is exact UTF-8 byte equality between generated canonical JSON output (serde_json pretty serialization with trailing newline, pinned serde/serde_json versions in tool-local Cargo.lock) and the checked-in expected output. The adapter initializes rsemu to the declared deterministic comparison reset model (public Device save/load of a runtime-generated baseline nes.apu v4 chunk whose pinned layout and reset values are assertion/test-validated, with put-phase=1, DMC timer equal to the region's rate-index-0 divider reload count, bits_remaining=1, silence=true) and uses the declared synchronous APU-side byte-service abstraction, so generated traces compare directly with ChipComposer's declared APU-only reset/reader model without tolerance or cycle shifts. These shared declared reset/service boundaries are comparison inputs: exact agreement validates rsemu's independent DMC delta/8-bit-shifter/loop/IRQ/reader/status implementation under those boundary conditions and does not independently validate ChipComposer's reset-phase or synchronous-reader-service policy against hardware or another model; rsemu's not_before/enable-latch/fetch-spacing behavior is deliberately not exercised as a comparison input. For ChipComposer comparison, feed the same fixture without public API changes: fixture writes -> Apu::write_register(cycle, address, value), fixture reads -> Apu::read_register(cycle, 0x4015, open_bus), fixture DMC memory -> DmcMemory::read_dmc, end_cycle -> advance_to, and DmcFetchObserver records DmcFetch { cpu_cycle, address }. Compare integers/sequences exactly: output_level_events (cycle, level), status_reads (cycle, open_bus, value), observations (cycle, output_level, status_value; label is metadata), fetch_completions (cycle, address; byte is the fixture memory byte at address), and final_state (cycle, output_level, status_value); compare booleans derived from status bits. Do not apply tolerances or silently normalize differences. fetch_requests scheduling metadata (serial/kind/requested_cycle/not_before_cycle/first_observed_cycle), fetch_withdrawals, observations.irq_line, and irq_line_edges are recorded reference metadata; not_before is rsemu's CPU-facing model and does not gate the adapter's service timing, and ChipComposer's current public API has no IRQ-line getter or separate pre-service request metadata equivalent. The fixture's cycle-0 multiple register writes and same-cycle $4015 write/read are an abstract CPU-level input sequence, not CPU-emittable/hardware timing evidence; cycle-0 status is not hardware timing evidence.",
     "limitations": [
-      "Scope is only the DMC output level, DMC status/IRQ flag as visible through $4015/irq_level, and the APU-side dma_request/dma_complete schedule. It does not emit or compare rsemu's overall mixer/audio output.",
+      "Scope is only the DMC output level, DMC status/IRQ flag as visible through $4015/irq_level, and the APU-side dma_request/dma_complete service schedule. It does not emit or compare rsemu's overall mixer/audio output.",
       "rsemu has no public per-channel DAC getters for pulse/triangle/noise; those channels and the nonlinear mixer are outside this tool's scope.",
       "No CPU, PPU, cartridge bus, OAM DMA, DMA halt/dummy/alignment/get choreography, CPU stall count, aborted-DMA timing, or game-cycle timing is modeled or claimed.",
-      "The dma_request/dma_complete completion cycles are a deterministic test-harness service schedule, not hardware fetch-get cycles or a ChipComposer CPU stall model.",
-      "The deterministic construction/reset state and DMC timer/output-unit phase are rsemu-dev-nes 0.2.2 model policy; they are not a universal physical reset state. In particular, rsemu starts the DMC timer at 0, ticks it on get cycles, does not reset the timer on $4010 writes, and starts the output unit with an eight-clock silence interval.",
+      "DMC byte service is the declared M2 APU-only synchronous reader-service abstraction; completion cycles are not hardware DMA get/stall cycles or a CPU stall model. rsemu not_before/enable-latch metadata is preserved in fetch_requests as CPU-facing reference metadata only, and rsemu not_before/enable-latch/fetch-spacing behavior is deliberately not exercised as a comparison input.",
+      "The restoration/reconstruction reset state and DMC timer/output-unit phase are a declared deterministic comparison model aligned to ChipComposer's emulation/product reset policy; they are not a universal physical reset state. Because the reset model and synchronous byte-service policy are declared comparison inputs shared with ChipComposer's APU-only policy, exact agreement validates rsemu's independent DMC delta/8-bit-shifter/loop/IRQ/reader/status implementation under those boundary conditions and does not independently validate ChipComposer's reset-phase or synchronous-reader-service policy against hardware or another model. NESdev leaves CPU/APU power-on get-put alignment random (two phases) and DMC internal reset/output-unit phase undocumented/revision-dependent.",
       "No overall mixer parity, filtered PCM, analog output, physical-console identity, or hardware truth is claimed. rsemu uses a different Q16 mixer table/formula and the host filter is not modeled here.",
       "rsemu's $4011 same-cycle automatic-update collision is not modeled (the write always takes effect); fixtures avoid same-cycle $4011/timer-clock collisions.",
-      "rsemu exposes no direct bits_remaining/bytes_remaining/shift-register getters; byte fetch events and $4015 bit 4/bit 7 are the observable DMC state surfaces used here.",
-      "The irq_level output follows rsemu's one-CPU-cycle-delayed irq_out sampling; $4015 bit 7 reports the DMC IRQ flag directly. Later ChipComposer comparison should treat status bit 7 as the primary IRQ evidence and irq_line_edges as reference metadata.",
-      "This tool is verification-only and does not resolve ADR-006 or authorize a production APU/driver selection."
+      "rsemu exposes no direct bits_remaining/bytes_remaining/shift-register getters; the adapter validates the runtime-generated baseline payload's pinned v4 layout and reset values via assertions/tests when constructing its reset state, while byte fetch events and $4015 bit 4/bit 7 remain the observable DMC state surfaces compared here. Any rsemu version/pin change requires revalidating payload length/offsets and regenerating expected output.",
+      "The irq_level output follows rsemu's one-CPU-cycle-delayed irq_out sampling; $4015 bit 7 reports the DMC IRQ flag directly. ChipComposer comparison treats status bit 7 as the primary IRQ evidence and irq_line_edges as reference metadata.",
+      "This tool is verification-only and does not resolve ADR-006 or authorize a production APU/driver selection; the fixture and declared comparison model remain bounded digital evidence, not hardware truth.",
+      "The fixture's cycle-0 multiple register writes and same-cycle $4015 write/read are an abstract CPU-level input sequence, not CPU-emittable/hardware timing evidence; cycle-0 status is not hardware timing evidence.",
+      "The nes.apu v4 baseline payload is generated at runtime through public Device::save and its layout/reset fields are pinned by assertions/tests, not a checked-in artifact; it is not hardware reset truth."
     ]
   },
   "fixture": {
@@ -42,7 +44,7 @@
     "fixture_file_sha256": "641ce945202faf25fd559ca99d31961bb71502bd2495f4efc9388e25a4549ac9",
     "scenario_count": 7
   },
-  "results_sha256": "874e0ca663a6f6c085fb03671153893883e7023090050038955b4a37d9bb71ec",
+  "results_sha256": "d1a022e23e4d7f0420c3e5f1e2959627fd3cf5c2838cb872b066f016a57a43a0",
   "results": [
     {
       "scenario": "direct_load_levels",
@@ -284,35 +286,35 @@
           "level": 64
         },
         {
-          "cycle": 433,
+          "cycle": 482,
           "level": 66
         },
         {
-          "cycle": 487,
+          "cycle": 536,
           "level": 64
         },
         {
-          "cycle": 541,
+          "cycle": 590,
           "level": 66
         },
         {
-          "cycle": 595,
+          "cycle": 644,
           "level": 64
         },
         {
-          "cycle": 649,
+          "cycle": 698,
           "level": 62
         },
         {
-          "cycle": 703,
+          "cycle": 752,
           "level": 64
         },
         {
-          "cycle": 757,
+          "cycle": 806,
           "level": 62
         },
         {
-          "cycle": 811,
+          "cycle": 860,
           "level": 64
         }
       ],
@@ -330,7 +332,7 @@
         {
           "serial": 1,
           "kind": "load",
-          "cycle": 3,
+          "cycle": 0,
           "address": 49152,
           "byte": 165,
           "accepted": true
@@ -351,10 +353,10 @@
           "cycle": 0,
           "label": "after_enable_active",
           "open_bus": 0,
-          "value": 16,
-          "dmc_active": true,
+          "value": 128,
+          "dmc_active": false,
           "frame_irq": false,
-          "dmc_irq": false
+          "dmc_irq": true
         },
         {
           "cycle": 4,
@@ -388,7 +390,7 @@
         {
           "cycle": 500,
           "label": "during_byte_output",
-          "output_level": 64,
+          "output_level": 66,
           "status_value": 0,
           "dmc_active": false,
           "frame_irq": false,
@@ -398,7 +400,7 @@
         {
           "cycle": 850,
           "label": "after_byte_clock_out",
-          "output_level": 64,
+          "output_level": 62,
           "status_value": 0,
           "dmc_active": false,
           "frame_irq": false,
@@ -408,7 +410,7 @@
       ],
       "irq_line_edges": [
         {
-          "cycle": 4,
+          "cycle": 1,
           "line": "high"
         },
         {
@@ -426,13 +428,13 @@
         "irq_line": "low"
       },
       "digests": {
-        "output_level_events_sha256": "9d7385972992332d6b6ee50438c6b1f0f1028bdf75b7d3fb969edb040973fb25",
+        "output_level_events_sha256": "fbb25aab42fedf9d4715283018dfef8dd4e91c1b024fb136a2c024f39ef2a6f3",
         "fetch_requests_sha256": "9b84592fc8d4821d9d04e3ae34116fb5cf78529047f5361fe1a623fa9c13bd47",
-        "fetch_completions_sha256": "cc597652eb7346cead03b85703111f486bfcbe41e59c809932cdaa75890058d0",
+        "fetch_completions_sha256": "9e91c5da8de2a282beac716af81bc0f09ed5b82bb83d1773074ccd1738a43fcc",
         "fetch_withdrawals_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "status_reads_sha256": "74209e08ab7a68c11cde7df71bddf2c529871c29f7452538837953fd47ff937f",
-        "observations_sha256": "65794ed8f28aeb7277911f95ee998284bb4b067eba9c07de5d4a92c2d332c677",
-        "irq_line_edges_sha256": "bbd15f4aca78d578602b89c0c56c8f3a1654a952fa651845463a23e5f9f9ca07",
+        "status_reads_sha256": "30ed1573487cb8c54c3498a1d120005fa9c071d7639d8c5b80437cdd747e37f2",
+        "observations_sha256": "164bb7992e9a68a466a487483288995425d8d74c9f07b647cdf4121f93102ca5",
+        "irq_line_edges_sha256": "1c4ef3b2310362052a10b5a2ee917df402d1d50aaab303ce72340ba50410a2bf",
         "fetched_bytes_sha256": "6922e93e3827642ce4b883c756b31abf80036649d3614bf5fcb3adda43b8ea32"
       }
     },
@@ -450,35 +452,35 @@
           "level": 64
         },
         {
-          "cycle": 401,
+          "cycle": 448,
           "level": 66
         },
         {
-          "cycle": 451,
+          "cycle": 498,
           "level": 64
         },
         {
-          "cycle": 501,
+          "cycle": 548,
           "level": 66
         },
         {
-          "cycle": 551,
+          "cycle": 598,
           "level": 64
         },
         {
-          "cycle": 601,
+          "cycle": 648,
           "level": 62
         },
         {
-          "cycle": 651,
+          "cycle": 698,
           "level": 64
         },
         {
-          "cycle": 701,
+          "cycle": 748,
           "level": 62
         },
         {
-          "cycle": 751,
+          "cycle": 798,
           "level": 64
         }
       ],
@@ -496,7 +498,7 @@
         {
           "serial": 1,
           "kind": "load",
-          "cycle": 3,
+          "cycle": 0,
           "address": 49152,
           "byte": 165,
           "accepted": true
@@ -517,10 +519,10 @@
           "cycle": 0,
           "label": "after_enable_active",
           "open_bus": 0,
-          "value": 16,
-          "dmc_active": true,
+          "value": 128,
+          "dmc_active": false,
           "frame_irq": false,
-          "dmc_irq": false
+          "dmc_irq": true
         },
         {
           "cycle": 4,
@@ -574,7 +576,7 @@
       ],
       "irq_line_edges": [
         {
-          "cycle": 4,
+          "cycle": 1,
           "line": "high"
         },
         {
@@ -592,13 +594,13 @@
         "irq_line": "low"
       },
       "digests": {
-        "output_level_events_sha256": "0578ca52f6d297d888fd90c8d8511732a7fbe5e9335677c8d79c06186f671ee6",
+        "output_level_events_sha256": "cb56ff32c740332425ee3545d2377faff813f256ac73efbe76c85bb6dc860e5f",
         "fetch_requests_sha256": "9b84592fc8d4821d9d04e3ae34116fb5cf78529047f5361fe1a623fa9c13bd47",
-        "fetch_completions_sha256": "cc597652eb7346cead03b85703111f486bfcbe41e59c809932cdaa75890058d0",
+        "fetch_completions_sha256": "9e91c5da8de2a282beac716af81bc0f09ed5b82bb83d1773074ccd1738a43fcc",
         "fetch_withdrawals_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "status_reads_sha256": "74209e08ab7a68c11cde7df71bddf2c529871c29f7452538837953fd47ff937f",
+        "status_reads_sha256": "30ed1573487cb8c54c3498a1d120005fa9c071d7639d8c5b80437cdd747e37f2",
         "observations_sha256": "65794ed8f28aeb7277911f95ee998284bb4b067eba9c07de5d4a92c2d332c677",
-        "irq_line_edges_sha256": "bbd15f4aca78d578602b89c0c56c8f3a1654a952fa651845463a23e5f9f9ca07",
+        "irq_line_edges_sha256": "1c4ef3b2310362052a10b5a2ee917df402d1d50aaab303ce72340ba50410a2bf",
         "fetched_bytes_sha256": "6922e93e3827642ce4b883c756b31abf80036649d3614bf5fcb3adda43b8ea32"
       }
     },
@@ -630,7 +632,7 @@
         {
           "serial": 1,
           "kind": "load",
-          "cycle": 3,
+          "cycle": 0,
           "address": 49152,
           "byte": 165,
           "accepted": true
@@ -669,7 +671,7 @@
       "observations": [],
       "irq_line_edges": [
         {
-          "cycle": 4,
+          "cycle": 1,
           "line": "high"
         },
         {
@@ -689,11 +691,11 @@
       "digests": {
         "output_level_events_sha256": "e9acb7324eed4a70881e36501a8aebb92b54d2cb8c8739bd5128b14979614fab",
         "fetch_requests_sha256": "9b84592fc8d4821d9d04e3ae34116fb5cf78529047f5361fe1a623fa9c13bd47",
-        "fetch_completions_sha256": "cc597652eb7346cead03b85703111f486bfcbe41e59c809932cdaa75890058d0",
+        "fetch_completions_sha256": "9e91c5da8de2a282beac716af81bc0f09ed5b82bb83d1773074ccd1738a43fcc",
         "fetch_withdrawals_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
         "status_reads_sha256": "e1577ce46fbe93f89e53692c01c9a501e5bce2bca50b2dee060beeade1f1fc11",
         "observations_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "irq_line_edges_sha256": "53401a09853f43a220062a6047f25f3d4a74c1362b05066c56e31dd60ba6278a",
+        "irq_line_edges_sha256": "9bbf1b07743ef4c3eff9e9ff19c38ddf39b91dd4e04e4f0e17bf54e885f2d492",
         "fetched_bytes_sha256": "6922e93e3827642ce4b883c756b31abf80036649d3614bf5fcb3adda43b8ea32"
       }
     },
@@ -725,7 +727,7 @@
         {
           "serial": 1,
           "kind": "load",
-          "cycle": 3,
+          "cycle": 0,
           "address": 49152,
           "byte": 165,
           "accepted": true
@@ -764,7 +766,7 @@
       "observations": [],
       "irq_line_edges": [
         {
-          "cycle": 4,
+          "cycle": 1,
           "line": "high"
         },
         {
@@ -784,11 +786,11 @@
       "digests": {
         "output_level_events_sha256": "e9acb7324eed4a70881e36501a8aebb92b54d2cb8c8739bd5128b14979614fab",
         "fetch_requests_sha256": "9b84592fc8d4821d9d04e3ae34116fb5cf78529047f5361fe1a623fa9c13bd47",
-        "fetch_completions_sha256": "cc597652eb7346cead03b85703111f486bfcbe41e59c809932cdaa75890058d0",
+        "fetch_completions_sha256": "9e91c5da8de2a282beac716af81bc0f09ed5b82bb83d1773074ccd1738a43fcc",
         "fetch_withdrawals_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
         "status_reads_sha256": "e1577ce46fbe93f89e53692c01c9a501e5bce2bca50b2dee060beeade1f1fc11",
         "observations_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "irq_line_edges_sha256": "53401a09853f43a220062a6047f25f3d4a74c1362b05066c56e31dd60ba6278a",
+        "irq_line_edges_sha256": "9bbf1b07743ef4c3eff9e9ff19c38ddf39b91dd4e04e4f0e17bf54e885f2d492",
         "fetched_bytes_sha256": "6922e93e3827642ce4b883c756b31abf80036649d3614bf5fcb3adda43b8ea32"
       }
     },
@@ -806,100 +808,96 @@
           "level": 64
         },
         {
-          "cycle": 433,
+          "cycle": 482,
           "level": 62
         },
         {
-          "cycle": 487,
+          "cycle": 536,
           "level": 60
         },
         {
-          "cycle": 541,
+          "cycle": 590,
           "level": 58
         },
         {
-          "cycle": 595,
+          "cycle": 644,
           "level": 56
         },
         {
-          "cycle": 649,
+          "cycle": 698,
           "level": 54
         },
         {
-          "cycle": 703,
+          "cycle": 752,
           "level": 52
         },
         {
-          "cycle": 757,
+          "cycle": 806,
           "level": 50
         },
         {
-          "cycle": 811,
+          "cycle": 860,
           "level": 48
         },
         {
-          "cycle": 865,
+          "cycle": 914,
           "level": 46
         },
         {
-          "cycle": 919,
+          "cycle": 968,
           "level": 44
         },
         {
-          "cycle": 973,
+          "cycle": 1022,
           "level": 42
         },
         {
-          "cycle": 1027,
+          "cycle": 1076,
           "level": 40
         },
         {
-          "cycle": 1081,
+          "cycle": 1130,
           "level": 38
         },
         {
-          "cycle": 1135,
+          "cycle": 1184,
           "level": 36
         },
         {
-          "cycle": 1189,
+          "cycle": 1238,
           "level": 34
         },
         {
-          "cycle": 1243,
+          "cycle": 1292,
           "level": 32
         },
         {
-          "cycle": 1297,
+          "cycle": 1346,
           "level": 30
         },
         {
-          "cycle": 1351,
+          "cycle": 1400,
           "level": 28
         },
         {
-          "cycle": 1405,
+          "cycle": 1454,
           "level": 26
         },
         {
-          "cycle": 1459,
+          "cycle": 1508,
           "level": 24
         },
         {
-          "cycle": 1513,
+          "cycle": 1562,
           "level": 22
         },
         {
-          "cycle": 1567,
+          "cycle": 1616,
           "level": 20
         },
         {
-          "cycle": 1621,
+          "cycle": 1670,
           "level": 18
-        },
-        {
-          "cycle": 1675,
-          "level": 16
         }
       ],
       "fetch_requests": [
@@ -915,40 +913,32 @@
           "serial": 2,
           "kind": "reload",
           "address": 49152,
-          "requested_cycle": 379,
-          "not_before_cycle": 7,
-          "first_observed_cycle": 379
+          "requested_cycle": 428,
+          "not_before_cycle": 4,
+          "first_observed_cycle": 428
         },
         {
           "serial": 3,
           "kind": "reload",
           "address": 49152,
-          "requested_cycle": 811,
-          "not_before_cycle": 383,
-          "first_observed_cycle": 811
+          "requested_cycle": 860,
+          "not_before_cycle": 432,
+          "first_observed_cycle": 860
         },
         {
           "serial": 4,
           "kind": "reload",
           "address": 49152,
-          "requested_cycle": 1243,
-          "not_before_cycle": 815,
-          "first_observed_cycle": 1243
-        },
-        {
-          "serial": 5,
-          "kind": "reload",
-          "address": 49152,
-          "requested_cycle": 1675,
-          "not_before_cycle": 1247,
-          "first_observed_cycle": 1675
+          "requested_cycle": 1292,
+          "not_before_cycle": 864,
+          "first_observed_cycle": 1292
         }
       ],
       "fetch_completions": [
         {
           "serial": 1,
           "kind": "load",
-          "cycle": 3,
+          "cycle": 0,
           "address": 49152,
           "byte": 0,
           "accepted": true
@@ -956,7 +946,7 @@
         {
           "serial": 2,
           "kind": "reload",
-          "cycle": 379,
+          "cycle": 428,
           "address": 49152,
           "byte": 0,
           "accepted": true
@@ -964,7 +954,7 @@
         {
           "serial": 3,
           "kind": "reload",
-          "cycle": 811,
+          "cycle": 860,
           "address": 49152,
           "byte": 0,
           "accepted": true
@@ -972,15 +962,7 @@
         {
           "serial": 4,
           "kind": "reload",
-          "cycle": 1243,
-          "address": 49152,
-          "byte": 0,
-          "accepted": true
-        },
-        {
-          "serial": 5,
-          "kind": "reload",
-          "cycle": 1675,
+          "cycle": 1292,
           "address": 49152,
           "byte": 0,
           "accepted": true
@@ -1020,7 +1002,7 @@
       "irq_line_edges": [],
       "final_state": {
         "cycle": 1700,
-        "output_level": 16,
+        "output_level": 18,
         "status_value": 16,
         "dmc_active": true,
         "frame_irq": false,
@@ -1028,14 +1010,14 @@
         "irq_line": "low"
       },
       "digests": {
-        "output_level_events_sha256": "946b9a0c154adee85bb173291d04c8120476c9c21986f2177fdef131cc99f19f",
-        "fetch_requests_sha256": "97f55fffd2b13e7781bf7562eba38d1aeca3d72d7f9e38e6932b8d1d3f428fca",
-        "fetch_completions_sha256": "30655b04752714336ec8387274d3a161e343319475f59243485be788082ce61e",
+        "output_level_events_sha256": "ba7ca376d54ab8d0b75ace3ac086376de18120812196d879163b6c9a2107db60",
+        "fetch_requests_sha256": "9034e4e4233fee7fbe701c513c9a63b8ad9de5207775eed3b550f433c561fabe",
+        "fetch_completions_sha256": "9fb8b104960457cc5bac17a1f8d0cef0df4692f8508e25f4356c29401e7b8d9b",
         "fetch_withdrawals_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
         "status_reads_sha256": "ecd4363daa82ee099cdf8aff66e3194cce7fcc85766bd4a5799ac04cd1e58449",
         "observations_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
         "irq_line_edges_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-        "fetched_bytes_sha256": "8855508aade16ec573d21e6a485dfd0a7624085c1a14b5ecdd6485de0c6839a4"
+        "fetched_bytes_sha256": "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"
       }
     },
     {
@@ -1052,107 +1034,107 @@
           "level": 64
         },
         {
-          "cycle": 401,
+          "cycle": 448,
           "level": 62
         },
         {
-          "cycle": 451,
+          "cycle": 498,
           "level": 60
         },
         {
-          "cycle": 501,
+          "cycle": 548,
           "level": 58
         },
         {
-          "cycle": 551,
+          "cycle": 598,
           "level": 56
         },
         {
-          "cycle": 601,
+          "cycle": 648,
           "level": 54
         },
         {
-          "cycle": 651,
+          "cycle": 698,
           "level": 52
         },
         {
-          "cycle": 701,
+          "cycle": 748,
           "level": 50
         },
         {
-          "cycle": 751,
+          "cycle": 798,
           "level": 48
         },
         {
-          "cycle": 801,
+          "cycle": 848,
           "level": 46
         },
         {
-          "cycle": 851,
+          "cycle": 898,
           "level": 44
         },
         {
-          "cycle": 901,
+          "cycle": 948,
           "level": 42
         },
         {
-          "cycle": 951,
+          "cycle": 998,
           "level": 40
         },
         {
-          "cycle": 1001,
+          "cycle": 1048,
           "level": 38
         },
         {
-          "cycle": 1051,
+          "cycle": 1098,
           "level": 36
         },
         {
-          "cycle": 1101,
+          "cycle": 1148,
           "level": 34
         },
         {
-          "cycle": 1151,
+          "cycle": 1198,
           "level": 32
         },
         {
-          "cycle": 1201,
+          "cycle": 1248,
           "level": 30
         },
         {
-          "cycle": 1251,
+          "cycle": 1298,
           "level": 28
         },
         {
-          "cycle": 1301,
+          "cycle": 1348,
           "level": 26
         },
         {
-          "cycle": 1351,
+          "cycle": 1398,
           "level": 24
         },
         {
-          "cycle": 1401,
+          "cycle": 1448,
           "level": 22
         },
         {
-          "cycle": 1451,
+          "cycle": 1498,
           "level": 20
         },
         {
-          "cycle": 1501,
+          "cycle": 1548,
           "level": 18
         },
         {
-          "cycle": 1551,
+          "cycle": 1598,
           "level": 16
         },
         {
-          "cycle": 1601,
+          "cycle": 1648,
           "level": 14
         },
         {
-          "cycle": 1651,
+          "cycle": 1698,
           "level": 12
         }
       ],
@@ -1169,40 +1151,40 @@
           "serial": 2,
           "kind": "reload",
           "address": 49152,
-          "requested_cycle": 351,
-          "not_before_cycle": 7,
-          "first_observed_cycle": 351
+          "requested_cycle": 398,
+          "not_before_cycle": 4,
+          "first_observed_cycle": 398
         },
         {
           "serial": 3,
           "kind": "reload",
           "address": 49152,
-          "requested_cycle": 751,
-          "not_before_cycle": 355,
-          "first_observed_cycle": 751
+          "requested_cycle": 798,
+          "not_before_cycle": 402,
+          "first_observed_cycle": 798
         },
         {
           "serial": 4,
           "kind": "reload",
           "address": 49152,
-          "requested_cycle": 1151,
-          "not_before_cycle": 755,
-          "first_observed_cycle": 1151
+          "requested_cycle": 1198,
+          "not_before_cycle": 802,
+          "first_observed_cycle": 1198
         },
         {
           "serial": 5,
           "kind": "reload",
           "address": 49152,
-          "requested_cycle": 1551,
-          "not_before_cycle": 1155,
-          "first_observed_cycle": 1551
+          "requested_cycle": 1598,
+          "not_before_cycle": 1202,
+          "first_observed_cycle": 1598
         }
       ],
       "fetch_completions": [
         {
           "serial": 1,
           "kind": "load",
-          "cycle": 3,
+          "cycle": 0,
           "address": 49152,
           "byte": 0,
           "accepted": true
@@ -1210,7 +1192,7 @@
         {
           "serial": 2,
           "kind": "reload",
-          "cycle": 351,
+          "cycle": 398,
           "address": 49152,
           "byte": 0,
           "accepted": true
@@ -1218,7 +1200,7 @@
         {
           "serial": 3,
           "kind": "reload",
-          "cycle": 751,
+          "cycle": 798,
           "address": 49152,
           "byte": 0,
           "accepted": true
@@ -1226,7 +1208,7 @@
         {
           "serial": 4,
           "kind": "reload",
-          "cycle": 1151,
+          "cycle": 1198,
           "address": 49152,
           "byte": 0,
           "accepted": true
@@ -1234,7 +1216,7 @@
         {
           "serial": 5,
           "kind": "reload",
-          "cycle": 1551,
+          "cycle": 1598,
           "address": 49152,
           "byte": 0,
           "accepted": true
@@ -1282,9 +1264,9 @@
         "irq_line": "low"
       },
       "digests": {
-        "output_level_events_sha256": "895403773430d614d9b30953eaea292d67aeba002f81ae9a3285cf207d96511f",
-        "fetch_requests_sha256": "961aba1237c9878307a972da23cea9236f2c792a2bd5a9f64378fe51d1b608a1",
-        "fetch_completions_sha256": "01b97cff8e490e9ae434ffe41f7c533f4e1ca3e4bd6437d2ed4fddfa5a7446d4",
+        "output_level_events_sha256": "b15af1f3ecf53d90bc02fbd40003d0b77cc6c491f4a7de2b5ba96d2b65066c19",
+        "fetch_requests_sha256": "24f396ecc740808404cdb0dd8076f573240399881df3cecf9489517336a0f1f0",
+        "fetch_completions_sha256": "48fd8e888f9580773894451471eef60b36a7fc14e289d1610f649137c0f5796b",
         "fetch_withdrawals_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
         "status_reads_sha256": "ecd4363daa82ee099cdf8aff66e3194cce7fcc85766bd4a5799ac04cd1e58449",
         "observations_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
@@ -1306,35 +1288,35 @@
           "level": 64
         },
         {
-          "cycle": 3425,
+          "cycle": 856,
           "level": 66
         },
         {
-          "cycle": 3853,
+          "cycle": 1284,
           "level": 64
         },
         {
-          "cycle": 4281,
+          "cycle": 1712,
           "level": 66
         },
         {
-          "cycle": 4709,
+          "cycle": 2140,
           "level": 64
         },
         {
-          "cycle": 5137,
+          "cycle": 2568,
           "level": 62
         },
         {
-          "cycle": 5565,
+          "cycle": 2996,
           "level": 64
         },
         {
-          "cycle": 5993,
+          "cycle": 3424,
           "level": 62
         },
         {
-          "cycle": 6421,
+          "cycle": 3852,
           "level": 64
         }
       ],
@@ -1352,7 +1334,7 @@
         {
           "serial": 1,
           "kind": "load",
-          "cycle": 3,
+          "cycle": 0,
           "address": 49152,
           "byte": 165,
           "accepted": true
@@ -1393,9 +1375,9 @@
         "irq_line": "low"
       },
       "digests": {
-        "output_level_events_sha256": "f89695e813133fef300934b01ed4be10840edd22c8c6f34e249d65e7ffc241aa",
+        "output_level_events_sha256": "9e598f884d2dae65f5e01f428994ecd415b5855ab4b896948fc6bf98ba3c52f2",
         "fetch_requests_sha256": "9b84592fc8d4821d9d04e3ae34116fb5cf78529047f5361fe1a623fa9c13bd47",
-        "fetch_completions_sha256": "cc597652eb7346cead03b85703111f486bfcbe41e59c809932cdaa75890058d0",
+        "fetch_completions_sha256": "9e91c5da8de2a282beac716af81bc0f09ed5b82bb83d1773074ccd1738a43fcc",
         "fetch_withdrawals_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
         "status_reads_sha256": "9a1d9244af5f75a82c2f9ba1269153e7bca2ba1d993050e1e81ac8d7fb80b54b",
         "observations_sha256": "93ff8bccf840ef377ee79cdd9459f03af9e268f856a33d5b068a631579d03000",
@@ -1417,35 +1399,35 @@
           "level": 64
         },
         {
-          "cycle": 3185,
+          "cycle": 796,
           "level": 66
         },
         {
-          "cycle": 3583,
+          "cycle": 1194,
           "level": 64
         },
         {
-          "cycle": 3981,
+          "cycle": 1592,
           "level": 66
         },
         {
-          "cycle": 4379,
+          "cycle": 1990,
           "level": 64
         },
         {
-          "cycle": 4777,
+          "cycle": 2388,
           "level": 62
         },
         {
-          "cycle": 5175,
+          "cycle": 2786,
           "level": 64
         },
         {
-          "cycle": 5573,
+          "cycle": 3184,
           "level": 62
         },
         {
-          "cycle": 5971,
+          "cycle": 3582,
           "level": 64
         }
       ],
@@ -1463,7 +1445,7 @@
         {
           "serial": 1,
           "kind": "load",
-          "cycle": 3,
+          "cycle": 0,
           "address": 49152,
           "byte": 165,
           "accepted": true
@@ -1504,9 +1486,9 @@
         "irq_line": "low"
       },
       "digests": {
-        "output_level_events_sha256": "fddb089485c9648ca9a09b8dde6c96a8dc0cdc16a969cb03d0f6a5d1a92c58c0",
+        "output_level_events_sha256": "e382319cad842a5fa14455aed00923bee7e0c27b744c0e936550fb59f6499fc8",
         "fetch_requests_sha256": "9b84592fc8d4821d9d04e3ae34116fb5cf78529047f5361fe1a623fa9c13bd47",
-        "fetch_completions_sha256": "cc597652eb7346cead03b85703111f486bfcbe41e59c809932cdaa75890058d0",
+        "fetch_completions_sha256": "9e91c5da8de2a282beac716af81bc0f09ed5b82bb83d1773074ccd1738a43fcc",
         "fetch_withdrawals_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
         "status_reads_sha256": "9a1d9244af5f75a82c2f9ba1269153e7bca2ba1d993050e1e81ac8d7fb80b54b",
         "observations_sha256": "93ff8bccf840ef377ee79cdd9459f03af9e268f856a33d5b068a631579d03000",
@@ -1542,7 +1524,7 @@
         {
           "serial": 1,
           "kind": "load",
-          "cycle": 3,
+          "cycle": 0,
           "address": 49152,
           "byte": 0,
           "accepted": true
@@ -1595,7 +1577,7 @@
       "digests": {
         "output_level_events_sha256": "66d0761ccf51eeb26d1f9aaa53f850e898d98c2db2145c8757eaec83ab9fab32",
         "fetch_requests_sha256": "9b84592fc8d4821d9d04e3ae34116fb5cf78529047f5361fe1a623fa9c13bd47",
-        "fetch_completions_sha256": "851055af726210a3d4a09379867683d5cd32c8bd0ab5a2184ec21f775a1e9f83",
+        "fetch_completions_sha256": "c7760f64200dfa6a91b4db00cded55ee7da25328b8d564cd382e20dc90ec5f1d",
         "fetch_withdrawals_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
         "status_reads_sha256": "6cba5ec620c8c4cb8cfd7b67a011ceab63ce3ca1daffa8d8213098b3573db035",
         "observations_sha256": "8ac6a3823ec512a35eff0ff1d00f5327de1567c7392d5f4f78bfb58ffe64157a",
@@ -1631,7 +1613,7 @@
         {
           "serial": 1,
           "kind": "load",
-          "cycle": 3,
+          "cycle": 0,
           "address": 49152,
           "byte": 0,
           "accepted": true
@@ -1684,7 +1666,7 @@
       "digests": {
         "output_level_events_sha256": "66d0761ccf51eeb26d1f9aaa53f850e898d98c2db2145c8757eaec83ab9fab32",
         "fetch_requests_sha256": "9b84592fc8d4821d9d04e3ae34116fb5cf78529047f5361fe1a623fa9c13bd47",
-        "fetch_completions_sha256": "851055af726210a3d4a09379867683d5cd32c8bd0ab5a2184ec21f775a1e9f83",
+        "fetch_completions_sha256": "c7760f64200dfa6a91b4db00cded55ee7da25328b8d564cd382e20dc90ec5f1d",
         "fetch_withdrawals_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
         "status_reads_sha256": "6cba5ec620c8c4cb8cfd7b67a011ceab63ce3ca1daffa8d8213098b3573db035",
         "observations_sha256": "8ac6a3823ec512a35eff0ff1d00f5327de1567c7392d5f4f78bfb58ffe64157a",
@@ -1720,7 +1702,7 @@
         {
           "serial": 1,
           "kind": "load",
-          "cycle": 3,
+          "cycle": 0,
           "address": 49152,
           "byte": 255,
           "accepted": true
@@ -1773,7 +1755,7 @@
       "digests": {
         "output_level_events_sha256": "af504b836669cfff52c6ccfaca9d40f887ea48e8eb6f9e0c6cd2d464ea27c152",
         "fetch_requests_sha256": "9b84592fc8d4821d9d04e3ae34116fb5cf78529047f5361fe1a623fa9c13bd47",
-        "fetch_completions_sha256": "15c2765813fdf30359c071fdc40bbc6702436b32eb9a0be1e67c67017e411328",
+        "fetch_completions_sha256": "053301599c856adaa9c993935c559568792f3bcbd5a54a7a731540ef7e7ddc0d",
         "fetch_withdrawals_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
         "status_reads_sha256": "6cba5ec620c8c4cb8cfd7b67a011ceab63ce3ca1daffa8d8213098b3573db035",
         "observations_sha256": "af59576a2f2e6b000929b5d0efcfe6a084b6f16f0029da16db8356b768c79458",
@@ -1809,7 +1791,7 @@
         {
           "serial": 1,
           "kind": "load",
-          "cycle": 3,
+          "cycle": 0,
           "address": 49152,
           "byte": 255,
           "accepted": true
@@ -1862,7 +1844,7 @@
       "digests": {
         "output_level_events_sha256": "af504b836669cfff52c6ccfaca9d40f887ea48e8eb6f9e0c6cd2d464ea27c152",
         "fetch_requests_sha256": "9b84592fc8d4821d9d04e3ae34116fb5cf78529047f5361fe1a623fa9c13bd47",
-        "fetch_completions_sha256": "15c2765813fdf30359c071fdc40bbc6702436b32eb9a0be1e67c67017e411328",
+        "fetch_completions_sha256": "053301599c856adaa9c993935c559568792f3bcbd5a54a7a731540ef7e7ddc0d",
         "fetch_withdrawals_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
         "status_reads_sha256": "6cba5ec620c8c4cb8cfd7b67a011ceab63ce3ca1daffa8d8213098b3573db035",
         "observations_sha256": "af59576a2f2e6b000929b5d0efcfe6a084b6f16f0029da16db8356b768c79458",

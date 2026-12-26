@@ -48,10 +48,13 @@ impl Sweep {
 
     /// Clock on a half-frame event.
     ///
-    /// Timing details beyond the documented divider/reload conditions are a
-    /// declared trace-skeleton limitation; the target mute itself is complete.
+    /// The current-period update is skipped when the channel is currently
+    /// muted by either condition: current period `t < 8` or target overflow
+    /// above `$7FF`. Timing details beyond the documented divider/reload
+    /// conditions and muting checks are a declared trace-skeleton limitation.
     pub(crate) fn clock_half_frame(&mut self, timer: &mut u16, pulse1: bool) {
-        if self.divider == 0 && self.enabled && self.shift > 0 && !self.mutes(*timer, pulse1) {
+        let muted = *timer < 8 || self.mutes(*timer, pulse1);
+        if self.divider == 0 && self.enabled && self.shift > 0 && !muted {
             *timer = self.target(*timer, pulse1).clamp(0, 0x07FF) as u16;
         }
         if self.divider == 0 || self.reload {

@@ -747,9 +747,9 @@
       "frames": 64064,
       "timeline_content_hash": "cab769536e1713b1d8f8ac315cf6057204c4f67ecff823c144c02080923a0120",
       "trace": {
-        "pcm_sha256": "c17dee05870ac35bf80409716f60eb6d151f96791a08f0bd2e0cbc3772cc3b10",
-        "nonzero_frames": 64047,
-        "peak_abs": 24743
+        "pcm_sha256": "afb50ba6df7022d01945dcb0c94f6daebfbfff6b7f4072cd19cddc4f6a9b8a03",
+        "nonzero_frames": 64042,
+        "peak_abs": 24928
       },
       "checkpoints": [
         {
@@ -807,7 +807,7 @@
             "timer_period": 0,
             "timer_counter": 0,
             "sequence_step": 0,
-            "output": 0,
+            "output": 15,
             "sequence_active": false
           },
           "noise": {
@@ -908,9 +908,9 @@
             "linear_reload_flag": true,
             "length_counter": 254,
             "timer_period": 854,
-            "timer_counter": 0,
+            "timer_counter": 82,
             "sequence_step": 0,
-            "output": 0,
+            "output": 15,
             "sequence_active": false
           },
           "noise": {
@@ -925,9 +925,9 @@
             "mode": "normal",
             "period_index": 4,
             "period_cpu_cycles": 64,
-            "timer_counter": 62,
+            "timer_counter": 64,
             "length_counter": 254,
-            "lfsr": 256,
+            "lfsr": 128,
             "output": 12
           },
           "dmc": {
@@ -1011,7 +1011,7 @@
             "linear_reload_flag": true,
             "length_counter": 254,
             "timer_period": 427,
-            "timer_counter": 128,
+            "timer_counter": 181,
             "sequence_step": 24,
             "output": 8,
             "sequence_active": true
@@ -1028,9 +1028,9 @@
             "mode": "normal",
             "period_index": 5,
             "period_cpu_cycles": 96,
-            "timer_counter": 39,
+            "timer_counter": 65,
             "length_counter": 254,
-            "lfsr": 5471,
+            "lfsr": 1367,
             "output": 0
           },
           "dmc": {
@@ -1114,7 +1114,7 @@
             "linear_reload_flag": true,
             "length_counter": 254,
             "timer_period": 427,
-            "timer_counter": 204,
+            "timer_counter": 247,
             "sequence_step": 25,
             "output": 9,
             "sequence_active": true
@@ -1131,9 +1131,9 @@
             "mode": "normal",
             "period_index": 5,
             "period_cpu_cycles": 96,
-            "timer_counter": 39,
+            "timer_counter": 1,
             "length_counter": 254,
-            "lfsr": 28397,
+            "lfsr": 15837,
             "output": 0
           },
           "dmc": {
@@ -1217,7 +1217,7 @@
             "linear_reload_flag": true,
             "length_counter": 254,
             "timer_period": 338,
-            "timer_counter": 277,
+            "timer_counter": 310,
             "sequence_step": 17,
             "output": 1,
             "sequence_active": true
@@ -1234,10 +1234,10 @@
             "mode": "short",
             "period_index": 12,
             "period_cpu_cycles": 762,
-            "timer_counter": 58,
+            "timer_counter": 287,
             "length_counter": 254,
-            "lfsr": 23981,
-            "output": 0
+            "lfsr": 30576,
+            "output": 9
           },
           "dmc": {
             "enabled": true,
@@ -1320,7 +1320,7 @@
             "linear_reload_flag": true,
             "length_counter": 0,
             "timer_period": 338,
-            "timer_counter": 109,
+            "timer_counter": 319,
             "sequence_step": 4,
             "output": 11,
             "sequence_active": false
@@ -1337,9 +1337,9 @@
             "mode": "short",
             "period_index": 12,
             "period_cpu_cycles": 762,
-            "timer_counter": 463,
+            "timer_counter": 692,
             "length_counter": 0,
-            "lfsr": 3943,
+            "lfsr": 11865,
             "output": 0
           },
           "dmc": {
@@ -1374,11 +1374,11 @@
       "provisional_band_limited_box4": {
         "status": "provisional diagnostic identity/metrics only; not a filter-quality or tolerance claim",
         "rendering_mode": "BandLimitedBox4",
-        "pcm_sha256": "579024111a6a5919c2c523d6f4aa3e4a3c35733d483016d8f23838e502837ea2",
-        "nonzero_frames": 64054,
-        "peak_abs": 24743,
-        "sum_squares": 7695398422340,
-        "samples_differing_from_trace": 25654
+        "pcm_sha256": "47c64322afc4389ec56189636c1f470da0145656c30a0b80c589843bb58e56b5",
+        "nonzero_frames": 64051,
+        "peak_abs": 24928,
+        "sum_squares": 7723521184988,
+        "samples_differing_from_trace": 25939
       }
     },
     {
@@ -1387,9 +1387,9 @@
       "frames": 68964,
       "timeline_content_hash": "0970870c70fcb5403d3e12cdedfddad182f54458adc1a8e565a90949a13b04ac",
       "trace": {
-        "pcm_sha256": "e75a6711ea9a6da9206fe72a31f38e0e96c8f891c155192e2a8d61bf9e75a064",
-        "nonzero_frames": 68932,
-        "peak_abs": 23301
+        "pcm_sha256": "9721f2db09e4e53e8de031d7f4964e19b5657dc1e1bd41d1a9c29922bd35ebbe",
+        "nonzero_frames": 68942,
+        "peak_abs": 24928
       },
       "checkpoints": [
         {
@@ -1447,7 +1447,7 @@
             "timer_period": 0,
             "timer_counter": 0,
             "sequence_step": 0,
-            "output": 0,
+            "output": 15,
             "sequence_active": false
           },
           "noise": {
@@ -1548,9 +1548,9 @@
             "linear_reload_flag": true,
             "length_counter": 254,
             "timer_period": 854,
-            "timer_counter": 0,
+            "timer_counter": 82,
             "sequence_step": 0,
-            "output": 0,
+            "output": 15,
             "sequence_active": false
           },
           "noise": {
@@ -1565,9 +1565,9 @@
             "mode": "normal",
             "period_index": 4,
             "period_cpu_cycles": 60,
-            "timer_counter": 58,
+            "timer_counter": 60,
             "length_counter": 254,
-            "lfsr": 256,
+            "lfsr": 128,
             "output": 12
           },
           "dmc": {
@@ -1651,7 +1651,7 @@
             "linear_reload_flag": true,
             "length_counter": 254,
             "timer_period": 427,
-            "timer_counter": 129,
+            "timer_counter": 181,
             "sequence_step": 23,
             "output": 7,
             "sequence_active": true
@@ -1668,9 +1668,9 @@
             "mode": "normal",
             "period_index": 5,
             "period_cpu_cycles": 88,
-            "timer_counter": 55,
+            "timer_counter": 13,
             "length_counter": 254,
-            "lfsr": 25760,
+            "lfsr": 12880,
             "output": 12
           },
           "dmc": {
@@ -1754,7 +1754,7 @@
             "linear_reload_flag": true,
             "length_counter": 254,
             "timer_period": 427,
-            "timer_counter": 205,
+            "timer_counter": 247,
             "sequence_step": 24,
             "output": 8,
             "sequence_active": true
@@ -1771,10 +1771,10 @@
             "mode": "normal",
             "period_index": 5,
             "period_cpu_cycles": 88,
-            "timer_counter": 55,
+            "timer_counter": 21,
             "length_counter": 254,
-            "lfsr": 4212,
-            "output": 12
+            "lfsr": 17437,
+            "output": 0
           },
           "dmc": {
             "enabled": true,
@@ -1857,7 +1857,7 @@
             "linear_reload_flag": true,
             "length_counter": 254,
             "timer_period": 338,
-            "timer_counter": 278,
+            "timer_counter": 310,
             "sequence_step": 16,
             "output": 0,
             "sequence_active": true
@@ -1874,10 +1874,10 @@
             "mode": "short",
             "period_index": 12,
             "period_cpu_cycles": 708,
-            "timer_counter": 28,
+            "timer_counter": 61,
             "length_counter": 254,
-            "lfsr": 28579,
-            "output": 0
+            "lfsr": 25468,
+            "output": 9
           },
           "dmc": {
             "enabled": true,
@@ -1960,7 +1960,7 @@
             "linear_reload_flag": true,
             "length_counter": 0,
             "timer_period": 338,
-            "timer_counter": 110,
+            "timer_counter": 319,
             "sequence_step": 3,
             "output": 12,
             "sequence_active": false
@@ -1977,9 +1977,9 @@
             "mode": "short",
             "period_index": 12,
             "period_cpu_cycles": 708,
-            "timer_counter": 391,
+            "timer_counter": 424,
             "length_counter": 0,
-            "lfsr": 28410,
+            "lfsr": 3639,
             "output": 0
           },
           "dmc": {
@@ -2014,11 +2014,11 @@
       "provisional_band_limited_box4": {
         "status": "provisional diagnostic identity/metrics only; not a filter-quality or tolerance claim",
         "rendering_mode": "BandLimitedBox4",
-        "pcm_sha256": "4ee65d685fed503d180d2926be73768d4ed837405ae5f4a1c9bb29476a4045fa",
-        "nonzero_frames": 68943,
-        "peak_abs": 23301,
-        "sum_squares": 8346576830177,
-        "samples_differing_from_trace": 27576
+        "pcm_sha256": "37d451154d349085c683ac1ce7a95c99f00b405cc63e8dca70a348280f3dd583",
+        "nonzero_frames": 68948,
+        "peak_abs": 24835,
+        "sum_squares": 8384529965561,
+        "samples_differing_from_trace": 27640
       }
     }
   ]

@@ -13,7 +13,14 @@
 //! the DMC timer input advance on the APU phase grid (every second CPU cycle),
 //! per NESdev "APU"/"APU DMC"/"APU Divider" timer and divider semantics. The
 //! chosen reset phase is an emulation/product policy and does not claim a
-//! universal physical power-on phase. The DMC fetch observer reports only
+//! universal physical power-on phase. On this phase grid even CPU cycles are
+//! get cycles and odd CPU cycles are put cycles; `$4015` frame-IRQ read-clear
+//! timing uses that grid and `$4017` writes keep the existing 4-cycle get /
+//! 3-cycle put delay policy. Triangle reset selects sequence step 0 and held
+//! DAC output 15 (`TRIANGLE_SEQUENCE[0]`), a documented deterministic reset
+//! model rather than universal physical power-on proof. The triangle timer
+//! divider runs every CPU cycle; length/linear counters gate only the
+//! sequencer phase and held output. The DMC fetch observer reports only
 //! APU-side reader fetch cycle and address and is not a CPU bus, DMA stall, or
 //! game-cycle timing model.
 
@@ -199,19 +206,20 @@ impl<M: DmcMemory, D: DmcFetchObserver> Apu<M, D> {
         }
 
         while self.last_cycle < cycle {
+            let clear = self.frame_counter.clear_cycle();
             let pending = self.frame_counter.pending_cycle();
             let next_frame = self
                 .frame_counter
                 .next_event(self.region)
                 .map(|(event_cycle, _)| event_cycle);
-            let next = match (pending, next_frame) {
-                (Some(pending), Some(frame)) => Some(pending.min(frame)),
-                (Some(pending), None) => Some(pending),
-                (None, Some(frame)) => Some(frame),
-                (None, None) => None,
-            };
+            let next = [clear, pending, next_frame].into_iter().flatten().min();
             let target = next.map_or(cycle, |next| next.min(cycle));
             self.advance_units_to(target);
+
+            // An armed `$4015` read-clear takes effect on its get cycle before
+            // any frame event on that cycle; a frame-counter set event for the
+            // same cycle is applied below and wins.
+            self.frame_counter.apply_clear(target);
 
             if self.frame_counter.pending_cycle() == Some(target) {
                 if self.frame_counter.apply_pending(target) == Some(FrameMode::FiveStep) {
@@ -229,9 +237,7 @@ impl<M: DmcMemory, D: DmcFetchObserver> Apu<M, D> {
                 if event.half {
                     self.clock_half_frame();
                 }
-                if event.irq {
-                    self.frame_counter.assert_irq(target);
-                }
+                self.frame_counter.apply_event_irq(event);
                 self.frame_counter.mark_event(target, event);
             }
 
@@ -383,11 +389,16 @@ impl<M: DmcMemory, D: DmcFetchObserver> Apu<M, D> {
     ///
     /// Bits 0–3 report nonzero length counters for pulse 1, pulse 2, triangle,
     /// and noise. Bit 4 reports DMC bytes remaining. Bit 5 is taken from the
-    /// caller's pre-read open-bus byte. Bit 6 reports the pending frame IRQ; an
-    /// ordinary read clears it, but a read at the same CPU cycle as the frame
-    /// IRQ assertion reports it set and leaves it pending. Bit 7 reports the
-    /// DMC IRQ without clearing it; DMC IRQ clears on any `$4015` write or by
-    /// clearing `$4010` bit 7.
+    /// caller's pre-read open-bus byte. Bit 6 reports the current frame IRQ
+    /// flag. This non-peek read does not clear the flag immediately: it arms a
+    /// clear that lands on the next get cycle (on the deterministic reset
+    /// phase-0 grid, even CPU cycles are get cycles, so a get-cycle read arms
+    /// the clear two cycles later and a put-cycle read arms it for the
+    /// following cycle). A frame-counter set event on that clear cycle wins
+    /// and leaves the flag set. A read at the same cycle as a flag-set event
+    /// reports it set and leaves it pending. Bit 7 reports the DMC IRQ without
+    /// clearing it; DMC IRQ clears on any `$4015` write or by clearing `$4010`
+    /// bit 7.
     pub fn read_register(
         &mut self,
         cycle: u64,
@@ -417,8 +428,9 @@ impl<M: DmcMemory, D: DmcFetchObserver> Apu<M, D> {
         }
         if self.frame_counter.frame_irq() {
             status |= 0x40;
-            self.frame_counter.clear_irq_after_read(cycle);
         }
+        self.frame_counter
+            .arm_clear_after_read(cycle, self.apu_phase);
         if self.dmc.bytes_remaining() > 0 {
             status |= 0x10;
         }

@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use nes_apu::{Apu, DmcFetch, DmcFetchObserver, DmcMemory, RenderingMode, mix_channels};
-use nes_hardware::{Region, dmc_rate_cpu_cycles};
+use nes_hardware::{Region, TRIANGLE_SEQUENCE, dmc_rate_cpu_cycles};
 
 fn write(apu: &mut impl ApuWrite, cycle: u64, address: u16, value: u8) {
     apu.write(cycle, address, value);
@@ -495,16 +495,28 @@ fn dmc_level_126_ignores_delta_one_and_feeds_mixer() {
     let first_clock = reset_dmc_clock_cycle(Region::Ntsc);
     let period = u64::from(dmc_rate_cpu_cycles(Region::Ntsc, 15).expect("rate 15"));
     apu.advance_to(first_clock + 8 * period).unwrap();
-    assert_eq!(apu.digital_state().dmc.output_level, 126);
-    assert_eq!(apu.current_sample(), mix_channels(0, 0, 0, 0, 126));
+    let state = apu.digital_state();
+    assert_eq!(state.dmc.output_level, 126);
+    assert_eq!(
+        state.triangle.output, TRIANGLE_SEQUENCE[0],
+        "deterministic reset holds triangle DAC 15"
+    );
+    assert_eq!(
+        apu.current_sample(),
+        mix_channels(0, 0, state.triangle.output, 0, 126)
+    );
 }
 
 #[test]
-fn mixer_output_is_deterministic_and_silence_is_zero() {
-    let mut silent = Apu::new(Region::Ntsc);
+fn mixer_output_is_deterministic_with_held_reset_dac_baseline() {
+    let mut reset = Apu::new(Region::Ntsc);
     let mut samples = vec![1; 128];
-    silent.render_mono_frames(&mut samples);
-    assert!(samples.iter().all(|sample| *sample == 0));
+    reset.render_mono_frames(&mut samples);
+    let baseline = mix_channels(0, 0, TRIANGLE_SEQUENCE[0], 0, 0);
+    assert!(
+        samples.iter().all(|sample| *sample == baseline),
+        "deterministic reset holds the triangle DAC baseline steadily"
+    );
 
     assert_eq!(mix_channels(0, 0, 0, 0, 0), 0);
     assert!(mix_channels(15, 15, 15, 15, 127) > 30_000);

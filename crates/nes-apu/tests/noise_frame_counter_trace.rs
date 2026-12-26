@@ -103,6 +103,8 @@ fn frame_counter_event_positions_and_irq_clear() {
     assert_eq!(irq.next_step, 4);
     assert!(irq.frame_irq);
 
+    // The 29_828 get-cycle read reports the flag and arms its clear for the
+    // next get cycle (29_830); it does not clear immediately.
     let status = apu.read_register(29_828, 0x4015, 0x00).unwrap();
     assert_eq!(status & 0x40, 0x40);
     assert!(
@@ -111,18 +113,36 @@ fn frame_counter_event_positions_and_irq_clear() {
     );
     let later = apu.read_register(29_829, 0x4015, 0x00).unwrap();
     assert_eq!(later & 0x40, 0x40);
+    assert_eq!(
+        apu.digital_state().frame.next_step,
+        5,
+        "read at 29_829 first advances to the 29_829 quarter/half event"
+    );
     assert!(
-        !apu.digital_state().frame.frame_irq,
-        "ordinary later read clears frame IRQ"
+        apu.digital_state().frame.frame_irq,
+        "the 29_829 set event and the pending 29_830 clear leave the flag set"
     );
 
-    apu.advance_to(29_829).unwrap();
-    assert_eq!(apu.digital_state().frame.next_step, 5);
     apu.advance_to(29_830).unwrap();
     let wrapped = apu.digital_state().frame;
     assert_eq!(wrapped.next_step, 0);
     assert_eq!(wrapped.cycle_in_frame, 0);
-    assert!(wrapped.frame_irq, "second final IRQ assertion");
+    assert!(wrapped.frame_irq, "uninhibited wrap sets the flag again");
+
+    // A get-cycle read at the wrap event arms a clear for 29_832.
+    let at_wrap = apu.read_register(29_830, 0x4015, 0x00).unwrap();
+    assert_eq!(at_wrap & 0x40, 0x40);
+    assert!(apu.digital_state().frame.frame_irq);
+    apu.advance_to(29_831).unwrap();
+    assert!(
+        apu.digital_state().frame.frame_irq,
+        "odd put cycle does not apply the armed clear"
+    );
+    apu.advance_to(29_832).unwrap();
+    assert!(
+        !apu.digital_state().frame.frame_irq,
+        "armed read-clear lands on the next get cycle"
+    );
 }
 
 #[test]
@@ -132,6 +152,10 @@ fn pal_frame_counter_uses_pal_offsets() {
     assert_eq!(apu.digital_state().frame.next_step, 0);
     apu.advance_to(8_313).unwrap();
     assert_eq!(apu.digital_state().frame.next_step, 1);
+    apu.advance_to(33_252).unwrap();
+    assert!(apu.digital_state().frame.frame_irq);
+    apu.advance_to(33_253).unwrap();
+    assert!(apu.digital_state().frame.frame_irq);
     apu.advance_to(33_254).unwrap();
     let wrapped = apu.digital_state().frame;
     assert_eq!(wrapped.next_step, 0);
@@ -140,13 +164,33 @@ fn pal_frame_counter_uses_pal_offsets() {
 }
 
 #[test]
-fn irq_inhibit_prevents_frame_irq() {
+fn irq_inhibit_keeps_transient_flag_and_clears_at_wrap() {
     let mut apu = Apu::new(Region::Ntsc);
     write(&mut apu, 0, 0x4017, 0x40); // inhibit, M=0, delayed to cycle 4
     apu.advance_to(4).unwrap();
     assert!(apu.digital_state().frame.irq_inhibit);
-    apu.advance_to(29_830).unwrap();
+    let base = 4;
+    apu.advance_to(base + 29_827).unwrap();
     assert!(!apu.digital_state().frame.frame_irq);
+    apu.advance_to(base + 29_828).unwrap();
+    assert!(
+        apu.digital_state().frame.frame_irq,
+        "29828 raises the flag even while inhibited"
+    );
+    apu.advance_to(base + 29_829).unwrap();
+    assert!(
+        apu.digital_state().frame.frame_irq,
+        "29829 raises the flag even while inhibited"
+    );
+    apu.advance_to(base + 29_830).unwrap();
+    assert!(
+        !apu.digital_state().frame.frame_irq,
+        "29830 wrap clears the flag when inhibited"
+    );
+    assert_eq!(
+        apu.read_register(base + 29_830, 0x4015, 0x00).unwrap() & 0x40,
+        0
+    );
 }
 
 #[test]

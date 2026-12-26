@@ -5,6 +5,17 @@
 //! not compile a domain project, select a hardware reset/cycle-origin mapping,
 //! or claim an external APU-reference pass or M2 acceptance. Its expected
 //! values are local v2 own-goldens only.
+//!
+//! 2026-12-26 C2-D2/C2-D3 golden refresh (causal, not arbitrary):
+//! fixture SHA-256 changed `eb4d60e75e59f8c8d8e1088ce057236c3d8a3bf6636762d65b1a7e8aef9a1063`
+//! -> `0d43b04bf02defe8dc1fb8266bfb316ffa9dcd3a38459f742089dd1dcea4ca38`.
+//! Changed expected fields are triangle reset output `0 -> 15`, triangle
+//! timer free-run checkpoint counters/outputs, noise `$400E` countdown-
+//! preservation checkpoint timer/LFSR/output, and resulting Trace/Box4 PCM
+//! hashes/metrics. Unchanged: timeline content hashes, events, render window,
+//! DMC image, operation sequence, and pulse1/pulse2/DMC/frame checkpoints. The
+//! refresh is causally required by the approved C2-D2/C2-D3 production
+//! corrections.
 
 use nes_apu::NoiseLfsrMode;
 use nes_engine::{
@@ -17,6 +28,10 @@ use sha2::{Digest, Sha256};
 
 const FIXTURE_JSON: &str =
     include_str!("fixtures/m2_representative_composition_v2/composition.json");
+const FIXTURE_PATH: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/fixtures/m2_representative_composition_v2/composition.json"
+);
 const SCHEMA: &str = "chipcomposer.m2-manual-composition.v2";
 const FIXTURE_ID: &str = "m2_representative_composition_v2";
 const FIRST_WRITABLE_CYCLE: u64 = 13;
@@ -1011,4 +1026,182 @@ fn manual_composition_fixture_renders_whole_duration_for_ntsc_and_pal() {
             expected.region
         );
     }
+}
+
+fn assert_only_causal_checkpoint_changes(expected: &DigitalSnapshot, observed: &DigitalSnapshot) {
+    let label = &expected.label;
+    assert_eq!(observed.label, expected.label, "checkpoint label changed");
+    assert_eq!(observed.cycle, expected.cycle, "checkpoint cycle changed");
+    assert_eq!(
+        observed.pulse1, expected.pulse1,
+        "pulse1 changed unexpectedly at {label}"
+    );
+    assert_eq!(
+        observed.pulse2, expected.pulse2,
+        "pulse2 changed unexpectedly at {label}"
+    );
+    assert_eq!(
+        observed.dmc, expected.dmc,
+        "DMC changed unexpectedly at {label}"
+    );
+    assert_eq!(
+        observed.frame, expected.frame,
+        "frame counter changed unexpectedly at {label}"
+    );
+
+    let old_triangle = &expected.triangle;
+    let new_triangle = &observed.triangle;
+    assert_eq!(
+        new_triangle.enabled, old_triangle.enabled,
+        "triangle.enabled changed unexpectedly at {label}"
+    );
+    assert_eq!(
+        new_triangle.control, old_triangle.control,
+        "triangle.control changed unexpectedly at {label}"
+    );
+    assert_eq!(
+        new_triangle.linear_reload_value, old_triangle.linear_reload_value,
+        "triangle.linear_reload_value changed unexpectedly at {label}"
+    );
+    assert_eq!(
+        new_triangle.linear_counter, old_triangle.linear_counter,
+        "triangle.linear_counter changed unexpectedly at {label}"
+    );
+    assert_eq!(
+        new_triangle.linear_reload_flag, old_triangle.linear_reload_flag,
+        "triangle.linear_reload_flag changed unexpectedly at {label}"
+    );
+    assert_eq!(
+        new_triangle.length_counter, old_triangle.length_counter,
+        "triangle.length_counter changed unexpectedly at {label}"
+    );
+    assert_eq!(
+        new_triangle.timer_period, old_triangle.timer_period,
+        "triangle.timer_period changed unexpectedly at {label}"
+    );
+    assert_eq!(
+        new_triangle.sequence_active, old_triangle.sequence_active,
+        "triangle.sequence_active changed unexpectedly at {label}"
+    );
+
+    let old_noise = &expected.noise;
+    let new_noise = &observed.noise;
+    assert_eq!(
+        new_noise.enabled, old_noise.enabled,
+        "noise.enabled changed unexpectedly at {label}"
+    );
+    assert_eq!(
+        new_noise.halt, old_noise.halt,
+        "noise.halt changed unexpectedly at {label}"
+    );
+    assert_eq!(
+        new_noise.constant_volume, old_noise.constant_volume,
+        "noise.constant_volume changed unexpectedly at {label}"
+    );
+    assert_eq!(
+        new_noise.volume, old_noise.volume,
+        "noise.volume changed unexpectedly at {label}"
+    );
+    assert_eq!(
+        new_noise.envelope_value, old_noise.envelope_value,
+        "noise.envelope_value changed unexpectedly at {label}"
+    );
+    assert_eq!(
+        new_noise.envelope_start, old_noise.envelope_start,
+        "noise.envelope_start changed unexpectedly at {label}"
+    );
+    assert_eq!(
+        new_noise.envelope_divider, old_noise.envelope_divider,
+        "noise.envelope_divider changed unexpectedly at {label}"
+    );
+    assert_eq!(
+        new_noise.envelope_decay, old_noise.envelope_decay,
+        "noise.envelope_decay changed unexpectedly at {label}"
+    );
+    assert_eq!(
+        new_noise.mode, old_noise.mode,
+        "noise.mode changed unexpectedly at {label}"
+    );
+    assert_eq!(
+        new_noise.period_index, old_noise.period_index,
+        "noise.period_index changed unexpectedly at {label}"
+    );
+    assert_eq!(
+        new_noise.period_cpu_cycles, old_noise.period_cpu_cycles,
+        "noise.period_cpu_cycles changed unexpectedly at {label}"
+    );
+    assert_eq!(
+        new_noise.length_counter, old_noise.length_counter,
+        "noise.length_counter changed unexpectedly at {label}"
+    );
+}
+
+fn replace_regions_in_fixture(original: &str, regions: &[RegionFixture]) -> String {
+    let start = original
+        .find("  \"regions\": [\n")
+        .expect("fixture has top-level regions field");
+    assert!(
+        original[start..].ends_with("  ]\n}\n"),
+        "fixture regions field must be the final top-level field"
+    );
+    let regions_json = serde_json::to_string_pretty(regions).expect("serialize observed regions");
+    let mut block = String::from("  \"regions\": ");
+    for (index, line) in regions_json.lines().enumerate() {
+        if index > 0 {
+            block.push('\n');
+            block.push_str("  ");
+        }
+        block.push_str(line);
+    }
+    let updated = format!("{}{}\n}}\n", &original[..start], block);
+    assert_eq!(&updated[..start], &original[..start]);
+    updated
+}
+
+#[test]
+#[ignore = "run explicitly to regenerate only causally affected expected fields in the checked-in fixture"]
+fn regenerate_expected_fields_for_composition_fixture() {
+    let original = std::fs::read_to_string(FIXTURE_PATH).expect("read v2 composition fixture");
+    let fixture: Fixture =
+        serde_json::from_str(&original).expect("fixture parses as internal schema v2");
+    assert_fixture_metadata(&fixture);
+
+    let mut regions = Vec::with_capacity(fixture.regions.len());
+    for expected in &fixture.regions {
+        let region = parse_region(&expected.region);
+        let checkpoint_specs = expected
+            .checkpoints
+            .iter()
+            .map(|checkpoint| (checkpoint.label.clone(), checkpoint.cycle))
+            .collect::<Vec<_>>();
+        let observed = observed_region(&fixture, expected, region, &checkpoint_specs);
+        assert_eq!(observed.region, expected.region);
+        assert_eq!(observed.declared_end_cycle, expected.declared_end_cycle);
+        assert_eq!(observed.frames, expected.frames);
+        assert_eq!(
+            observed.timeline_content_hash, expected.timeline_content_hash,
+            "timeline schedule/content changed for {}",
+            expected.region
+        );
+        assert_eq!(observed.checkpoints.len(), expected.checkpoints.len());
+        for (old_checkpoint, new_checkpoint) in
+            expected.checkpoints.iter().zip(&observed.checkpoints)
+        {
+            assert_only_causal_checkpoint_changes(old_checkpoint, new_checkpoint);
+        }
+        let old_box4 = expected
+            .provisional_band_limited_box4
+            .as_ref()
+            .expect("expected box4 record");
+        let new_box4 = observed
+            .provisional_band_limited_box4
+            .as_ref()
+            .expect("observed box4 record");
+        assert_eq!(new_box4.status, old_box4.status);
+        assert_eq!(new_box4.rendering_mode, old_box4.rendering_mode);
+        regions.push(observed);
+    }
+
+    let updated = replace_regions_in_fixture(&original, &regions);
+    std::fs::write(FIXTURE_PATH, updated).expect("write regenerated v2 composition fixture");
 }

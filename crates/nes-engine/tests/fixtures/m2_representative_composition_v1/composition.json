@@ -738,9 +738,9 @@
       "frames": 64064,
       "timeline_content_hash": "97d626b89b097282845ed240004bf5f768d74cda83755931dfcf60de4f2cef9a",
       "trace": {
-        "pcm_sha256": "e7d847fc97681c778b255a17d2139fa9689cbcc8f3a54ebc2d98707c10b46389",
-        "nonzero_frames": 64042,
-        "peak_abs": 24743
+        "pcm_sha256": "600329f705b489d5b14c7d7e05e4245d5cd5a627960a718b1eab0cd12321ecb5",
+        "nonzero_frames": 64046,
+        "peak_abs": 24928
       },
       "checkpoints": [
         {
@@ -798,7 +798,7 @@
             "timer_period": 854,
             "timer_counter": 0,
             "sequence_step": 0,
-            "output": 0,
+            "output": 15,
             "sequence_active": false
           },
           "noise": {
@@ -813,7 +813,7 @@
             "mode": "normal",
             "period_index": 4,
             "period_cpu_cycles": 64,
-            "timer_counter": 64,
+            "timer_counter": 4,
             "length_counter": 254,
             "lfsr": 1,
             "output": 0
@@ -899,7 +899,7 @@
             "linear_reload_flag": true,
             "length_counter": 254,
             "timer_period": 427,
-            "timer_counter": 116,
+            "timer_counter": 175,
             "sequence_step": 24,
             "output": 8,
             "sequence_active": true
@@ -916,9 +916,9 @@
             "mode": "normal",
             "period_index": 5,
             "period_cpu_cycles": 96,
-            "timer_counter": 33,
+            "timer_counter": 37,
             "length_counter": 254,
-            "lfsr": 22515,
+            "lfsr": 11257,
             "output": 0
           },
           "dmc": {
@@ -1002,7 +1002,7 @@
             "linear_reload_flag": true,
             "length_counter": 254,
             "timer_period": 427,
-            "timer_counter": 182,
+            "timer_counter": 241,
             "sequence_step": 25,
             "output": 9,
             "sequence_active": true
@@ -1019,9 +1019,9 @@
             "mode": "normal",
             "period_index": 5,
             "period_cpu_cycles": 96,
-            "timer_counter": 33,
+            "timer_counter": 69,
             "length_counter": 254,
-            "lfsr": 23981,
+            "lfsr": 30571,
             "output": 0
           },
           "dmc": {
@@ -1105,7 +1105,7 @@
             "linear_reload_flag": true,
             "length_counter": 254,
             "timer_period": 338,
-            "timer_counter": 245,
+            "timer_counter": 304,
             "sequence_step": 17,
             "output": 1,
             "sequence_active": true
@@ -1122,10 +1122,10 @@
             "mode": "short",
             "period_index": 12,
             "period_cpu_cycles": 762,
-            "timer_counter": 51,
+            "timer_counter": 259,
             "length_counter": 254,
-            "lfsr": 13729,
-            "output": 0
+            "lfsr": 15194,
+            "output": 9
           },
           "dmc": {
             "enabled": true,
@@ -1208,7 +1208,7 @@
             "linear_reload_flag": true,
             "length_counter": 0,
             "timer_period": 338,
-            "timer_counter": 77,
+            "timer_counter": 313,
             "sequence_step": 4,
             "output": 11,
             "sequence_active": false
@@ -1225,9 +1225,9 @@
             "mode": "short",
             "period_index": 12,
             "period_cpu_cycles": 762,
-            "timer_counter": 456,
+            "timer_counter": 664,
             "length_counter": 0,
-            "lfsr": 27888,
+            "lfsr": 7887,
             "output": 0
           },
           "dmc": {
@@ -1262,11 +1262,11 @@
       "provisional_band_limited_box4": {
         "status": "provisional diagnostic identity/metrics only; not a filter-quality or tolerance claim",
         "rendering_mode": "BandLimitedBox4",
-        "pcm_sha256": "1da5439eeb0e19aeefb311ce38ddb0aa87dcb3bfa513899d791465e772e535d1",
-        "nonzero_frames": 64050,
-        "peak_abs": 24743,
-        "sum_squares": 7690980284766,
-        "samples_differing_from_trace": 26084
+        "pcm_sha256": "a41d087868245225b7d770fb5f6af1d17f983248dea6dc7d666c1d014ac0b434",
+        "nonzero_frames": 64051,
+        "peak_abs": 24928,
+        "sum_squares": 7736860715628,
+        "samples_differing_from_trace": 25905
       }
     },
     {
@@ -1275,9 +1275,9 @@
       "frames": 68964,
       "timeline_content_hash": "6a1ceaed5a04d710a399b78ca3a9e746f7f81773b497ba434198244242fbff81",
       "trace": {
-        "pcm_sha256": "ab432fd8a073b8c3174c3ec1a5fa187a50fd7c8db9a3ce9171dd1d275050ea8e",
-        "nonzero_frames": 68920,
-        "peak_abs": 23301
+        "pcm_sha256": "01ad89adea4d4b36e0428080c63a2015c11a8ea9b887f877a38da9f04136051c",
+        "nonzero_frames": 68921,
+        "peak_abs": 24928
       },
       "checkpoints": [
         {
@@ -1335,7 +1335,7 @@
             "timer_period": 854,
             "timer_counter": 0,
             "sequence_step": 0,
-            "output": 0,
+            "output": 15,
             "sequence_active": false
           },
           "noise": {
@@ -1350,7 +1350,7 @@
             "mode": "normal",
             "period_index": 4,
             "period_cpu_cycles": 60,
-            "timer_counter": 60,
+            "timer_counter": 4,
             "length_counter": 254,
             "lfsr": 1,
             "output": 0
@@ -1436,7 +1436,7 @@
             "linear_reload_flag": true,
             "length_counter": 254,
             "timer_period": 427,
-            "timer_counter": 117,
+            "timer_counter": 175,
             "sequence_step": 23,
             "output": 7,
             "sequence_active": true
@@ -1453,9 +1453,9 @@
             "mode": "normal",
             "period_index": 5,
             "period_cpu_cycles": 88,
-            "timer_counter": 49,
+            "timer_counter": 73,
             "length_counter": 254,
-            "lfsr": 20551,
+            "lfsr": 5137,
             "output": 0
           },
           "dmc": {
@@ -1539,7 +1539,7 @@
             "linear_reload_flag": true,
             "length_counter": 254,
             "timer_period": 427,
-            "timer_counter": 183,
+            "timer_counter": 241,
             "sequence_step": 24,
             "output": 8,
             "sequence_active": true
@@ -1556,9 +1556,9 @@
             "mode": "normal",
             "period_index": 5,
             "period_cpu_cycles": 88,
-            "timer_counter": 49,
+            "timer_counter": 81,
             "length_counter": 254,
-            "lfsr": 14879,
+            "lfsr": 1859,
             "output": 0
           },
           "dmc": {
@@ -1642,7 +1642,7 @@
             "linear_reload_flag": true,
             "length_counter": 254,
             "timer_period": 338,
-            "timer_counter": 246,
+            "timer_counter": 304,
             "sequence_step": 16,
             "output": 0,
             "sequence_active": true
@@ -1659,9 +1659,9 @@
             "mode": "short",
             "period_index": 12,
             "period_cpu_cycles": 708,
-            "timer_counter": 21,
+            "timer_counter": 121,
             "length_counter": 254,
-            "lfsr": 9551,
+            "lfsr": 26349,
             "output": 0
           },
           "dmc": {
@@ -1745,7 +1745,7 @@
             "linear_reload_flag": true,
             "length_counter": 0,
             "timer_period": 338,
-            "timer_counter": 78,
+            "timer_counter": 313,
             "sequence_step": 3,
             "output": 12,
             "sequence_active": false
@@ -1762,9 +1762,9 @@
             "mode": "short",
             "period_index": 12,
             "period_cpu_cycles": 708,
-            "timer_counter": 384,
+            "timer_counter": 484,
             "length_counter": 0,
-            "lfsr": 21076,
+            "lfsr": 13934,
             "output": 0
           },
           "dmc": {
@@ -1799,11 +1799,11 @@
       "provisional_band_limited_box4": {
         "status": "provisional diagnostic identity/metrics only; not a filter-quality or tolerance claim",
         "rendering_mode": "BandLimitedBox4",
-        "pcm_sha256": "3ab50ae43044c2588f81ae6a10415e44b2538558a3a3517ccf01ebc0f8b0edf5",
-        "nonzero_frames": 68931,
-        "peak_abs": 23301,
-        "sum_squares": 8347432814716,
-        "samples_differing_from_trace": 27616
+        "pcm_sha256": "453e67788e5abe826fb536c11492d7da182eb269fd027f025115ff249631f687",
+        "nonzero_frames": 68928,
+        "peak_abs": 24928,
+        "sum_squares": 8391488853584,
+        "samples_differing_from_trace": 27582
       }
     }
   ]

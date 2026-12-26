@@ -25,29 +25,44 @@ pub struct FrameCounterEvent {
     pub quarter: bool,
     /// Clock half-frame units.
     pub half: bool,
-    /// Assert the frame IRQ when not inhibited.
+    /// Frame IRQ flag event.
+    ///
+    /// In four-step mode the flag is raised at the two final set positions
+    /// (`29_828`/`29_829` NTSC, `33_252`/`33_253` PAL) regardless of the
+    /// `$4017` interrupt-inhibit bit; the inhibit bit gates the IRQ line, not
+    /// those flag writes. At the final wrap event (`29_830`/`33_254`) the flag
+    /// is cleared when inhibited and set when not inhibited. Five-step events
+    /// never carry this flag.
     pub irq: bool,
     /// Wrap the event sequence back to offset zero.
     pub wrap: bool,
 }
 
 /// NTSC four-step/freerun events.
+///
+/// The `29_829` event clocks quarter+half and raises the frame IRQ flag
+/// regardless of inhibit; the `29_830` wrap event clears the flag when
+/// inhibited and sets it when not inhibited.
 pub const FRAME_SEQUENCE_NTSC_FOUR_STEP: [FrameCounterEvent; 6] = [
     event(7_457, true, false, false, false),
     event(14_913, true, true, false, false),
     event(22_371, true, false, false, false),
     event(29_828, false, false, true, false),
-    event(29_829, true, true, false, false),
+    event(29_829, true, true, true, false),
     event(29_830, false, false, true, true),
 ];
 
 /// PAL four-step/freerun events.
+///
+/// The `33_253` event clocks quarter+half and raises the frame IRQ flag
+/// regardless of inhibit; the `33_254` wrap event clears the flag when
+/// inhibited and sets it when not inhibited.
 pub const FRAME_SEQUENCE_PAL_FOUR_STEP: [FrameCounterEvent; 6] = [
     event(8_313, true, false, false, false),
     event(16_627, true, true, false, false),
     event(24_939, true, false, false, false),
     event(33_252, false, false, true, false),
-    event(33_253, true, true, false, false),
+    event(33_253, true, true, true, false),
     event(33_254, false, false, true, true),
 ];
 
@@ -108,12 +123,15 @@ mod tests {
         );
         assert!(ntsc_four[0].quarter && !ntsc_four[0].half);
         assert!(ntsc_four[1].quarter && ntsc_four[1].half);
-        assert!(ntsc_four[3].irq && !ntsc_four[3].quarter);
+        assert!(ntsc_four[3].irq && !ntsc_four[3].quarter && !ntsc_four[3].half);
+        assert!(ntsc_four[4].irq && ntsc_four[4].quarter && ntsc_four[4].half);
         assert!(ntsc_four[5].irq && ntsc_four[5].wrap);
 
         let pal_four = frame_sequence(Region::Pal, FrameMode::FourStep);
         assert_eq!(pal_four[5].offset, 33_254);
-        assert!(pal_four[5].wrap);
+        assert!(pal_four[3].irq);
+        assert!(pal_four[4].irq && pal_four[4].quarter && pal_four[4].half);
+        assert!(pal_four[5].irq && pal_four[5].wrap);
 
         let ntsc_five = frame_sequence(Region::Ntsc, FrameMode::FiveStep);
         assert_eq!(ntsc_five[4].offset, 37_281);

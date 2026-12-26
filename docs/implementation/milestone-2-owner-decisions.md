@@ -94,3 +94,68 @@ GPL and source-lineage review requirements. MesenCE has no suitable route
 through its existing unmodified interfaces. No candidate is selected. A new
 harness, dependency, candidate build, license review, or integration is outside
 the completed authorization and requires a separate owner decision.
+
+## 5. Criterion 2 remaining-coverage decisions (owner approval, 2026-12-26)
+
+The owner explicitly approved all eight decisions and conditions in
+[`milestone-2-criterion-2-owner-decision-request.md`](milestone-2-criterion-2-owner-decision-request.md)
+(C2-D1 through C2-D8) as the implementation authorization for closing M2
+Criterion 2:
+
+- **C2-D1 — Approved.** Adopt `rsemu-dev-nes 0.2.2` / `rsemu-core 0.2.3` as the
+  primary independent digital oracle; create `verification/m2-rsemu-base-apu/`
+  as a sibling test-only workspace with its own manifest, lockfile, fixtures,
+  expected outputs, README, and tests; preserve the existing DMC verification
+  workspace and passing evidence; document rsemu as an independent digital
+  oracle, not absolute hardware truth.
+- **C2-D2 — Approved.** Implement all five confirmed hardware corrections:
+  frame IRQ flag while inhibit is set; `$4015` frame-IRQ read-clear get/put
+  timing; triangle timer progression while length/linear gated; noise `$400E`
+  preserving the current divider countdown; pulse sweep `t < 8` update muting.
+  Update production code, hardware documentation, regression tests, and
+  impacted Criteria 1, 3, and 5 fixtures/goldens only where causally required,
+  with an explanation for every changed golden.
+- **C2-D3 — Approved.** Triangle deterministic reset uses sequence phase 0 and
+  held DAC output 15 (documented as a selected deterministic model, not
+  universal physical power-on proof). Retain the existing declared `$4017`
+  inhibit/mode timing policy and existing frame-clock versus channel-timer
+  ordering policy unless new independent hardware evidence justifies a change;
+  keep unresolved timing behavior explicit in fixtures/documentation.
+- **C2-D4 — Approved.** Preserve ChipComposer’s primary NESdev mixer formula
+  (`95.88` / `159.79`). Do not adopt rsemu’s lookup approximation. Implement a
+  reproducible exhaustive or contract-sufficient quantitative comparison,
+  derive/pin absolute and relative error bounds from computed results, add
+  tests enforcing them, compare channel digital levels exactly, and label the
+  cross-formula mixer comparison quantitative/diagnostic rather than exact
+  equality. No arbitrary tolerance.
+- **C2-D5 — Approved.** Keep exact digital/channel comparisons in Criterion 2.
+  Permit PCM comparison only under a documented shared rendering algorithm and
+  compatible sample rate, phase, scaling, and format. Do not claim bit-identical
+  PCM across structurally different renderers/filters; keep complete
+  filter/rendering and representative-composition validation in Criterion 5;
+  keep `BandLimitedBox4` provisional; do not present emulator PCM as hardware
+  truth.
+- **C2-D6 — Approved (option B).** Create a new project-owned reproducible
+  MesenCE CPU-emitted probe corpus (Rust generator, NROM image/generation
+  instructions, Lua adapter, portable settings, expected traces/checksums,
+  exact external MesenCE version/source commit/binary hash/commands, README
+  provenance/license/limitations). Keep GPL-3.0 MesenCE source and binaries
+  external (no vendoring, linking, or redistribution). Keep historical traces
+  immutable and labeled non-regenerable historical evidence. Keep AccuracyCoin
+  external cited evidence only under its MITNC-1.0 license caveat.
+- **C2-D7 — Approved.** Document shared reset/service/ordering/initialization
+  comparison policies, distinguish reference-model agreement from hardware
+  validation, and formally record owner acceptance of the existing DMC adapter
+  correction and its limitations. Preserve DMC fixture/expected hashes/pins and
+  passing comparator unless a separately documented defect requires correction.
+- **C2-D8 — Approved.** Intended Criterion 2 scope is the reproducible digital
+  base-APU and deeper-DMC corpus. Explicitly document limitations/exclusions
+  (CPU/DMA stalls/physical bus arbitration, `$4011` collision, early 2A03 noise
+  variants, analog filter truth, unresolved hardware behavior); exclusions do
+  not weaken the original acceptance contract. QA must verify compatibility
+  with the original roadmap/testing-strategy requirements and report NOT MET if
+  an exclusion removes a mandatory requirement.
+
+These approvals do not accept Milestone 2 as a whole, change M1, alter
+Criteria 1/3/4/5 acceptance decisions, resolve ADR-006, or authorize M3/M4,
+GUI, MIDI, or unrelated product changes.

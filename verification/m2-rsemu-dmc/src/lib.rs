@@ -11,8 +11,10 @@ use std::fmt;
 use std::fs;
 use std::path::Path;
 
+use rsemu_core::device::Device;
 use rsemu_core::props::Props;
-use rsemu_dev_nes::apu::{Apu, DmaKind, DmaRequest, Region};
+use rsemu_core::state::{MachineShape, Migrations, StateReader, StateWriter};
+use rsemu_dev_nes::apu::{APU_CLASS, Apu, DmaKind, DmaRequest, Region};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -29,24 +31,36 @@ pub const R_SEMU_CORE_CHECKSUM: &str =
     "539a6bab7cc6d3f0a06deb3c6742b084f48b8c23258efa745a7224085b9a1f2c";
 pub const R_SEMU_CORE_GIT_COMMIT: &str = "99e1469cc66d76f4ad72d25d65e1284f890a2248";
 
-const RESET_MODEL: &str = "rsemu-dev-nes 0.2.2 cold construction (Apu::new with region, put-phase=0, sample-buffer=0): DMC output=0, buffer=None, shift=0, bits_remaining=8, silence=true, timer=0, bytes_remaining=0, irq=false, DMA request=None. This is a deterministic emulator construction state, not a physical power-on/reset claim.";
-const PHASE_MODEL: &str = "Apu::new(put-phase=0): CPU cycle 1 is the first APU get cycle, odd CPU cycles are get cycles and even cycles are put cycles. The DMC timer starts at timer=0; its first clock occurs on CPU cycle 1, then every region rate-table period in CPU cycles (NTSC/PAL rates as implemented by rsemu-dev-nes 0.2.2). The output unit starts in an eight-clock empty-shifter/silence interval before loading a fetched byte. rsemu write_control does not reset the DMC timer, and the harness only observes cycles; see the recorded phase limitation.";
-const DMA_SERVICE_POLICY: &str = "Test-harness APU-side byte-delivery stub only (not CPU DMA timing): after a CPU-cycle tick, a visible DmaRequest is recorded once per serial and completed at the first CPU cycle c with c >= not_before (same cycle when the request appears during that cycle's tick and is already eligible). Requests created by fixture operations at cycle c are recorded then and become serviceable no earlier than c+1. Completion reads the fixture byte at request.addr and calls Apu::dma_complete(serial, byte) at cycle c. No halt, dummy, alignment, get/put choreography, stall length, OAM arbitration, aborted-DMA timing, or game-cycle timing is modeled or claimed.";
-const EVENT_ORDER: &str = "For c = 0..=end_cycle: at c>0 call Apu::advance(1) once; record any newly visible DMA request; service an eligible request at c; apply fixture operations stamped c in listed order; record any DMA request newly created by operations (serviced no earlier than c+1); then sample DMC output level and IRQ line and record transitions. Output-level events are changes from the reset baseline level 0, sampled after the cycle's operations. Status reads call Apu::read(0x15, open_bus). Observations and final state call Apu::peek(0x15, 0), which reports the status byte without side effects.";
-const LIMITATIONS: [&str; 10] = [
-    "Scope is only the DMC output level, DMC status/IRQ flag as visible through $4015/irq_level, and the APU-side dma_request/dma_complete schedule. It does not emit or compare rsemu's overall mixer/audio output.",
+const APU_SNAPSHOT_PATH: &str = "apu";
+const NES_APU_V4_CHUNK_LEN: usize = 171;
+const DMC_CHUNK_OFFSET: usize = 86;
+const DMC_BITS_REMAINING_OFFSET: usize = DMC_CHUNK_OFFSET + 13;
+const DMC_TIMER_OFFSET: usize = DMC_CHUNK_OFFSET + 15;
+const CORE_TICKS_OFFSET: usize = DMC_CHUNK_OFFSET + 59;
+const CORE_PHASE_OFFSET: usize = CORE_TICKS_OFFSET + 8;
+const RESET_DMC_TIMER_NTSC: u16 = 213;
+const RESET_DMC_TIMER_PAL: u16 = 198;
+
+const RESET_MODEL: &str = "Declared deterministic comparison reset model built from rsemu-dev-nes 0.2.2 cold construction (Apu::new with region, sample-buffer=0, put-phase=1) then restored through the public Device::save/Device::load seam from a runtime-generated baseline nes.apu v4 chunk payload whose v4 layout and reset values are pinned by assertions/tests (not a checked-in artifact) and in which only the DMC timer u16 is set to the region's rate-index-0 divider reload count (NTSC 213, PAL 198) and DMC bits_remaining is set to 1 (silence=true). All other fields match cold construction: ticks=0, DMC output=0, buffer=None, shift=0, bytes_remaining=0, irq=false, DMA request=None, and frame/pulse/triangle/noise cold state. The first APU get cycle is CPU cycle 2; the first DMC output/divider-expiry clock occurs at the rate-index-0 CPU-cycle period (NTSC 428 / PAL 398) and takes the empty-shifter buffer-check path (equivalent to ChipComposer's declared deterministic empty-shifter reset boundary: the first clock loads the buffered byte without applying a delta; subsequent clocks apply bits and use the selected rate reload period; rsemu's timer input ticks on get cycles, so 428/398 is the divider expiry/output clock, not the first timer input tick). This is a deterministic emulation/comparison policy aligned with ChipComposer's declared reset policy, not a physical power-on/reset claim; NESdev leaves CPU/APU get-put alignment random (two phases) and DMC internal reset/output-unit phase undocumented/revision-dependent. Because this reset model is a declared comparison input aligned with ChipComposer's APU-only reset policy, exact agreement does not independently validate ChipComposer's reset-phase policy against hardware or another model; it validates rsemu's independent DMC delta/8-bit-shifter/loop/IRQ/reader/status implementation under the shared boundary conditions. rsemu's not_before/enable-latch/fetch-spacing behavior is deliberately not exercised as a comparison input.";
+const PHASE_MODEL: &str = "Apu::new(put-phase=1): CPU cycle 1 is a put cycle and CPU cycle 2 is the first APU get cycle; odd CPU cycles are put and even cycles are get. With the loaded DMC timer starting at P0 (NTSC 213 / PAL 198 APU ticks) and rsemu's timer input ticking on get cycles, the first DMC output/divider-expiry clock occurs at CPU cycle 428 NTSC / 398 PAL (the rate-index-0 period); at that clock the one-clock empty-shifter boundary loads the buffered byte without a delta, and later clocks reload using the selected $4010 rate period (rate 15 first level update: 482 NTSC / 448 PAL; rate 0: 856 NTSC / 796 PAL). rsemu write_control does not reset the DMC timer; the declared comparison reset state is a deterministic emulation policy aligned to ChipComposer, not hardware truth.";
+const DMA_SERVICE_POLICY: &str = "Declared M2 APU-only synchronous byte-service abstraction (not CPU/DMA timing): after advancing one CPU cycle, and after each fixture operation in listed order, the adapter immediately observes any visible rsemu DmaRequest, reads the fixture byte at request.addr, and calls the public Apu::dma_complete(serial, byte) in the same logical cycle at that point in operation order. A request created by a fixture operation at cycle c is serviced immediately after that operation before later same-cycle operations; a request created by an output clock during advance(1) is serviced at that same cycle before fixture operations; loop reload requests are serviced at the same logical cycle as the output buffer-empty clock. Completion is not gated on request.not_before: rsemu's enable-latch/fetch-spacing not_before values remain recorded in fetch_requests as CPU-facing reference metadata, not as this adapter's declared service timing, and rsemu's not_before/enable-latch/fetch-spacing behavior is deliberately not exercised as a comparison input. This shared synchronous service policy is a declared comparison input aligned with ChipComposer's APU-only reader-service policy, so exact agreement validates rsemu's independent reader/status implementation under shared boundary conditions and does not independently validate ChipComposer's synchronous-reader-service policy against hardware or another model. No halt, dummy, alignment, get/put choreography, stall length, OAM arbitration, aborted-DMA timing, or game-cycle timing is modeled or claimed.";
+const EVENT_ORDER: &str = "For c = 0..=end_cycle: at c>0 call Apu::advance(1) once; then service any DMC request created by that tick at cycle c (recording request metadata before completion); then apply fixture operations stamped c in listed order, servicing any request created by each operation immediately after that operation and before later same-cycle operations; then sample DMC output level and IRQ line and record transitions. Output-level events are changes from the reset baseline level 0, sampled after the cycle's operations. Status reads call Apu::read(0x15, open_bus). Observations and final state call Apu::peek(0x15, 0), which reports the status byte without side effects. The fixture's cycle-0 multiple register writes and same-cycle $4015 write/read are an abstract CPU-level input sequence, not CPU-emittable/hardware timing evidence; cycle-0 status is not hardware timing evidence.";
+const LIMITATIONS: [&str; 12] = [
+    "Scope is only the DMC output level, DMC status/IRQ flag as visible through $4015/irq_level, and the APU-side dma_request/dma_complete service schedule. It does not emit or compare rsemu's overall mixer/audio output.",
     "rsemu has no public per-channel DAC getters for pulse/triangle/noise; those channels and the nonlinear mixer are outside this tool's scope.",
     "No CPU, PPU, cartridge bus, OAM DMA, DMA halt/dummy/alignment/get choreography, CPU stall count, aborted-DMA timing, or game-cycle timing is modeled or claimed.",
-    "The dma_request/dma_complete completion cycles are a deterministic test-harness service schedule, not hardware fetch-get cycles or a ChipComposer CPU stall model.",
-    "The deterministic construction/reset state and DMC timer/output-unit phase are rsemu-dev-nes 0.2.2 model policy; they are not a universal physical reset state. In particular, rsemu starts the DMC timer at 0, ticks it on get cycles, does not reset the timer on $4010 writes, and starts the output unit with an eight-clock silence interval.",
+    "DMC byte service is the declared M2 APU-only synchronous reader-service abstraction; completion cycles are not hardware DMA get/stall cycles or a CPU stall model. rsemu not_before/enable-latch metadata is preserved in fetch_requests as CPU-facing reference metadata only, and rsemu not_before/enable-latch/fetch-spacing behavior is deliberately not exercised as a comparison input.",
+    "The restoration/reconstruction reset state and DMC timer/output-unit phase are a declared deterministic comparison model aligned to ChipComposer's emulation/product reset policy; they are not a universal physical reset state. Because the reset model and synchronous byte-service policy are declared comparison inputs shared with ChipComposer's APU-only policy, exact agreement validates rsemu's independent DMC delta/8-bit-shifter/loop/IRQ/reader/status implementation under those boundary conditions and does not independently validate ChipComposer's reset-phase or synchronous-reader-service policy against hardware or another model. NESdev leaves CPU/APU power-on get-put alignment random (two phases) and DMC internal reset/output-unit phase undocumented/revision-dependent.",
     "No overall mixer parity, filtered PCM, analog output, physical-console identity, or hardware truth is claimed. rsemu uses a different Q16 mixer table/formula and the host filter is not modeled here.",
     "rsemu's $4011 same-cycle automatic-update collision is not modeled (the write always takes effect); fixtures avoid same-cycle $4011/timer-clock collisions.",
-    "rsemu exposes no direct bits_remaining/bytes_remaining/shift-register getters; byte fetch events and $4015 bit 4/bit 7 are the observable DMC state surfaces used here.",
-    "The irq_level output follows rsemu's one-CPU-cycle-delayed irq_out sampling; $4015 bit 7 reports the DMC IRQ flag directly. Later ChipComposer comparison should treat status bit 7 as the primary IRQ evidence and irq_line_edges as reference metadata.",
-    "This tool is verification-only and does not resolve ADR-006 or authorize a production APU/driver selection.",
+    "rsemu exposes no direct bits_remaining/bytes_remaining/shift-register getters; the adapter validates the runtime-generated baseline payload's pinned v4 layout and reset values via assertions/tests when constructing its reset state, while byte fetch events and $4015 bit 4/bit 7 remain the observable DMC state surfaces compared here. Any rsemu version/pin change requires revalidating payload length/offsets and regenerating expected output.",
+    "The irq_level output follows rsemu's one-CPU-cycle-delayed irq_out sampling; $4015 bit 7 reports the DMC IRQ flag directly. ChipComposer comparison treats status bit 7 as the primary IRQ evidence and irq_line_edges as reference metadata.",
+    "This tool is verification-only and does not resolve ADR-006 or authorize a production APU/driver selection; the fixture and declared comparison model remain bounded digital evidence, not hardware truth.",
+    "The fixture's cycle-0 multiple register writes and same-cycle $4015 write/read are an abstract CPU-level input sequence, not CPU-emittable/hardware timing evidence; cycle-0 status is not hardware timing evidence.",
+    "The nes.apu v4 baseline payload is generated at runtime through public Device::save and its layout/reset fields are pinned by assertions/tests, not a checked-in artifact; it is not hardware reset truth.",
 ];
 
-const COMPARISON_METHOD: &str = "Reference golden comparison in this tool is exact UTF-8 byte equality between generated canonical JSON output (serde_json pretty serialization with trailing newline, pinned serde/serde_json versions in tool-local Cargo.lock) and the checked-in expected output. For later ChipComposer comparison, feed the same fixture without public API changes: fixture writes -> Apu::write_register(cycle, address, value), fixture reads -> Apu::read_register(cycle, 0x4015, open_bus), fixture DMC memory -> DmcMemory::read_dmc, end_cycle -> advance_to, and DmcFetchObserver records DmcFetch { cpu_cycle, address }. Compare integers/sequences exactly: output_level_events (cycle, level), status_reads (cycle, open_bus, value), observations (cycle, output_level, status_value; label is metadata), fetch_completions (cycle, address; byte is the fixture memory byte at address), and final_state (cycle, output_level, status_value); compare booleans derived from status bits. Do not apply tolerances or silently normalize reset-phase/DMA-service differences: rsemu's documented reset timer/shifter phase and the harness dma_request/dma_complete service schedule are reference-specific, so any cycle mismatch is reported as an exact discrepancy requiring a separate approved mapping decision. fetch_requests scheduling metadata (serial/kind/requested_cycle/not_before_cycle/first_observed_cycle), fetch_withdrawals, observations.irq_line, and irq_line_edges are recorded reference metadata; ChipComposer's current public API has no IRQ-line getter or request metadata equivalent.";
+const COMPARISON_METHOD: &str = "Reference golden comparison in this tool is exact UTF-8 byte equality between generated canonical JSON output (serde_json pretty serialization with trailing newline, pinned serde/serde_json versions in tool-local Cargo.lock) and the checked-in expected output. The adapter initializes rsemu to the declared deterministic comparison reset model (public Device save/load of a runtime-generated baseline nes.apu v4 chunk whose pinned layout and reset values are assertion/test-validated, with put-phase=1, DMC timer equal to the region's rate-index-0 divider reload count, bits_remaining=1, silence=true) and uses the declared synchronous APU-side byte-service abstraction, so generated traces compare directly with ChipComposer's declared APU-only reset/reader model without tolerance or cycle shifts. These shared declared reset/service boundaries are comparison inputs: exact agreement validates rsemu's independent DMC delta/8-bit-shifter/loop/IRQ/reader/status implementation under those boundary conditions and does not independently validate ChipComposer's reset-phase or synchronous-reader-service policy against hardware or another model; rsemu's not_before/enable-latch/fetch-spacing behavior is deliberately not exercised as a comparison input. For ChipComposer comparison, feed the same fixture without public API changes: fixture writes -> Apu::write_register(cycle, address, value), fixture reads -> Apu::read_register(cycle, 0x4015, open_bus), fixture DMC memory -> DmcMemory::read_dmc, end_cycle -> advance_to, and DmcFetchObserver records DmcFetch { cpu_cycle, address }. Compare integers/sequences exactly: output_level_events (cycle, level), status_reads (cycle, open_bus, value), observations (cycle, output_level, status_value; label is metadata), fetch_completions (cycle, address; byte is the fixture memory byte at address), and final_state (cycle, output_level, status_value); compare booleans derived from status bits. Do not apply tolerances or silently normalize differences. fetch_requests scheduling metadata (serial/kind/requested_cycle/not_before_cycle/first_observed_cycle), fetch_withdrawals, observations.irq_line, and irq_line_edges are recorded reference metadata; not_before is rsemu's CPU-facing model and does not gate the adapter's service timing, and ChipComposer's current public API has no IRQ-line getter or separate pre-service request metadata equivalent. The fixture's cycle-0 multiple register writes and same-cycle $4015 write/read are an abstract CPU-level input sequence, not CPU-emittable/hardware timing evidence; cycle-0 status is not hardware timing evidence.";
 
 #[derive(Debug)]
 pub struct VerifyError(pub String);
@@ -454,6 +468,194 @@ fn run_fixture(fixture_bytes: &[u8]) -> Result<ReferenceOutput> {
     })
 }
 
+fn region_props(region: Region) -> Result<Props> {
+    let region_name = match region {
+        Region::Ntsc => "ntsc",
+        Region::Pal => "pal",
+        _ => {
+            return Err(VerifyError(
+                "unsupported region from call for rsemu comparison APU".into(),
+            ));
+        }
+    };
+    Ok(Props::new()
+        .with("region", region_name)
+        .with("sample-buffer", 0u64)
+        .with("put-phase", 1u64))
+}
+
+fn fresh_rsemu_apu(region: Region) -> Result<Apu> {
+    let props = region_props(region)?;
+    Apu::new(&props).map_err(|e| VerifyError(format!("construct comparison rsemu APU: {e}")))
+}
+
+fn save_apu_payload(apu: &Apu) -> Result<Vec<u8>> {
+    let mut writer = StateWriter::new(MachineShape::new());
+    {
+        let mut chunk = writer
+            .chunk(APU_SNAPSHOT_PATH, APU_CLASS.name, APU_CLASS.version)
+            .map_err(|e| VerifyError(format!("begin nes.apu snapshot chunk: {e}")))?;
+        <Apu as Device>::save(apu, &mut chunk)
+            .map_err(|e| VerifyError(format!("save nes.apu chunk: {e}")))?;
+    }
+    let snapshot = writer
+        .to_vec()
+        .map_err(|e| VerifyError(format!("encode nes.apu snapshot: {e}")))?;
+    let reader = StateReader::new(&snapshot)
+        .map_err(|e| VerifyError(format!("parse nes.apu snapshot: {e}")))?;
+    let (class, version, data) = reader
+        .load_raw(APU_SNAPSHOT_PATH)
+        .map_err(|e| VerifyError(format!("read nes.apu chunk payload: {e}")))?;
+    if class != APU_CLASS.name || version != APU_CLASS.version {
+        return Err(VerifyError(format!(
+            "unexpected nes.apu chunk framing: class={class} version={version} (expected class={} version={})",
+            APU_CLASS.name, APU_CLASS.version
+        )));
+    }
+    Ok(data.to_vec())
+}
+
+fn load_apu_payload(apu: &Apu, payload: &[u8]) -> Result<()> {
+    let mut writer = StateWriter::new(MachineShape::new());
+    writer
+        .raw_chunk(
+            APU_SNAPSHOT_PATH,
+            APU_CLASS.name,
+            APU_CLASS.version,
+            payload,
+        )
+        .map_err(|e| VerifyError(format!("encode patched nes.apu chunk: {e}")))?;
+    let snapshot = writer
+        .to_vec()
+        .map_err(|e| VerifyError(format!("encode patched nes.apu snapshot: {e}")))?;
+    let reader = StateReader::new(&snapshot)
+        .map_err(|e| VerifyError(format!("parse patched nes.apu snapshot: {e}")))?;
+    let migrations = Migrations::new();
+    let loaded = reader
+        .load(
+            APU_SNAPSHOT_PATH,
+            APU_CLASS.name,
+            APU_CLASS.version,
+            &migrations,
+        )
+        .map_err(|e| VerifyError(format!("load patched nes.apu chunk: {e}")))?;
+    let mut chunk_reader = loaded.reader();
+    <Apu as Device>::load(apu, &mut chunk_reader)
+        .map_err(|e| VerifyError(format!("restore patched nes.apu state: {e}")))?;
+    chunk_reader
+        .end()
+        .map_err(|e| VerifyError(format!("validate patched nes.apu chunk length: {e}")))?;
+    Ok(())
+}
+
+fn initialized_comparison_apu(region: Region) -> Result<Apu> {
+    if APU_CLASS.version != 4 {
+        return Err(VerifyError(format!(
+            "unsupported pinned nes.apu snapshot version {}; payload layout requires v4",
+            APU_CLASS.version
+        )));
+    }
+    let timer = match region {
+        Region::Ntsc => RESET_DMC_TIMER_NTSC,
+        Region::Pal => RESET_DMC_TIMER_PAL,
+        _ => {
+            return Err(VerifyError(
+                "unsupported region from call for comparison reset model".into(),
+            ));
+        }
+    };
+    // The v4 payload layout below is not a checked-in artifact: this baseline
+    // is generated at runtime from a fresh APU through StateWriter/Device::save,
+    // validated by marker assertions, and patched only at the DMC offsets.
+    let baseline = fresh_rsemu_apu(region)?;
+    let baseline_payload = save_apu_payload(&baseline)?;
+    if baseline_payload.len() != NES_APU_V4_CHUNK_LEN {
+        return Err(VerifyError(format!(
+            "runtime-generated pinned-layout nes.apu v4 payload length mismatch: expected {NES_APU_V4_CHUNK_LEN}, observed {}",
+            baseline_payload.len()
+        )));
+    }
+    let dmc_timer_bytes = &baseline_payload[DMC_TIMER_OFFSET..DMC_TIMER_OFFSET + 2];
+    let dmc_next_serial_bytes = &baseline_payload[DMC_CHUNK_OFFSET + 27..DMC_CHUNK_OFFSET + 35];
+    let ticks_bytes = &baseline_payload[CORE_TICKS_OFFSET..CORE_PHASE_OFFSET];
+    let phase_bytes = &baseline_payload[CORE_PHASE_OFFSET..CORE_PHASE_OFFSET + 8];
+    if baseline_payload[DMC_BITS_REMAINING_OFFSET] != 8
+        || baseline_payload[DMC_CHUNK_OFFSET + 14] != 1
+        || dmc_timer_bytes.iter().any(|&byte| byte != 0)
+        || dmc_next_serial_bytes != &1u64.to_le_bytes()[..]
+        || ticks_bytes.iter().any(|&byte| byte != 0)
+        || phase_bytes != &1u64.to_le_bytes()[..]
+    {
+        return Err(VerifyError(
+            "runtime-generated baseline payload's pinned nes.apu v4 layout/state assumptions failed on fresh put-phase=1 APU"
+                .into(),
+        ));
+    }
+    let mut payload = baseline_payload;
+    payload[DMC_BITS_REMAINING_OFFSET] = 1;
+    payload[DMC_TIMER_OFFSET..DMC_TIMER_OFFSET + 2].copy_from_slice(&timer.to_le_bytes());
+    let apu = fresh_rsemu_apu(region)?;
+    load_apu_payload(&apu, &payload)?;
+    if apu.ticks() != 0 {
+        return Err(VerifyError(format!(
+            "patched comparison APU ticks must be 0 at reset, observed {}",
+            apu.ticks()
+        )));
+    }
+    Ok(apu)
+}
+
+#[derive(Default)]
+struct FetchServiceState {
+    pending_request: Option<DmaRequest>,
+    fetch_requests: Vec<FetchRequestEvent>,
+    fetch_withdrawals: Vec<FetchWithdrawalEvent>,
+    fetch_completions: Vec<FetchCompletionEvent>,
+    fetched_bytes: Vec<u8>,
+}
+
+fn service_pending_request(
+    cycle: u64,
+    scenario: &Scenario,
+    region_name: &str,
+    apu: &Apu,
+    fetch_state: &mut FetchServiceState,
+) -> Result<()> {
+    observe_pending_request(
+        cycle,
+        apu,
+        &mut fetch_state.pending_request,
+        &mut fetch_state.fetch_requests,
+        &mut fetch_state.fetch_withdrawals,
+    );
+    let Some(request) = apu.dma_request() else {
+        return Ok(());
+    };
+    let byte = scenario.dmc_memory.read(request.addr).ok_or_else(|| {
+        VerifyError(format!(
+            "scenario `{}` at {region_name}: DMC fetch address ${:04X} at cycle {cycle} is outside fixture memory ${:04X}..+{}",
+            scenario.id,
+            request.addr,
+            scenario.dmc_memory.base,
+            scenario.dmc_memory.bytes.len()
+        ))
+    })?;
+    let accepted = apu.dma_complete(request.serial, byte);
+    fetch_state.fetch_completions.push(FetchCompletionEvent {
+        serial: request.serial,
+        kind: kind_name(request.kind),
+        cycle,
+        address: request.addr,
+        byte,
+        accepted,
+    });
+    if accepted {
+        fetch_state.fetched_bytes.push(byte);
+        fetch_state.pending_request = None;
+    }
+    Ok(())
+}
+
 fn run_scenario(scenario: &Scenario, region: Region) -> Result<ScenarioResult> {
     let region_name = match region {
         Region::Ntsc => "ntsc",
@@ -465,66 +667,24 @@ fn run_scenario(scenario: &Scenario, region: Region) -> Result<ScenarioResult> {
             )));
         }
     };
-    let props = Props::new()
-        .with("region", region_name)
-        .with("sample-buffer", 0u64)
-        .with("put-phase", 0u64);
-    let apu = Apu::new(&props)
+    let apu = initialized_comparison_apu(region)
         .map_err(|e| VerifyError(format!("scenario `{}` at {region_name}: {e}", scenario.id)))?;
 
     let mut output_level_events = Vec::new();
-    let mut fetch_requests = Vec::new();
-    let mut fetch_completions = Vec::new();
-    let mut fetch_withdrawals = Vec::new();
+    let mut fetch_state = FetchServiceState::default();
     let mut status_reads = Vec::new();
     let mut observations = Vec::new();
     let mut irq_line_edges = Vec::new();
-    let mut fetched_bytes = Vec::new();
 
     let mut last_level = apu.dmc_output();
     let mut last_irq_high = apu.irq_level().is_high();
-    let mut pending_request: Option<DmaRequest> = None;
     let mut op_index = 0usize;
 
     for cycle in 0..=scenario.end_cycle {
         if cycle > 0 {
             apu.advance(1);
         }
-
-        observe_pending_request(
-            cycle,
-            &apu,
-            &mut pending_request,
-            &mut fetch_requests,
-            &mut fetch_withdrawals,
-        );
-
-        if let Some(request) = apu.dma_request()
-            && cycle >= request.not_before
-        {
-            let byte = scenario.dmc_memory.read(request.addr).ok_or_else(|| {
-                VerifyError(format!(
-                    "scenario `{}` at {region_name}: DMC fetch address ${:04X} at cycle {cycle} is outside fixture memory ${:04X}..+{}",
-                    scenario.id,
-                    request.addr,
-                    scenario.dmc_memory.base,
-                    scenario.dmc_memory.bytes.len()
-                ))
-            })?;
-            let accepted = apu.dma_complete(request.serial, byte);
-            fetch_completions.push(FetchCompletionEvent {
-                serial: request.serial,
-                kind: kind_name(request.kind),
-                cycle,
-                address: request.addr,
-                byte,
-                accepted,
-            });
-            if accepted {
-                fetched_bytes.push(byte);
-                pending_request = None;
-            }
-        }
+        service_pending_request(cycle, scenario, region_name, &apu, &mut fetch_state)?;
 
         while op_index < scenario.ops.len() && scenario.ops[op_index].cycle() == cycle {
             match &scenario.ops[op_index] {
@@ -568,16 +728,9 @@ fn run_scenario(scenario: &Scenario, region: Region) -> Result<ScenarioResult> {
                     });
                 }
             }
+            service_pending_request(cycle, scenario, region_name, &apu, &mut fetch_state)?;
             op_index += 1;
         }
-
-        observe_pending_request(
-            cycle,
-            &apu,
-            &mut pending_request,
-            &mut fetch_requests,
-            &mut fetch_withdrawals,
-        );
 
         let level = apu.dmc_output();
         if level != last_level {
@@ -613,13 +766,13 @@ fn run_scenario(scenario: &Scenario, region: Region) -> Result<ScenarioResult> {
     };
     let digests = ResultDigests {
         output_level_events_sha256: json_sha256(&output_level_events)?,
-        fetch_requests_sha256: json_sha256(&fetch_requests)?,
-        fetch_completions_sha256: json_sha256(&fetch_completions)?,
-        fetch_withdrawals_sha256: json_sha256(&fetch_withdrawals)?,
+        fetch_requests_sha256: json_sha256(&fetch_state.fetch_requests)?,
+        fetch_completions_sha256: json_sha256(&fetch_state.fetch_completions)?,
+        fetch_withdrawals_sha256: json_sha256(&fetch_state.fetch_withdrawals)?,
         status_reads_sha256: json_sha256(&status_reads)?,
         observations_sha256: json_sha256(&observations)?,
         irq_line_edges_sha256: json_sha256(&irq_line_edges)?,
-        fetched_bytes_sha256: sha256_hex(&fetched_bytes),
+        fetched_bytes_sha256: sha256_hex(&fetch_state.fetched_bytes),
     };
 
     Ok(ScenarioResult {
@@ -631,9 +784,9 @@ fn run_scenario(scenario: &Scenario, region: Region) -> Result<ScenarioResult> {
         dmc_memory_len: scenario.dmc_memory.bytes.len(),
         dmc_memory_sha256: scenario.dmc_memory.canonical_sha256(),
         output_level_events,
-        fetch_requests,
-        fetch_completions,
-        fetch_withdrawals,
+        fetch_requests: fetch_state.fetch_requests,
+        fetch_completions: fetch_state.fetch_completions,
+        fetch_withdrawals: fetch_state.fetch_withdrawals,
         status_reads,
         observations,
         irq_line_edges,

@@ -56,7 +56,10 @@ The tool uses exact registry dependencies for serialization/hash output:
 third-party crate source or license files are vendored or copied into the
 deliverable; only `Cargo.toml`, `Cargo.lock`, this tool's source, fixture, and
 checked-in reference output are present. Root `Cargo.toml`/`Cargo.lock` and all
-`crates/**`, specifications, and existing reports are untouched.
+production `crates/**` source, specifications, and existing reports are
+untouched; the comparator test
+`crates/nes-apu/tests/m2_rsemu_dmc_reference.rs` is updated only to pin the
+regenerated expected-output hash and describe the corrected adapter policy.
 
 ## 3. Fixture format and schedule
 
@@ -85,32 +88,68 @@ or claimed.
 
 ### Reset, phase, and DMA-service model
 
-- **Reset model:** rsemu cold construction `Apu::new` with
-  `region`, `put-phase=0`, `sample-buffer=0`: DMC output 0, empty buffer,
-  `shift=0`, `bits_remaining=8`, `silence=true`, `timer=0`,
-  `bytes_remaining=0`, `irq=false`, no DMA request. This is deterministic
-  emulator construction state, not a universal physical power-on/reset state.
-- **Phase model:** with `put-phase=0`, CPU cycle 1 is the first APU get cycle
-  (odd cycles get, even cycles put). The DMC timer starts at `0`, first clocks
-  on CPU cycle 1, then clocks every region rate period on get cycles. rsemu's
-  `$4010` write does not reset the timer. The output unit starts with an
-  eight-clock empty-shifter/silence interval before loading a fetched byte.
-- **DMA-service schedule:** the tool is a test-harness APU-side byte-delivery
-  stub, not a CPU DMA model. After a cycle tick, each newly visible
-  `DmaRequest` is recorded once per serial and is completed at the first CPU
-  cycle `c` with `c >= request.not_before` (same cycle if it appeared during
-  that cycle's tick and is already eligible). A request created by a fixture
-  operation at cycle `c` is recorded and becomes serviceable no earlier than
-  `c+1`. Completion reads the fixture byte at `request.addr` and calls
-  `Apu::dma_complete(serial, byte)` at that cycle. No halt/dummy/alignment/get
-  timing or stall count is represented.
+- **Reset model (declared deterministic comparison state):** a fresh
+  `Apu::new` is constructed with `region`, `sample-buffer=0`, and
+  `put-phase=1`, saved through the public `Device::save`/`StateWriter` seam to a
+  **runtime-generated baseline** `nes.apu` v4 chunk payload (not a checked-in
+  artifact; its pinned v4 layout and reset field values are validated by
+  assertions/tests), and restored through `Device::load` into a fresh APU after
+  patching **only** two DMC fields in that pinned layout: `timer` (u16) to the
+  region's rate-index-0 divider reload count (`213` NTSC / `198` PAL) and
+  `bits_remaining` (u8) to `1` (with `silence=true` unchanged). All other
+  fields are cold construction state: `ticks=0`, DMC `output=0`, `buffer=None`,
+  `shift=0`, `bytes_remaining=0`, `irq=false`, no DMA request, and
+  frame/pulse/triangle/noise at cold construction. The payload length, layout
+  offsets, v4 class version, and round-trip are validation-tested. Any rsemu
+  version/pin change requires revalidating payload length/offsets and
+  regenerating the expected output. This deterministic comparison model is
+  **behaviorally equivalent** to ChipComposer's declared deterministic reset
+  policy at the first timer clock (the empty-shifter boundary: first timer
+  clock performs the buffer check and loads a fetched byte without applying a
+  delta; later clocks apply bits and use the selected rate reload period); it is
+  not a claim that rsemu's internal output-unit state literally matches
+  ChipComposer's internal representation. It is an emulation/comparison policy,
+  **not** a universal physical power-on/reset claim: NESdev leaves CPU/APU
+  power-on get-put alignment random (two phases) and DMC internal
+  reset/output-unit phase undocumented/revision-dependent.
+- **Phase model:** with `put-phase=1`, CPU cycle 1 is a put cycle and CPU cycle
+  2 is the first APU get cycle (odd cycles put, even cycles get). The loaded
+  DMC timer starts at `P0` (`213` NTSC / `198` PAL APU ticks) and rsemu's timer
+  input ticks on get cycles, so the first DMC **output/divider-expiry** clock is
+  at CPU cycle `428` NTSC / `398` PAL (the rate-index-0 CPU-cycle period; this is
+  the divider-expiry/output clock, not the first timer input tick). At that
+  first clock the one-clock empty-shifter boundary loads the buffered byte
+  without a delta; subsequent clocks occur at the selected `$4010` rate period
+  (first level update at `482`/`448` for rate 15 and `856`/`796` for rate 0).
+  rsemu's `$4010` write does not reset the timer.
+- **DMA-service policy (declared M2 APU-only synchronous abstraction):** the
+  M2 contract scopes this comparison to modeled APU-side DMC reader-fetch
+  events, not CPU/DMA halt/get/stall timing. After a cycle tick, and after each
+  fixture operation in listed order, the adapter immediately observes any
+  visible `DmaRequest`, records its metadata once per serial, reads the fixture
+  byte at `request.addr`, and calls `Apu::dma_complete(serial, byte)` in the
+  same logical cycle at that point in operation order. A request created by a
+  fixture operation at cycle `c` is serviced immediately after that operation
+  and before later same-cycle operations; a request created by an output clock
+  during `advance(1)` is serviced at that same cycle before fixture operations;
+  loop reload requests are serviced at the same logical cycle as the output
+  buffer-empty clock. Completion is **not** gated on `request.not_before`:
+  rsemu's `ENABLE_LATCH_CYCLES`/`FETCH_SPACING_CYCLES` `not_before` values remain
+  recorded in `fetch_requests` as CPU-facing reference metadata, not this
+  adapter's service timing, and rsemu's not_before/enable-latch/fetch-spacing
+  behavior is deliberately not exercised as a comparison input. No
+  halt/dummy/alignment/get timing or stall count is represented.
 - **Event order:** for `c = 0..=end_cycle`: if `c > 0`, call `Apu::advance(1)`
-  once; record any newly visible request; service an eligible request; apply
-  fixture operations stamped `c` in listed order; record any request newly
-  created by those operations; then sample DMC output level and IRQ line and
-  record transitions. Output-level events are changes from the reset baseline
-  `0`, sampled after that cycle's operations. Same-cycle operations preserve
-  fixture order.
+  once; service any DMC request created by that tick at cycle `c` (recording
+  request metadata before completion); apply fixture operations stamped `c` in
+  listed order, servicing any request created by each operation immediately
+  after that operation and before later same-cycle operations; then sample DMC
+  output level and IRQ line and record transitions. Output-level events are
+  changes from the reset baseline `0`, sampled after that cycle's operations.
+  Same-cycle operations preserve fixture order. The fixture's cycle-0 multiple
+  register writes and same-cycle `$4015` write/read are an abstract CPU-level
+  input sequence, not CPU-emittable/hardware timing evidence; cycle-0 status is
+  not hardware timing evidence.
 
 ### Scenarios
 
@@ -128,7 +167,7 @@ or claimed.
 
 Checked-in reference output: `expected/dmc_reference_v1.output.json` (canonical
 pretty JSON + trailing newline, schema version 1, sha256
-`8c240737aeda2973302f64240a22d8fd56a1fc96701ca653a28395147c73ddef`).
+`e0577be8a82368ae9909642bdb38f229e23e612c96490717f0893f71c7bf2aa0`).
 
 Top-level output fields:
 
@@ -177,16 +216,41 @@ public API changes: fixture writes map to
   the fixture memory byte at `address`
 - `final_state`: `(cycle, output_level, status_value)` and derived DMC bits
 
-No tolerance or silent normalization is authorized or defined. In particular,
-rsemu's deterministic timer/shifter phase (timer starts at 0, get-cycle ticking,
-`$4010` does not reset timer, initial eight-clock silence interval) and the
-harness's `dma_request`/`dma_complete` service schedule are reference-specific;
-any cycle mismatch against ChipComposer's reset/DMA-service model is an exact
-discrepancy to report and resolve through the proper owner/hardware-review
-decision. `fetch_requests` scheduling metadata, `fetch_withdrawals`,
-`observations.irq_line`, and `irq_line_edges` are reference metadata (the
-current ChipComposer public API has no request/IRQ-line equivalents); use
-`$4015` bit 7 as primary DMC IRQ evidence.
+No tolerance or silent normalization is authorized or defined. The adapter and
+ChipComposer now share the declared deterministic comparison reset model and
+the declared synchronous APU-side reader-service abstraction, so exact
+cycle/state comparison is expected on the declared scope; any mismatch is
+reported exactly and must be resolved through hardware/owner review rather than
+by normalization. **Independence limitation:** because those reset and service
+boundaries are shared declared comparison inputs aligned with ChipComposer's
+APU-only policy, exact agreement validates rsemu's independent DMC
+output/delta/8-bit-shifter/loop/IRQ/reader/status implementation under those
+shared boundary conditions, **not** ChipComposer's reset-phase or
+synchronous-reader-service policy choices against hardware or another model,
+and it is not hardware DMA timing evidence. rsemu's
+`not_before`/enable-latch/fetch-spacing behavior is deliberately not exercised
+as a comparison input. `fetch_requests` scheduling metadata (including rsemu's
+CPU-facing `not_before`), `fetch_withdrawals`, `observations.irq_line`, and
+`irq_line_edges` remain reference metadata (the current ChipComposer public
+API has no request/IRQ-line equivalents); use `$4015` bit 7 as primary DMC IRQ
+evidence. The fixture's cycle-0 multiple register writes and same-cycle `$4015`
+write/read are an abstract APU scheduling input, not hardware-emittable/hardware
+timing evidence; cycle-0 status is not hardware timing evidence.
+
+**Prior policy history (honest record; not a ChipComposer defect):** the first
+version of this adapter constructed rsemu with `put-phase=0`, cold `timer=0`,
+`bits_remaining=8`/`silence=true`, and gated `dma_complete` on
+`request.not_before` (cycle 3 initial harness completion). Against unchanged
+ChipComposer that produced an exact differential of 115 records, classified by
+Hardware Research as 18 service-policy records (12 initial fetch cycles plus
+six cycle-0 status/derived bits), 90 reset/output-unit phase records (81 output
+level events, two observations, seven loop-reload fetch cycles), and 7 NTSC
+fixture-horizon records. Those were differences between the prior adapter's
+reference-specific reset/service policy and ChipComposer's declared APU-side
+reset/synchronous-reader policy, not defects in the two already-corrected
+hardware rules (APU-grid DMC timer input and `$4010` countdown preservation).
+The fixture file and hash are unchanged; the old expected output is replaced
+only by regenerating from the corrected adapter (`generate`), never hand-edited.
 
 ## 5. Reproduction commands
 
@@ -214,27 +278,28 @@ sha256sum \
 
 Expected `generate`/`check` hashes:
 
-- fixture: `641ce945202faf25fd559ca99d31961bb71502bd2495f4efc9388e25a4549ac9`
-- output: `8c240737aeda2973302f64240a22d8fd56a1fc96701ca653a28395147c73ddef`
-- lock: `3f8aa9bab0773d07df8de7d55a92059e7272ffe8730e4fba8ba120be214813a2`
+- fixture: `641ce945202faf25fd559ca99d31961bb71502bd2495f4efc9388e25a4549ac9` (unchanged)
+- output: `e0577be8a82368ae9909642bdb38f229e23e612c96490717f0893f71c7bf2aa0`
+- lock: `3f8aa9bab0773d07df8de7d55a92059e7272ffe8730e4fba8ba120be214813a2` (unchanged)
 
 ## 6. Recorded reference behavior (from checked-in output, not hardware truth)
 
 - Direct `$4011` writes produce level events 64, 1, 126, 127, 0; `$4015` stays
   `0x00` with no fetches.
 - Single-byte `0xA5` at rate 15 (level 64): fetch request at cycle 0
-  (`not_before=3`, serial 1), completion at cycle 3 (`byte=0xA5`); `$4015`
-  reads: `0x00` before enable, `0x10` after enable, `0x80` at cycle 4 after
-  final fetch, still `0x80` at cycle 10, then `0x00` after `$4015=0` at cycle
-  20 and read at 21. Eight LSB-first level events decode to
-  `66,64,66,64,62,64,62,64`; NTSC bit cycles 433..811, PAL 401..751.
-- IRQ line edges in that scenario: high at cycle 4, low at cycle 21 (rsemu's
+  (`not_before=3`, serial 1), completion at cycle 0 (`byte=0xA5`, synchronous
+  APU-side service); `$4015` reads: `0x00` before enable, `0x80` immediately
+  after same-cycle enable (active false, IRQ true), `0x80` at cycle 4, still
+  `0x80` at cycle 10, then `0x00` after `$4015=0` at cycle 20 and read at 21.
+  Eight LSB-first level events decode to `66,64,66,64,62,64,62,64`; NTSC bit
+  cycles 482..860, PAL 448..798.
+- IRQ line edges in that scenario: high at cycle 1, low at cycle 21 (rsemu's
   one-cycle delayed `irq_out`; status bit 7 is the direct flag).
-- Loop `0x00` at rate 15: reload fetches complete at cycles 379/811/1243/1675
-  (NTSC) and 351/751/1151/1551 (PAL); `$4015` reads stay `0x10` (active, no
-  IRQ).
-- Rate index 0 single byte: NTSC first bit update cycle 3425, PAL 3185; both
-  produce eight `0xA5` level updates by cycle 6500.
+- Loop `0x00` at rate 15: fetch requests/completions at cycles 0/428/860/1292
+  (NTSC) and 0/398/798/1198/1598 (PAL), with each reload completed at the
+  output buffer-empty clock cycle; `$4015` reads stay `0x10` (active, no IRQ).
+- Rate index 0 single byte: fetch completion at cycle 0; NTSC first bit update
+  cycle 856, PAL 796; both produce eight `0xA5` level updates by cycle 6500.
 - Conditional-delta boundaries: level 1/`0x00` remains 1; level 126/`0xFF`
   remains 126 through observations at cycles 500 and 850.
 
@@ -244,17 +309,33 @@ Expected `generate`/`check` hashes:
    mixer comparison, filtered PCM, analog, or physical-console claim.
 2. No CPU/PPU/bus/DMA arbitration, CPU stall counts, DMA halt/dummy/alignment/get
    timing, aborted-DMA timing, OAM interaction, or game-cycle claim.
-3. Reference reset/phase and the test-harness DMA service schedule are model
-   policies, not universal hardware rules; see the recorded phase and service
-   descriptions in the output and above.
+3. Reference reset/phase and the declared synchronous APU-side service
+   abstraction are deterministic model policies, not universal hardware rules.
+   The reset model is behaviorally equivalent to ChipComposer's declared
+   comparison state at the first timer clock via public rsemu save/load and is
+   not a physical power-on/reset claim. Because reset/service boundaries are
+   shared declared comparison inputs, exact agreement validates rsemu's DMC
+   output/delta/status/IRQ/loop/fetch rules, not ChipComposer's reset/service
+   policy choices or hardware DMA timing; rsemu
+   `not_before`/enable-latch/fetch-spacing behavior is not exercised.
 4. `$4011` same-cycle automatic-update collision is not modeled; fixtures avoid
    such collisions.
 5. rsemu exposes no direct `bits_remaining`/`bytes_remaining`/shifter getters;
-   status bit 4 and fetch events are the observable surfaces.
+   the adapter validates its runtime-generated baseline payload's pinned v4
+   layout and reset values in tests, while status bit 4 and fetch events remain
+   the observable comparison surfaces.
 6. `irq_level` follows rsemu's one-cycle-delayed output sampling; `$4015` bit 7
    is the primary IRQ flag evidence.
-7. No root workspace, specification, existing doc/report, or application code
-   changes are made by this tool. M3 is out of scope.
+7. Cycle-0 multiple writes and same-cycle `$4015` write/read in the fixture are
+   abstract APU scheduling inputs, not hardware-emittable evidence; cycle-0
+   status is not hardware timing evidence.
+8. The baseline `nes.apu` v4 payload is runtime-generated and its pinned layout
+   is assertion/test-validated, not checked in; any rsemu pin change requires
+   revalidating payload length/offsets and regenerating expected output.
+9. No root workspace, specification, existing doc/report, or production crate
+   source is changed by this tool; the comparator test pins the regenerated
+   expected-output hash and captures the declared adapter policy. M3 is out of
+   scope.
 
 Reviewers: Hardware Research for hardware trace semantics, Rust Architect for
 the standalone dependency/tool boundary, and independent QA for final evidence.

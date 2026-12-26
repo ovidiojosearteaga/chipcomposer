@@ -1,8 +1,15 @@
 //! Triangle channel state for the digital trace skeleton.
 //!
 //! Sources: NESdev "APU Triangle" timer, linear-counter, and halting sections,
-//! summarized in `docs/01-hardware-research.md`. Triangle advances at CPU rate
-//! and holds its last DAC value when either counter is zero.
+//! summarized in `docs/01-hardware-research.md`. The triangle timer divider
+//! advances at CPU rate on every CPU cycle; the length and linear counters gate
+//! only the sequencer phase/output, which holds its last 4-bit DAC value while
+//! gated.
+//!
+//! Deterministic reset policy (C2-D3): sequence phase/step 0 and held DAC
+//! output 15 (`TRIANGLE_SEQUENCE[0]`). NESdev's CPU power-up/reset notes list
+//! reset phase 0, but physical power-on phase is not portable. This selected
+//! deterministic model is not a universal physical power-on proof.
 
 use nes_hardware::{LENGTH_TABLE, TRIANGLE_SEQUENCE};
 
@@ -34,7 +41,7 @@ pub struct TriangleState {
     pub sequence_active: bool,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub(crate) struct Triangle {
     enabled: bool,
     control: bool,
@@ -46,6 +53,23 @@ pub(crate) struct Triangle {
     timer_counter: u16,
     sequence_step: u8,
     output: u8,
+}
+
+impl Default for Triangle {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            control: false,
+            linear_reload_value: 0,
+            linear_counter: 0,
+            linear_reload_flag: false,
+            length_counter: 0,
+            timer_period: 0,
+            timer_counter: 0,
+            sequence_step: 0,
+            output: TRIANGLE_SEQUENCE[0],
+        }
+    }
 }
 
 impl Triangle {
@@ -96,8 +120,13 @@ impl Triangle {
     }
 
     /// Advance by CPU cycles. The triangle timer clocks once per CPU cycle.
+    ///
+    /// The timer divider runs unconditionally; the length/linear counters gate
+    /// only the sequencer step and held DAC update. A timer expiry while gated
+    /// reloads the divider counter without advancing `sequence_step`, so the
+    /// divider phase continues and the sequencer resumes from its held step.
     pub(crate) fn advance_cpu_cycles(&mut self, cycles: u64) {
-        if cycles == 0 || !self.sequence_active() {
+        if cycles == 0 {
             return;
         }
         let period_plus_one = u64::from(self.timer_period) + 1;
@@ -109,8 +138,10 @@ impl Triangle {
         let remaining = cycles - until_next;
         let steps = 1 + remaining / period_plus_one;
         let remainder = remaining % period_plus_one;
-        self.sequence_step = ((u64::from(self.sequence_step) + steps) % 32) as u8;
-        self.output = TRIANGLE_SEQUENCE[self.sequence_step as usize];
+        if self.sequence_active() {
+            self.sequence_step = ((u64::from(self.sequence_step) + steps) % 32) as u8;
+            self.output = TRIANGLE_SEQUENCE[self.sequence_step as usize];
+        }
         self.timer_counter = if remainder == 0 {
             self.timer_period
         } else {

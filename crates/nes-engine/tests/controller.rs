@@ -1,4 +1,8 @@
 //! Mock playback controller behavior tests.
+//!
+//! 2026-12-26 C2-D2/C2-D3: empty-timeline stepping now expects the deterministic
+//! triangle held-DAC reset baseline (`TRIANGLE_SEQUENCE[0] = 15`) rather than
+//! silence after the approved triangle reset correction.
 
 use nes_engine::{
     EngineContextFactory, EngineEvent, MockPlaybackController, PlaybackCommand, PlaybackController,
@@ -118,7 +122,18 @@ fn prepared_context_can_be_stepped_through_the_mock_boundary() {
     let mut output = [0i16; 32];
     let mut commands = nes_engine::NullCommandSource;
     context.process_mono_frames(&mut output, &mut commands);
-    assert!(output.iter().all(|sample| *sample == 0));
+    // C2-D3 selects deterministic triangle reset phase 0 with held DAC output
+    // 15. An empty timeline therefore has a nonzero constant reset baseline
+    // from the triangle channel, not silence; all other channels remain zero.
+    let reset_baseline = nes_apu::mix_channels(0, 0, nes_hardware::TRIANGLE_SEQUENCE[0], 0, 0);
+    assert_ne!(
+        reset_baseline, 0,
+        "triangle held-DAC reset baseline is nonzero"
+    );
+    assert!(
+        output.iter().all(|sample| *sample == reset_baseline),
+        "unexpected empty-timeline reset sample; expected {reset_baseline}, got {output:?}"
+    );
 }
 
 #[test]

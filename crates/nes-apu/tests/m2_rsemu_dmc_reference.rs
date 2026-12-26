@@ -12,18 +12,21 @@
 //! - This is a DMC-only digital output/status/APU-reader-fetch comparison on
 //!   the fixture's declared memory. It is not hardware truth, a CPU/DMA stall
 //!   or game-cycle model, or an ADR-006/APU-selection/M3 decision.
-//! - rsemu's reset timer/shifter phase and its harness byte-service schedule
-//!   are reference-specific. No cycle shifting, tolerance, or normalization is
-//!   applied. Exact mismatches are reported with scenario/region/field/cycle
-//!   expected-versus-observed diagnostics.
+//! - The reference adapter initializes rsemu to the declared deterministic
+//!   comparison reset model and declares a synchronous APU-side byte-service
+//!   abstraction (see the verifier README). No cycle shifting, tolerance, or
+//!   normalization is applied. Exact mismatches are reported with
+//!   scenario/region/field/cycle expected-versus-observed diagnostics.
 //! - ChipComposer exposes only `DmcFetch { cpu_cycle, address }` (a modeled
 //!   APU-side reader request/service cycle, not a hardware DMA get/stall and
 //!   not a separate pre-service request record). The test therefore reports:
 //!   strict cycle/address comparison against rsemu `fetch_completions` (the
-//!   README's documented shared projection), with the semantic caveat that
-//!   rsemu's completion cycle is its test-harness service schedule; and a
-//!   conceptual comparison against rsemu `fetch_requests` metadata, for which
-//!   ChipComposer has no separate pre-service request equivalent.
+//!   README's documented shared projection under the declared synchronous
+//!   service abstraction); and a conceptual comparison against rsemu
+//!   `fetch_requests` metadata, for which ChipComposer has no separate
+//!   pre-service request equivalent. rsemu `not_before` metadata remains the
+//!   reference's CPU-facing model and does not gate the adapter's service
+//!   timing.
 //! - rsemu-only `fetch_requests` scheduling metadata, `fetch_withdrawals`,
 //!   `irq_level`/`irq_line_edges`, and digests are not treated as directly
 //!   equivalent hardware/ChipComposer fields.
@@ -52,7 +55,7 @@ const EXPECTED_PATH: &str = concat!(
 
 const FIXTURE_SHA256: &str = "641ce945202faf25fd559ca99d31961bb71502bd2495f4efc9388e25a4549ac9";
 const EXPECTED_OUTPUT_SHA256: &str =
-    "8c240737aeda2973302f64240a22d8fd56a1fc96701ca653a28395147c73ddef";
+    "e0577be8a82368ae9909642bdb38f229e23e612c96490717f0893f71c7bf2aa0";
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -824,7 +827,7 @@ fn request_fetch_table_lines(
             .unwrap_or_else(|| "<outside_fixture_memory_or_missing>".to_string());
 
         lines.push(format!(
-            "  index={index} | request_metadata_comparison=conceptual(no_local_pre_service_request_metadata_equivalent) expected_request={{{request_text}}} observed_fetch={{{observed_text}}} conceptual_address_match={} conceptual_cycle_comparison=not_same_semantic | completion_comparison=strict_shared_cycle_address_projection(with_rsemu_test_harness_completion_vs_local_APU_request_service_semantics_caveat; not_hardware_DMA_request) expected_completion={{{completion_text}}} strict_cycle_match={} strict_address_match={} observed_fixture_memory_byte={fixture_byte}",
+            "  index={index} | request_metadata_comparison=conceptual(no_local_pre_service_request_metadata_equivalent) expected_request={{{request_text}}} observed_fetch={{{observed_text}}} conceptual_address_match={} conceptual_cycle_comparison=not_same_semantic | completion_comparison=strict_shared_cycle_address_projection(with_declared_synchronous_APU_side_service_and_reference_request_metadata_caveat; not_hardware_DMA_request) expected_completion={{{completion_text}}} strict_cycle_match={} strict_address_match={} observed_fixture_memory_byte={fixture_byte}",
             format_optional_bool(conceptual_address_match),
             format_optional_bool(strict_completion_cycle_match),
             format_optional_bool(strict_completion_address_match)
@@ -991,7 +994,8 @@ fn compare_result(
 
     // Fetch completions. Local DmcFetch is the documented shared projection:
     // (cpu_cycle, address) strictly compared with rsemu's completion
-    // (cycle, address), with the semantic caveat recorded in the table.
+    // (cycle, address) under the declared synchronous APU-side service
+    // abstraction, with the metadata caveat recorded in the table.
     let expected_fetches: Vec<(u64, u16)> = expected
         .fetch_completions
         .iter()
@@ -1155,7 +1159,7 @@ struct ComparisonScope<'a> {
 
 fn scope_header(scope: &ComparisonScope<'_>) -> String {
     format!(
-        "scope: fixture_id={} fixture_schema_version={} fixture_sha256={} expected_output_sha256={} regions=[ntsc,pal] scenarios={} results={}\ncomparison_scope: output_level_events(cycle,level); status_reads(cycle,open_bus,value)+dmc_active/dmc_irq; observations(cycle,output_level,status_value)+dmc_active/dmc_irq (label metadata only); fetch_completions(cycle,address) strict shared projection from local DmcFetch observer with rsemu harness completion semantics caveat; fetch_requests serial/kind/requested_cycle/not_before_cycle/first_observed_cycle conceptual request-metadata comparison (no local pre-service request API; not hardware DMA request); final_state(cycle,output_level,status_value)+dmc_active/dmc_irq; fixture-memory fetched-byte verification. Not compared: irq_line/irq_line_edges, frame_irq flag, fetch_withdrawals, digests, rsemu tool metadata. No tolerance or cycle normalization applied.\n",
+        "scope: fixture_id={} fixture_schema_version={} fixture_sha256={} expected_output_sha256={} regions=[ntsc,pal] scenarios={} results={}\ncomparison_scope: output_level_events(cycle,level); status_reads(cycle,open_bus,value)+dmc_active/dmc_irq; observations(cycle,output_level,status_value)+dmc_active/dmc_irq (label metadata only); fetch_completions(cycle,address) strict shared projection from local DmcFetch observer under the declared synchronous APU-side service abstraction; fetch_requests serial/kind/requested_cycle/not_before_cycle/first_observed_cycle conceptual request-metadata comparison (not_before is rsemu CPU-facing metadata and does not gate adapter service timing; no local pre-service request API; not hardware DMA request); final_state(cycle,output_level,status_value)+dmc_active/dmc_irq; fixture-memory fetched-byte verification. Not compared: irq_line/irq_line_edges, frame_irq flag, fetch_withdrawals, digests, rsemu tool metadata. No tolerance or cycle normalization applied.\n",
         scope.fixture_id,
         scope.fixture_schema_version,
         scope.fixture_sha256,
