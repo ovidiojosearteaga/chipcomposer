@@ -4,11 +4,13 @@
 **Scope:** Compile canonical project songs into immutable engine timelines, add
 identity/content hashes, checkpoint/replay seek, mock and CPAL-backed playback
 controllers, parity scaffolding, and a public headless consumer workflow.
-**Status:** **Phase 3 prototype integration complete for the declared scope;
-Mandatory Milestone 3 is NOT fully met.** Target-driver parity and real-device
-recovery/latency evidence remain open.
+**Status:** Historical prototype integration record. The owner-authorized
+2026-12-26 M3 completion update, A1–A4 evidence, commands, and remaining gates
+are recorded in [milestone-3-completion.md](milestone-3-completion.md). M2
+remains BLOCKED/not accepted; physical-device and strict target/export parity
+remain unverified.
 
-> **Post-audit status (2026-12-04):** Phase 3 remains a pre-gate prototype. The
+> **Post-audit status (2026-12-04, historical):** Phase 3 remains a pre-gate prototype. The
 > owner decisions keep driver content, effect-execution registry semantics, and
 > audio engine execution/scheduling provisional. The compiler currently
 > validates only structural integrity, does not consult a `DriverProfile` or
@@ -16,6 +18,12 @@ recovery/latency evidence remain open.
 > `CompilationIdentity` is not a target/parity or export cache key. These are
 > documented limitations, not a frozen contract. No Phase 3 stability claim is
 > made.
+>
+> **2026-12-26 update:** The owner-authorized M3 implementation now injects
+> `DriverProfile`/`EffectExecutionRegistry`, records provisional provenance, and
+> is documented in [milestone-3-completion.md](milestone-3-completion.md). M2
+> remains BLOCKED/not accepted and physical-device/strict target-export parity
+> remain unverified.
 
 ## 1. Implemented
 

@@ -1935,9 +1935,11 @@ version = "0.1.0"
 dependencies = [
  "allocation-counter",
  "cpal",
+ "nes-domain",
  "nes-engine",
  "nes-hardware",
  "rtrb",
+ "serde_json",
  "thiserror 2.0.21",
 ]
 

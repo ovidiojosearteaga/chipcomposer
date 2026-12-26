@@ -29,7 +29,7 @@ unchanged.
 | Phase 2A: DMC, nonlinear mixer, and integer PCM | **Complete for the declared prototype APU scope** (pre-gate) | [phase-2a-dmc-mixer-pcm.md](phase-2a-dmc-mixer-pcm.md) |
 | Phase 2B: Headless engine and CPAL adapter | **Complete for the declared prototype scope** (pre-gate) | [phase-2b-headless-engine-audio-output.md](phase-2b-headless-engine-audio-output.md) |
 | Milestone 2 remediation (2026-12-22) | **BLOCKED; 115 exact DMC mismatches remain visible and are owner-classified non-tracker-critical within the approved APU-side scope (comparator still fails); direct APU replay of unchanged v1 approved; source-only reference feasibility and bounded QA/Hardware Research reviews complete (TetaNES and RustyNES remain unvalidated options; no candidate selected); no existing Criterion 5 path; M2 not accepted; no M3** (callback baseline remains limited) | [owner decisions](milestone-2-owner-decisions.md); [reference feasibility study](milestone-2-independent-reference-feasibility.md); [remediation report](../review/milestone-2-remediation-report.md) |
-| Phase 3: Domain→engine compiler, macros, loops, checkpoint, mock/CPAL controllers, consumer workflow | **Pre-existing prototype integration; Mandatory Milestone 3 not accepted. No new M3 work is authorized before M2 owner acceptance.** | [phase-3-domain-engine-integration.md](phase-3-domain-engine-integration.md) |
+| Phase 3: Domain→engine compiler, macros, loops, checkpoint, mock/CPAL controllers, consumer workflow | **M3 implementation completed 2026-12-26 under explicit owner exception while M2 remains BLOCKED/not accepted: acceptance criteria A1–A4 met with deterministic evidence; strict target/export parity and physical-device validation remain gated; M2 status/criteria unchanged and not accepted** | [milestone-3-completion.md](milestone-3-completion.md); historical [phase-3-domain-engine-integration.md](phase-3-domain-engine-integration.md) |
 | Beta GUI prototype (BETA-01 + authorized first editor slice) | **Internal-only prototype executed 2026-12-26; framework not adopted, Phase 0 NOT EXITED, M2 BLOCKED/M1 closed unchanged; `cargo deny` license/advisory gate failed** | [beta-gui-framework-spike-report.md](beta-gui-framework-spike-report.md) |
 | Phase 1F: Owner-decision remediation (Strict Target static hardware, historical v1 golden, typed package errors, preset extensions, API/status reconciliation) | **Prior remediation record; later Milestone 1 closure and scoped Record A approval are recorded below** | [phase-1f-owner-decision-remediation.md](phase-1f-owner-decision-remediation.md) |
 | Milestone 1 closure: Project JSON v2 scope, exact inventory, package/store boundaries | **Record A APPROVED; Record B/Milestone 1 ACCEPTED within stated scope; Phase 0 NOT EXITED** | [closure packet](milestone-1-remediation/13-milestone-1-acceptance-preparation.md) |
@@ -185,12 +185,15 @@ where their provisional broad-freeze language conflicts.
 
 ## Next milestone
 
-**Do not begin or extend Mandatory Milestone 3 before Milestone 2 owner
-acceptance is recorded.** Phase 3 prototype code already existed before this
-remediation; that historical implementation is not M3 acceptance or permission
-to continue. After the M2 gate is accepted, the remaining planned M3 work is
-effect-registry execution, target-driver parity/encoding, real-device recovery,
-and a direct-vs-target-driver fixture corpus.
+**Milestone 2 remains BLOCKED / not accepted.** On 2026-12-26 the owner
+explicitly authorized completing the remaining Mandatory Milestone 3
+implementation despite M2 remaining blocked; that exception did not change M2
+status or acceptance criteria. The completed M3 implementation and A1–A4
+evidence are recorded in `milestone-3-completion.md`. Remaining M3 work is
+gated target-driver encoding/parity, approved driver provenance, and
+physical-device recovery/latency validation. M4 may consume the mock-backed
+public engine/controller surface after owner roadmap authorization; it must not
+treat M3 as a production strict-export or physical-device baseline.
 
 The Project JSON v2 freeze is approved within Record A's exact scope; external
 APU conformance and other listed gates remain open.

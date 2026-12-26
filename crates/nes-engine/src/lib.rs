@@ -11,6 +11,7 @@ pub mod command;
 pub mod compiler;
 pub mod context;
 pub mod controller;
+pub mod effect;
 pub mod parity;
 pub mod render;
 pub mod timeline;
@@ -18,7 +19,7 @@ pub mod timeline;
 pub use command::{CommandQueue, CommandSource, NullCommandSource, TransportCommand};
 pub use compiler::{
     COMPILER_VERSION, CompilationIdentity, CompilationRequest, CompileError, CompileOptions,
-    CompiledSong, compile_song,
+    CompiledMetadata, CompiledSong, compile_song,
 };
 pub use context::{
     EngineContext, EngineContextFactory, PrepareError, PreparedRealtimeContext,
@@ -29,6 +30,9 @@ pub use controller::{
     CancelOutcome, EngineEvent, EventDrain, MockPlaybackController, PlaybackCommand,
     PlaybackController, PlaybackUiState, ReplaceError, ReplaceErrorKind, ReplacementPermit,
     ReserveError, SubmitError, TransportState,
+};
+pub use effect::{
+    EFFECT_EXECUTION_REGISTRY_VERSION, EffectDescriptor, EffectExecution, EffectExecutionRegistry,
 };
 pub use nes_apu::RenderingMode;
 pub use parity::{ParityStatus, TraceParity, compare_traces};

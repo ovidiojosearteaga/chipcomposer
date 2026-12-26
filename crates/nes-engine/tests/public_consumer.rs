@@ -1,15 +1,26 @@
 //! External-consumer-style headless composition workflow using public APIs only.
+//!
+//! This integration test cannot access private engine/domain items. It builds
+//! and validates a project represented by the M3 strict fixture, compiles a
+//! song with an injected `DriverProfile` and `EffectExecutionRegistry`, moves
+//! the snapshot through the mock playback controller boundary, renders offline
+//! PCM, saves and reloads the project, and recompiles deterministically.
 
 use std::collections::BTreeMap;
 
 use nes_domain::{
-    LoadSource, MemoryProjectStore, Project, ProjectStore, SaveTarget, SongId, validate_integrity,
+    DriverLimits, DriverProfile, DriverRef, EffectId, LoadSource, MemoryProjectStore, MidiNote,
+    NoteRange, Project, ProjectStore, SaveTarget, SongId, validate_integrity,
 };
 use nes_engine::{
-    CompilationRequest, CompileOptions, RenderRequest, RenderingMode, compile_song, render_offline,
+    CommandQueue, CompilationRequest, CompileOptions, EffectExecutionRegistry,
+    EngineContextFactory, EngineEvent, MockPlaybackController, PlaybackCommand, PlaybackController,
+    RealtimePrepareConfig, RenderRequest, RenderingMode, ReserveError, SeekPolicy,
+    TimelineContextFactory, TransportCommand, compile_song, render_offline,
 };
+use nes_hardware::{Channel, Region};
 
-const PROJECT: &str = include_str!("../../nes-domain/tests/fixtures/all_entities_v2.json");
+const PROJECT: &str = include_str!("fixtures/m3/strict_project.json");
 
 fn assets() -> BTreeMap<String, Vec<u8>> {
     BTreeMap::from([
@@ -17,6 +28,29 @@ fn assets() -> BTreeMap<String, Vec<u8>> {
         ("assets/samples/60/ntsc.dmc".to_owned(), vec![0xAA; 17]),
         ("assets/samples/60/pal.dmc".to_owned(), vec![0xBB; 33]),
     ])
+}
+
+fn driver_profile() -> DriverProfile {
+    DriverProfile::new(
+        DriverRef {
+            id: "test-driver".to_owned(),
+            version: "1".to_owned(),
+        },
+        1,
+        [Region::Ntsc, Region::Pal].into_iter().collect(),
+        Channel::ALL.into_iter().collect(),
+        true,
+        NoteRange::new(MidiNote(24), MidiNote(119)).ok(),
+        [
+            EffectId("pitch.slide_up".to_owned()),
+            EffectId("pitch.slide_down".to_owned()),
+            EffectId("pitch.bend".to_owned()),
+            EffectId("volume.set".to_owned()),
+        ]
+        .into_iter()
+        .collect(),
+        DriverLimits::new(256, 1024, 65_536, 1024, 1024),
+    )
 }
 
 fn make_store() -> MemoryProjectStore {
@@ -27,24 +61,9 @@ fn make_store() -> MemoryProjectStore {
     store
 }
 
-fn project() -> Project {
-    let mut project: Project = serde_json::from_str(PROJECT).unwrap();
-    for pattern in &mut project.patterns {
-        for row in &mut pattern.rows {
-            row.effects.retain(|effect| {
-                matches!(
-                    effect.effect.0.as_str(),
-                    "pitch.slide_up" | "pitch.slide_down" | "pitch.bend" | "volume.set"
-                )
-            });
-        }
-    }
-    project
-}
-
 #[test]
-fn consumer_builds_validates_renders_saves_and_reloads_a_song() {
-    let project = project();
+fn consumer_builds_validates_plays_renders_saves_and_reloads_a_song() {
+    let project: Project = serde_json::from_str(PROJECT).unwrap();
     assert!(validate_integrity(&project).is_valid());
 
     let mut store = make_store();
@@ -53,29 +72,94 @@ fn consumer_builds_validates_renders_saves_and_reloads_a_song() {
     let loaded = store.load(LoadSource::Bytes(package)).unwrap();
     assert_eq!(loaded.project, project);
 
+    let registry = EffectExecutionRegistry::with_provisional_builtins();
     let compiled = compile_song(
         &loaded.project,
-        CompilationRequest {
-            song: SongId(2),
-            options: CompileOptions::default(),
-        },
+        CompilationRequest::with_options(
+            &loaded.project,
+            SongId(2),
+            driver_profile(),
+            CompileOptions::default(),
+        ),
+        &registry,
         &assets(),
     )
     .unwrap();
+
+    // Playback controller boundary (mock, public contract only).
+    let controller = MockPlaybackController::new(8, 16);
+    let mut events = Vec::new();
+    let prepared_context = TimelineContextFactory
+        .prepare(
+            Box::new(compiled.timeline().clone()),
+            &RealtimePrepareConfig {
+                sample_rate: 44_100,
+                loop_enabled: true,
+                rendering_mode: RenderingMode::BandLimitedBox4,
+            },
+        )
+        .unwrap();
+    let identity = prepared_context.identity;
+    let permit = controller.reserve_replacement().unwrap();
+    assert!(matches!(
+        controller.reserve_replacement(),
+        Err(ReserveError::Busy)
+    ));
+    controller
+        .replace_context(prepared_context, permit)
+        .unwrap();
+    assert_eq!(controller.latest_state().identity, Some(identity));
+    controller.submit(PlaybackCommand::Play).unwrap();
+    controller.submit(PlaybackCommand::Pause).unwrap();
+    controller
+        .submit(PlaybackCommand::Seek {
+            cycle: 12_345,
+            policy: SeekPolicy::ResetVoices,
+        })
+        .unwrap();
+    assert_eq!(controller.submit(PlaybackCommand::Stop), Ok(()));
+    controller.try_drain_events(&mut events);
+    assert!(events.iter().any(|event| matches!(
+        event,
+        EngineEvent::SnapshotInstalled(installed) if *installed == identity
+    )));
+
+    // Render through the public offline path.
     let rendered = render_offline(
         compiled.timeline(),
         &RenderRequest {
             sample_rate: 44_100,
             start_cycle: 0,
-            frames: 2048,
+            frames: 4096,
             loop_enabled: true,
             rendering_mode: RenderingMode::BandLimitedBox4,
         },
     )
     .unwrap();
-    assert!(!rendered.pcm.is_empty());
+    assert_eq!(rendered.pcm.len(), 4096);
     assert!(rendered.pcm.iter().any(|sample| *sample != 0));
+    assert_eq!(rendered.trace_hash, compiled.timeline().content_hash());
 
+    // Manual transport command stepping through the public engine context.
+    let mut prepared = TimelineContextFactory
+        .prepare(
+            Box::new(compiled.timeline().clone()),
+            &RealtimePrepareConfig {
+                sample_rate: 44_100,
+                loop_enabled: true,
+                rendering_mode: RenderingMode::Trace,
+            },
+        )
+        .unwrap();
+    let mut queue = CommandQueue::new(4);
+    assert!(queue.push(TransportCommand::Pause));
+    let mut frames = [0i16; 256];
+    prepared
+        .context
+        .process_mono_frames(&mut frames, &mut queue);
+    assert!(frames.iter().all(|sample| *sample == 0));
+
+    // Save/reload and deterministic recompilation.
     let mut second = make_store();
     second.save(&loaded.project, SaveTarget::Memory).unwrap();
     let reloaded = second
@@ -84,10 +168,13 @@ fn consumer_builds_validates_renders_saves_and_reloads_a_song() {
     assert_eq!(reloaded.project, loaded.project);
     let compiled_again = compile_song(
         &reloaded.project,
-        CompilationRequest {
-            song: SongId(2),
-            options: CompileOptions::default(),
-        },
+        CompilationRequest::with_options(
+            &reloaded.project,
+            SongId(2),
+            driver_profile(),
+            CompileOptions::default(),
+        ),
+        &registry,
         &assets(),
     )
     .unwrap();

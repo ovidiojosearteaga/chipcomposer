@@ -1,0 +1,381 @@
+{
+  "schema": "chipcomposer.m3-semantic-gap-corpus.v1",
+  "provenance": {
+    "status": "explicit M3 direct-vs-exported semantic-gap fixture corpus; direct expectations are self-generated own goldens derived from the canonical compiler and are not independent validation",
+    "generated": "2026-12-26",
+    "source_project_fixture": "crates/nes-engine/tests/fixtures/m3/strict_project.json",
+    "external_reference_status": "No external target-driver trace, independent emulator result, or physical-device recording is available. None is fabricated or claimed.",
+    "independence_classification": "in-repo own deterministic expectations only; not third-party or external-reference validation"
+  },
+  "hardware_assumptions": {
+    "model": "rp2a03",
+    "region": "ntsc",
+    "base_apu_only": true,
+    "reset_model": "deterministic engine reset at cycle 0 with frame IRQ inhibited by the direct timeline",
+    "clock": "nes-hardware exact region rational clock",
+    "uncertainty": "No analog, console-revision, or game CPU/DMC DMA timing claim is made."
+  },
+  "driver_assumptions": {
+    "injected_driver_reference": {
+      "id": "test-driver",
+      "version": "1"
+    },
+    "profile_kind": "injected provisional capability profile for direct compilation only",
+    "target_candidate": "FamiStudio Sound Engine 4.5.4 (commit 07b8c22c6c84e568ee405301737056fd53998ca5) remains a provisional, unapproved candidate",
+    "target_encoder_status": "not implemented; no approved driver encoding, ABI mapping, binary hash, or exported trace exists",
+    "provenance_fields": {
+      "driver_source_hash": null,
+      "driver_binary_hash": null,
+      "reason": "Unavailable until the documented driver profile/export provenance gate passes; the compiler records None and does not fabricate values."
+    }
+  },
+  "disposition_conventions": {
+    "owner_recorded_provisional_direction": "Recorded owner decision 2026-12-04 keeps driver content, effect-execution semantics, and engine scheduling provisional; strict fail-closed behavior is implemented without claiming export parity.",
+    "owner_authorized_m3_direct_implementation": "Owner authorization 2026-12-26 permits completing M3 implementation despite M2 being blocked; it does not approve M2, the FamiStudio driver, or strict export parity.",
+    "pending_driver_gate": "Strict Target driver mapping/encoding and parity-fixture approval remain pending the Phase 0 driver/profile/license gates; no exported result is claimed."
+  },
+  "fixtures": [
+    {
+      "id": "strict_effect_pitch_slide_and_bend",
+      "category": "strict_effect",
+      "effects": ["pitch.slide_up", "pitch.slide_down", "pitch.bend"],
+      "sequencing_behavior": "Pulse1 row0 applies slide_up(+1), slide_down(-1), and bend(-4) each tick; triangle row0 applies slide_up(+1) each tick.",
+      "direct_check": "sustained_pitch_effects",
+      "expected_direct": {
+        "pulse_tick0_offsets": [1, 0, -4],
+        "triangle_offset_per_tick": 1
+      },
+      "exported": {
+        "target_trace_status": "missing",
+        "expected_compare_status": "MissingTarget",
+        "strict_target_outcome": "blocked_unavailable_driver_encoder",
+        "external_reference": null,
+        "reason": "No approved target-driver encoding or exported register trace exists; no parity claim is made."
+      },
+      "semantic_difference": {
+        "direct": "Direct engine executes the registered sustained pitch effects each row tick without hidden per-sample pitch.",
+        "target_or_export": "Target-driver mapping/encoding for effect timing and phase-reset register writes is unverified and unavailable.",
+        "intentional": true,
+        "owner": "chipcomposer-sequencing (direct) / chipcomposer-export-driver (target mapping)",
+        "disposition": "Direct behavior verified for the provisional strict subset; target parity blocked and not claimed.",
+        "disposition_status": "owner_authorized_m3_direct_implementation",
+        "approval_basis": "Owner decision 2026-12-04 (provisional effect semantics) and 2026-12-26 M3 authorization."
+      }
+    },
+    {
+      "id": "strict_effect_volume_set",
+      "category": "strict_effect",
+      "effects": ["volume.set"],
+      "sequencing_behavior": "volume.set is Immediate: pulse2 row4 writes control 0x53 and noise row4 writes control 0x36 once on the row trigger tick, not on later row ticks.",
+      "direct_check": "volume_set_registers",
+      "expected_direct": {
+        "pulse2_row4_control": 83,
+        "noise_row4_control": 54,
+        "execute_once_per_row": true
+      },
+      "exported": {
+        "target_trace_status": "missing",
+        "expected_compare_status": "MissingTarget",
+        "strict_target_outcome": "blocked_unavailable_driver_encoder",
+        "external_reference": null,
+        "reason": "Effect execution registry is engine-owned; driver effect mapping is not approved or encoded."
+      },
+      "semantic_difference": {
+        "direct": "Direct engine maps the registered immediate effect to hardware-compatible channel control writes.",
+        "target_or_export": "Driver-level volume mapping is not defined by an approved driver profile.",
+        "intentional": true,
+        "owner": "chipcomposer-sequencing / chipcomposer-export-driver",
+        "disposition": "Direct execution verified; exported mapping unavailable.",
+        "disposition_status": "owner_recorded_provisional_direction",
+        "approval_basis": "Owner decision 2026-12-04 keeps effect semantics provisional; strict fail-closed direct implementation only."
+      }
+    },
+    {
+      "id": "instrument_macros_volume_duty_arpeggio_pitch",
+      "category": "instrument_sequencing",
+      "effects": [],
+      "sequencing_behavior": "Instrument 40 macros advance per tick with loop/release points; pulse2 controls/notes follow volume/duty/arpeggio/pitch sequences and release uses release points.",
+      "direct_check": "instrument_macros",
+      "expected_direct": {
+        "pulse2_controls": [191, 127, 184, 120, 176, 112],
+        "pulse2_note_midis": [64, 68, 71, 70, 70, 70],
+        "release_volume": 0,
+        "release_arpeggio": 4
+      },
+      "exported": {
+        "target_trace_status": "missing",
+        "expected_compare_status": "MissingTarget",
+        "strict_target_outcome": "blocked_unavailable_driver_encoder",
+        "external_reference": null,
+        "reason": "Candidate driver macro encoding and tick alignment are unverified; no target trace exists."
+      },
+      "semantic_difference": {
+        "direct": "Direct sequencer executes volume/duty/arpeggio/pitch macros at defined music ticks with documented loop/release points.",
+        "target_or_export": "The target driver cannot be assumed to share the same macro encoding, tick phase, or range behavior.",
+        "intentional": true,
+        "owner": "chipcomposer-sequencing / chipcomposer-export-driver",
+        "disposition": "Direct macro semantics verified; driver conformance remains gated.",
+        "disposition_status": "pending_driver_gate",
+        "approval_basis": "ADR-011 remains provisional; driver data/semantics require documented mapping and owner approval."
+      }
+    },
+    {
+      "id": "groove_absolute_row_ordinal",
+      "category": "sequencing_timing",
+      "effects": [],
+      "sequencing_behavior": "ticks_per_row [6,4,5] repeats by absolute song-row ordinal across order and section boundaries.",
+      "direct_check": "groove_row_ordinal",
+      "expected_direct": {
+        "groove": [6, 4, 5],
+        "pulse2_trigger_ordinals": [0, 24],
+        "refresh_hz": 60
+      },
+      "exported": {
+        "target_trace_status": "missing",
+        "expected_compare_status": "MissingTarget",
+        "strict_target_outcome": "blocked_unavailable_driver_encoder",
+        "external_reference": null,
+        "reason": "Driver tempo/groove mode and update cadence must be mapped and verified by the driver gate."
+      },
+      "semantic_difference": {
+        "direct": "Direct compiler derives groove phase from arrangement ordinal and region clock.",
+        "target_or_export": "Target tempo mode is mutually exclusive per driver build and unverified for this project.",
+        "intentional": true,
+        "owner": "chipcomposer-sequencing / chipcomposer-export-driver",
+        "disposition": "Direct timing verified; target tempo mapping pending driver gate.",
+        "disposition_status": "pending_driver_gate",
+        "approval_basis": "docs/11 driver profile requires one verified tempo mode; no driver profile is approved."
+      }
+    },
+    {
+      "id": "reused_pattern_and_truncation_semantics",
+      "category": "domain_sequencing",
+      "effects": [],
+      "sequencing_behavior": "Patterns are reused across order cells and sections; pattern 4 row0 triggers in every use, row8 triggers in Main order0 but not in the 8-row order1, and active channel state continues.",
+      "direct_check": "pattern_reuse_and_truncation",
+      "expected_direct": {
+        "pattern4_row0_trigger_ordinals": [0, 16, 24],
+        "pattern4_row8_present_in_order0": true,
+        "pattern4_row8_excluded_in_order1": true,
+        "order1_row_count": 8
+      },
+      "exported": {
+        "target_trace_status": "missing",
+        "expected_compare_status": "MissingTarget",
+        "strict_target_outcome": "blocked_unavailable_driver_encoder",
+        "external_reference": null,
+        "reason": "Target driver data sharing/reuse encoding and pattern truncation diagnostics are unverified."
+      },
+      "semantic_difference": {
+        "direct": "Canonical compiler expands reused pattern references and applies domain order-row truncation semantics.",
+        "target_or_export": "Driver-native pattern sharing and truncation behavior is not yet encoded or verified.",
+        "intentional": true,
+        "owner": "chipcomposer-music-domain / chipcomposer-sequencing / chipcomposer-export-driver",
+        "disposition": "Direct reuse/truncation verified; exported encoding pending.",
+        "disposition_status": "pending_driver_gate",
+        "approval_basis": "Domain semantics are recorded; driver encoding remains under ADR-011's open gate."
+      }
+    },
+    {
+      "id": "order_local_pattern_loop_preserves_tail",
+      "category": "loop_scope",
+      "effects": [],
+      "sequencing_behavior": "Order scope loops pattern-local/order-local rows 8..16 of Main order0 while preserving later order1 and Tail sections in the compiled timeline.",
+      "direct_check": "order_loop_preserves_tail",
+      "expected_direct": {
+        "selected_loop_scope": "order",
+        "loop_start_row_ordinal": 8,
+        "loop_end_row_ordinal": 16,
+        "full_end_row_ordinal": 28,
+        "tail_preserved": true
+      },
+      "exported": {
+        "target_trace_status": "missing",
+        "expected_compare_status": "MissingTarget",
+        "strict_target_outcome": "blocked_unavailable_driver_encoder",
+        "external_reference": null,
+        "reason": "Target driver loop-scope representation is not encoded; nested loop scopes must be represented or explicitly rejected by the target driver."
+      },
+      "semantic_difference": {
+        "direct": "Direct timeline preserves the complete song and repeats only [row8, order_end) when looping is enabled; disabling loop reaches the tail.",
+        "target_or_export": "A target driver may not represent nested order/section/song scopes; docs/07 requires rejection rather than silent scope changes.",
+        "intentional": true,
+        "owner": "chipcomposer-sequencing / chipcomposer-export-driver",
+        "disposition": "Direct loop and preserved tail verified; exported loop-scope support pending driver mapping.",
+        "disposition_status": "pending_driver_gate",
+        "approval_basis": "docs/07/09 loop-scope contract; driver loop capability remains unapproved."
+      }
+    },
+    {
+      "id": "section_and_song_loop_scopes",
+      "category": "loop_scope",
+      "effects": [],
+      "sequencing_behavior": "Section scope loops from row4 to the end of Main (row24); Song scope loops from row0 to full song end (row28); coincident precedence is Order > Section > Song.",
+      "direct_check": "section_and_song_loops",
+      "expected_direct": {
+        "section_start_ordinal": 4,
+        "section_end_ordinal": 24,
+        "song_end_ordinal": 28,
+        "precedence": ["order", "section", "song"]
+      },
+      "exported": {
+        "target_trace_status": "missing",
+        "expected_compare_status": "MissingTarget",
+        "strict_target_outcome": "blocked_unavailable_driver_encoder",
+        "external_reference": null,
+        "reason": "No target encoder or loop-scope trace is available."
+      },
+      "semantic_difference": {
+        "direct": "Direct compiler selects the most specific declared loop scope and preserves the full arrangement.",
+        "target_or_export": "Target driver scope support is unverified and must reject unrepresentable scopes.",
+        "intentional": true,
+        "owner": "chipcomposer-sequencing / chipcomposer-export-driver",
+        "disposition": "Direct scope selection verified; exported scope mapping blocked.",
+        "disposition_status": "pending_driver_gate",
+        "approval_basis": "At coincident boundaries the specification defines Order > Section > Song; driver support remains open."
+      }
+    },
+    {
+      "id": "dmc_memory_and_register_layout",
+      "category": "dmc",
+      "effects": [],
+      "sequencing_behavior": "NTSC DMC variant is preloaded at 0xC000 with 17 bytes; register writes encode looped/rate3, initial level64, address register0, length register1, and enable toggle.",
+      "direct_check": "dmc_registers_and_memory",
+      "expected_direct": {
+        "control": 67,
+        "initial_output": 64,
+        "address_register": 0,
+        "length_register": 1,
+        "memory_base": 49152,
+        "memory_bytes": 17
+      },
+      "exported": {
+        "target_trace_status": "missing",
+        "expected_compare_status": "MissingTarget",
+        "strict_target_outcome": "blocked_unavailable_driver_encoder",
+        "external_reference": null,
+        "reason": "Driver DMC layout/banking and exported-sample asset mapping are unverified; no exported trace is claimed."
+      },
+      "semantic_difference": {
+        "direct": "Direct compiler selects the region DMC variant, preloads the immutable memory image, and encodes APU DMC registers.",
+        "target_or_export": "Driver banking/sample placement and game/NSF DMC mapping belong to the unapproved export contract.",
+        "intentional": true,
+        "owner": "chipcomposer-sequencing / chipcomposer-export-driver",
+        "disposition": "Direct DMC register/memory behavior verified; export layout pending driver/export gate.",
+        "disposition_status": "pending_driver_gate",
+        "approval_basis": "docs/11 DMC export layout and driver profile require separate gate and provenance."
+      }
+    },
+    {
+      "id": "hardware_sweep_target_gap",
+      "category": "hardware_vs_driver",
+      "effects": [],
+      "sequencing_behavior": "Direct compiler emits pulse hardware sweep registers from the strict instrument parameters; the FamiStudio candidate's documented import feature set does not support hardware sweep semantics.",
+      "direct_check": "hardware_sweep_registers",
+      "expected_direct": {
+        "sweep_register": 16385,
+        "sweep_value": 161,
+        "instrument_sweep_enabled": true
+      },
+      "exported": {
+        "target_trace_status": "missing",
+        "expected_compare_status": "MissingTarget",
+        "strict_target_outcome": "strict_reject_required_pending_driver_gate",
+        "external_reference": null,
+        "reason": "Pinned FamiStudio candidate documents unsupported hardware sweep import; it is unapproved and must reject strict export rather than silently approximate. No external trace exists."
+      },
+      "semantic_difference": {
+        "direct": "Direct engine faithfully writes the hardware sweep register for the strict instrument.",
+        "target_or_export": "The provisional FamiStudio candidate cannot represent hardware-sweep-only semantics; strict export must reject until an approved driver mapping exists.",
+        "intentional": true,
+        "owner": "chipcomposer-hardware-research / chipcomposer-export-driver",
+        "disposition": "Direct register behavior verified; strict target rejection required pending driver gate; no silent approximation allowed.",
+        "disposition_status": "pending_driver_gate",
+        "approval_basis": "docs/11 candidate constraint and ADR-011 provisional status; no driver approval or license decision exists."
+      }
+    },
+    {
+      "id": "unknown_custom_effect_strict_rejection",
+      "category": "strict_effect_gap",
+      "effects": ["x.example.custom"],
+      "sequencing_behavior": "Compiler fails closed with a typed error for an effect ID absent from the injected effect execution registry.",
+      "direct_check": "unknown_effect_rejected",
+      "expected_direct": {
+        "error": "UnsupportedEffect",
+        "effect": "x.example.custom",
+        "strict_fail_closed": true
+      },
+      "exported": {
+        "target_trace_status": "missing",
+        "expected_compare_status": "MissingTarget",
+        "strict_target_outcome": "strict_reject_fail_closed",
+        "external_reference": null,
+        "reason": "No target trace is generated for an unrepresentable strict effect; omission or approximation is forbidden."
+      },
+      "semantic_difference": {
+        "direct": "Unknown/custom effects are rejected before a timeline snapshot is produced.",
+        "target_or_export": "No driver encoding may silently drop or approximate the custom effect; strict export is blocked/fails closed.",
+        "intentional": true,
+        "owner": "chipcomposer-sequencing / chipcomposer-export-driver",
+        "disposition": "Fail-closed strict behavior verified directly; exported behavior cannot pass until mapped.",
+        "disposition_status": "owner_recorded_provisional_direction",
+        "approval_basis": "docs/09/16 strict failure rule and owner decision keeping effect content provisional."
+      }
+    },
+    {
+      "id": "nested_loop_scope_driver_gap",
+      "category": "driver_capability_gap",
+      "effects": [],
+      "sequencing_behavior": "Direct engine supports song, section, and order loop scopes; a target driver unable to represent a requested scope must reject it rather than silently changing the loop.",
+      "direct_check": "nested_loop_scope_support",
+      "expected_direct": {
+        "supported_scopes": ["song", "section", "order"],
+        "most_specific_precedence": "order"
+      },
+      "exported": {
+        "target_trace_status": "missing",
+        "expected_compare_status": "MissingTarget",
+        "strict_target_outcome": "blocked_unavailable_driver_encoder",
+        "external_reference": null,
+        "reason": "No target driver profile declares loop-scope capabilities; nested scope rejection/encoding is unverified."
+      },
+      "semantic_difference": {
+        "direct": "Direct compiler compiles all three loop scopes and precedence rules.",
+        "target_or_export": "Driver must encode or explicitly reject nested scopes; capability is unknown for the unapproved candidate.",
+        "intentional": true,
+        "owner": "chipcomposer-export-driver / chipcomposer-sequencing",
+        "disposition": "Direct scopes verified; target capability pending driver profile gate.",
+        "disposition_status": "pending_driver_gate",
+        "approval_basis": "docs/07 explicitly requires driver rejection of unrepresentable nested scopes."
+      }
+    },
+    {
+      "id": "pattern_truncation_and_short_pattern_gap",
+      "category": "driver_capability_gap",
+      "effects": [],
+      "sequencing_behavior": "A pattern longer than its order row is truncated by order row_count; a shorter pattern contributes no new events but an active channel/note continues rather than being implicitly silenced.",
+      "direct_check": "pattern_truncation_short_pattern",
+      "expected_direct": {
+        "order1_row_count": 8,
+        "pattern_row8_excluded": true,
+        "active_channel_continues": true
+      },
+      "exported": {
+        "target_trace_status": "missing",
+        "expected_compare_status": "MissingTarget",
+        "strict_target_outcome": "blocked_unavailable_driver_encoder",
+        "external_reference": null,
+        "reason": "Target driver data encoding must preserve truncation and active-note continuation; unverified without an approved driver mapping."
+      },
+      "semantic_difference": {
+        "direct": "Direct compiler applies domain truncation/continuation semantics and emits a domain truncation warning.",
+        "target_or_export": "Driver-native pattern packing may differ; strict export must not silently clip or silence an active note.",
+        "intentional": true,
+        "owner": "chipcomposer-music-domain / chipcomposer-sequencing / chipcomposer-export-driver",
+        "disposition": "Direct semantics verified; target encoding pending driver gate.",
+        "disposition_status": "pending_driver_gate",
+        "approval_basis": "docs/07 arrangement invariants plus unapproved driver export contract."
+      }
+    }
+  ]
+}

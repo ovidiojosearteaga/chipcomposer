@@ -10,19 +10,23 @@
 use std::collections::BTreeMap;
 
 use nes_domain::{
-    AnalysisStage, BaseApuModel, DmcInstrument, DriverRef, EffectEvent, EffectOperand, Instrument,
-    InstrumentId, InstrumentParameters, LengthPolicy, MacroSequence, NoteValue, Pattern, PatternId,
-    Project, PulseInstrument, PulseVolumeMode, RowIndex, RuleId, RuleLayer, SampleId, SectionId,
-    Severity, Song, SongId, TriangleInstrument, VolumeOperation, convert_pulse_note,
-    convert_triangle_note, validate_integrity,
+    AnalysisStage, BaseApuModel, DmcInstrument, DriverProfile, DriverRef, EffectEvent,
+    EffectOperand, Instrument, InstrumentId, InstrumentParameters, LengthPolicy, MacroSequence,
+    NoteValue, Pattern, PatternId, Project, PulseInstrument, PulseVolumeMode, RowIndex, RuleId,
+    RuleLayer, SampleId, SectionId, Severity, Song, SongId, TriangleInstrument, VolumeOperation,
+    convert_pulse_note, convert_triangle_note, validate_against_driver, validate_integrity,
 };
 use nes_hardware::{Channel, Region, cpu_clock_rate};
 use sha2::{Digest, Sha256};
 
+use crate::effect::{EffectExecution, EffectExecutionRegistry};
 use crate::timeline::{Timeline, TimelineBuilder};
 
 /// Provisional compiler/effect contract version.
-pub const COMPILER_VERSION: u32 = 1;
+///
+/// Version 2 preserves song sections beyond selected loop boundaries and uses
+/// the engine effect execution registry/driver profile contract.
+pub const COMPILER_VERSION: u32 = 2;
 
 /// Compilation options.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -33,47 +37,115 @@ pub struct CompileOptions {
 
 /// One song compilation request.
 ///
-/// Provisional: docs16 proposes injected `DriverProfile` and effect-execution
-/// registry inputs; this Phase 3 request does not yet carry them. Do not treat
-/// it as the frozen consumer contract.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// The exact resolved `DriverProfile` is injected by the caller; the compiler
+/// performs no hidden driver lookup. Driver profile content/effect mapping
+/// remains provisional per the recorded owner decisions.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CompilationRequest {
+    /// Project revision the caller compiled against.
+    pub project_revision: u64,
     /// Song to compile.
     pub song: SongId,
+    /// Resolved exact driver capability profile.
+    pub driver: DriverProfile,
     /// Compiler options.
     pub options: CompileOptions,
 }
 
-/// Immutable content/version identity for a compiled song.
+impl CompilationRequest {
+    /// Construct a request bound to the project's current revision.
+    pub fn new(project: &Project, song: SongId, driver: DriverProfile) -> Self {
+        Self {
+            project_revision: project.metadata.revision,
+            song,
+            driver,
+            options: CompileOptions::default(),
+        }
+    }
+
+    /// Construct a request with explicit compiler options.
+    pub fn with_options(
+        project: &Project,
+        song: SongId,
+        driver: DriverProfile,
+        options: CompileOptions,
+    ) -> Self {
+        Self {
+            project_revision: project.metadata.revision,
+            song,
+            driver,
+            options,
+        }
+    }
+}
+
+/// Immutable content/version/provenance identity for a compiled song.
 ///
-/// This is a provisional compiler identity, not a target/parity or export cache
-/// key. It does not yet include driver-profile content, effect-execution registry
-/// version, or export provenance; see the Milestone 1 remediation report.
+/// This identity covers the canonical project revision/song/region/refresh,
+/// the timeline content hash, the exact injected driver profile content, and
+/// the effect execution registry version/content. Driver source/binary hashes
+/// are recorded as `None`: no approved target driver artifact exists yet, and
+/// the compiler must not fabricate export provenance. It is therefore still
+/// not a target/export cache key.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CompilationIdentity {
     /// Project revision at compilation time.
     pub project_revision: u64,
     /// Compiler version.
     pub compiler_version: u32,
+    /// Effect execution registry version.
+    pub effect_registry_version: u32,
+    /// Deterministic effect execution registry content hash.
+    pub effect_registry_hash: [u8; 32],
     /// Hardware model.
     pub hardware_model: BaseApuModel,
-    /// Selected driver reference from the project.
+    /// Selected driver reference.
     pub driver: DriverRef,
+    /// Injected driver capability-profile version.
+    pub driver_profile_version: u32,
+    /// Deterministic injected driver-profile content hash.
+    pub driver_profile_hash: [u8; 32],
+    /// Driver source hash, when an approved export/driver artifact provides it.
+    pub driver_source_hash: Option<[u8; 32]>,
+    /// Driver binary hash, when an approved export/driver artifact provides it.
+    pub driver_binary_hash: Option<[u8; 32]>,
     /// Timeline content hash.
     pub timeline_hash: [u8; 32],
     /// Full identity hash.
     pub content_hash: [u8; 32],
 }
 
+/// Non-identity compilation metadata returned with a successful snapshot.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CompiledMetadata {
+    /// Source song identity.
+    pub song: SongId,
+    /// Hardware region.
+    pub region: Region,
+    /// Resolved music refresh rate in Hz.
+    pub refresh_hz: u32,
+    /// Full compiled song duration in CPU cycles (including sections after a
+    /// selected loop boundary).
+    pub duration_cycles: u64,
+    /// Selected loop range `[start, end)`, when the song declares a representable
+    /// loop.
+    pub loop_range: Option<(u64, u64)>,
+    /// Compiler version.
+    pub compiler_version: u32,
+    /// Effect execution registry version.
+    pub effect_registry_version: u32,
+    /// Injected driver profile version.
+    pub driver_profile_version: u32,
+    /// Non-fatal compiler diagnostics (strict failures return an error).
+    pub diagnostics: Vec<nes_domain::Diagnostic>,
+}
+
 /// Compiled song with an immutable timeline and non-blocking diagnostics.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CompiledSong {
     identity: CompilationIdentity,
+    metadata: CompiledMetadata,
     timeline: Timeline,
-    duration_cycles: u64,
-    diagnostics: Vec<nes_domain::Diagnostic>,
-    song: SongId,
-    region: Region,
 }
 
 impl CompiledSong {
@@ -82,29 +154,39 @@ impl CompiledSong {
         &self.identity
     }
 
+    /// Compilation metadata.
+    pub fn metadata(&self) -> &CompiledMetadata {
+        &self.metadata
+    }
+
     /// Immutable register-log timeline.
     pub fn timeline(&self) -> &Timeline {
         &self.timeline
     }
 
-    /// Total duration before an optional loop.
+    /// Full compiled song duration in CPU cycles.
     pub fn duration_cycles(&self) -> u64 {
-        self.duration_cycles
+        self.metadata.duration_cycles
+    }
+
+    /// Selected loop range, when present.
+    pub fn loop_range(&self) -> Option<(u64, u64)> {
+        self.metadata.loop_range
     }
 
     /// Compiler diagnostics (warnings; strict failures return an error).
     pub fn diagnostics(&self) -> &[nes_domain::Diagnostic] {
-        &self.diagnostics
+        &self.metadata.diagnostics
     }
 
     /// Source song identity.
     pub fn song(&self) -> SongId {
-        self.song
+        self.metadata.song
     }
 
     /// Hardware region.
     pub fn region(&self) -> Region {
-        self.region
+        self.metadata.region
     }
 }
 
@@ -150,17 +232,61 @@ pub enum CompileError {
         /// Row.
         row: RowIndex,
     },
-    /// Effect is not in the initial strict compiler subset.
+    /// Effect is not in the injected effect execution registry.
     #[error("effect `{id}` is not supported by compiler {COMPILER_VERSION}")]
     UnsupportedEffect {
         /// Effect ID.
         id: String,
     },
-    /// Effect operand does not match the supported effect.
+    /// Effect operand does not match the registered effect descriptor.
     #[error("effect `{id}` has an unsupported operand")]
     UnsupportedEffectOperand {
         /// Effect ID.
         id: String,
+    },
+    /// Effect is structurally registered but not applicable to the channel.
+    #[error("effect `{id}` does not apply to {channel}")]
+    EffectChannelUnsupported {
+        /// Effect ID.
+        id: String,
+        /// Channel that contained the effect.
+        channel: Channel,
+    },
+    /// An effect requiring an active channel instrument had none.
+    #[error("effect `{id}` requires an active instrument on {channel}")]
+    EffectRequiresInstrument {
+        /// Effect ID.
+        id: String,
+        /// Target channel.
+        channel: Channel,
+    },
+    /// Request revision does not match the project revision.
+    #[error("request revision {requested} does not match project revision {actual}")]
+    RevisionMismatch {
+        /// Revision supplied by the request.
+        requested: u64,
+        /// Current project revision.
+        actual: u64,
+    },
+    /// Injected driver profile does not describe the project's selected driver.
+    #[error(
+        "driver profile `{profile_id}` version `{profile_version}` does not match project driver `{project_id}` version `{project_version}`"
+    )]
+    DriverMismatch {
+        /// Profile driver ID.
+        profile_id: String,
+        /// Profile driver version.
+        profile_version: String,
+        /// Project-selected driver ID.
+        project_id: String,
+        /// Project-selected driver version.
+        project_version: String,
+    },
+    /// Project is incompatible with the injected driver capability profile.
+    #[error("project is not representable by the injected driver profile")]
+    DriverValidation {
+        /// Driver diagnostics.
+        report: nes_domain::ValidationReport,
     },
     /// DMC sample or required region variant is missing.
     #[error("DMC sample {} has no variant for the active region", sample.0)]
@@ -204,11 +330,32 @@ pub enum CompileError {
 pub fn compile_song(
     project: &Project,
     request: CompilationRequest,
+    effects: &EffectExecutionRegistry,
     assets: &BTreeMap<String, Vec<u8>>,
 ) -> Result<CompiledSong, CompileError> {
     let report = validate_integrity(project);
     if !report.is_valid() {
         return Err(CompileError::InvalidProject { report });
+    }
+    if request.project_revision != project.metadata.revision {
+        return Err(CompileError::RevisionMismatch {
+            requested: request.project_revision,
+            actual: project.metadata.revision,
+        });
+    }
+    if request.driver.reference != project.export.driver {
+        return Err(CompileError::DriverMismatch {
+            profile_id: request.driver.reference.id.clone(),
+            profile_version: request.driver.reference.version.clone(),
+            project_id: project.export.driver.id.clone(),
+            project_version: project.export.driver.version.clone(),
+        });
+    }
+    let driver_report = validate_against_driver(project, &request.driver);
+    if driver_report.error_count() > 0 {
+        return Err(CompileError::DriverValidation {
+            report: driver_report,
+        });
     }
     let song = project
         .songs
@@ -256,12 +403,14 @@ pub fn compile_song(
         song,
         patterns: &patterns,
         instruments: &instruments,
+        effects,
         dmc_samples,
         dmc_memory,
         builder: Timeline::builder(region),
         diagnostics: Vec::new(),
         enabled_bits: 0x0F,
         timers: [0; 5],
+        length_bits: [0; 5],
         active_instruments: [None; 5],
         macros: std::array::from_fn(|_| None),
         row_effects: std::array::from_fn(|_| Vec::new()),
@@ -275,7 +424,7 @@ pub fn compile_song(
         row_cycles: BTreeMap::new(),
     };
     compiler.run()?;
-    let mut duration_cycles = compiler.current_cycle;
+    let duration_cycles = compiler.current_cycle;
     let mut builder = compiler.builder;
     let mut diagnostics = compiler.diagnostics;
 
@@ -299,36 +448,64 @@ pub fn compile_song(
     if let Some((start, end)) = loop_range
         && start < end
     {
+        // Preserve the complete song timeline; the engine context restricts
+        // looping to [start, end) and keeps later sections available when
+        // looping is disabled or the playback scope changes.
         builder.loop_range(start, end);
-        builder.truncate_after(end);
-        duration_cycles = end;
     }
     let timeline = builder
         .build()
         .map_err(|_| CompileError::TimelineOverflow)?;
     let timeline_hash = timeline.content_hash();
-    let content_hash = identity_hash(
-        project.metadata.revision,
-        request.song,
+    let driver_profile_hash = driver_profile_hash(&request.driver);
+    let effect_registry_hash = effects.content_hash();
+    let driver_source_hash = None;
+    let driver_binary_hash = None;
+    let content_hash = identity_hash(IdentityInput {
+        project_revision: project.metadata.revision,
+        song: request.song,
         region,
         refresh_hz,
+        compiler_version: COMPILER_VERSION,
+        effect_registry_version: effects.version(),
+        effect_registry_hash,
+        hardware_model: project.hardware.model,
+        driver: &request.driver.reference,
+        driver_profile_version: request.driver.profile_version,
+        driver_profile_hash,
+        driver_source_hash,
+        driver_binary_hash,
         timeline_hash,
-    );
+    });
     let identity = CompilationIdentity {
         project_revision: project.metadata.revision,
         compiler_version: COMPILER_VERSION,
+        effect_registry_version: effects.version(),
+        effect_registry_hash,
         hardware_model: project.hardware.model,
-        driver: project.export.driver.clone(),
+        driver: request.driver.reference.clone(),
+        driver_profile_version: request.driver.profile_version,
+        driver_profile_hash,
+        driver_source_hash,
+        driver_binary_hash,
         timeline_hash,
         content_hash,
     };
-    Ok(CompiledSong {
-        identity,
-        timeline,
-        duration_cycles,
-        diagnostics,
+    let metadata = CompiledMetadata {
         song: request.song,
         region,
+        refresh_hz,
+        duration_cycles,
+        loop_range: timeline.loop_range(),
+        compiler_version: COMPILER_VERSION,
+        effect_registry_version: effects.version(),
+        driver_profile_version: request.driver.profile_version,
+        diagnostics,
+    };
+    Ok(CompiledSong {
+        identity,
+        metadata,
+        timeline,
     })
 }
 
@@ -345,12 +522,14 @@ struct Compiler<'a> {
     song: &'a Song,
     patterns: &'a BTreeMap<PatternId, &'a Pattern>,
     instruments: &'a BTreeMap<InstrumentId, &'a Instrument>,
+    effects: &'a EffectExecutionRegistry,
     dmc_samples: BTreeMap<SampleId, CompiledDmcSample>,
     dmc_memory: Option<crate::timeline::DmcMemoryImage>,
     builder: TimelineBuilder,
     diagnostics: Vec<nes_domain::Diagnostic>,
     enabled_bits: u8,
     timers: [u16; 5],
+    length_bits: [u8; 5],
     active_instruments: [Option<InstrumentId>; 5],
     macros: [Option<MacroRuntime>; 5],
     row_effects: [Vec<EffectEvent>; 5],
@@ -414,7 +593,7 @@ impl Compiler<'_> {
                         }
                         for channel in Channel::ALL {
                             let effects = self.row_effects[channel.index()].clone();
-                            self.apply_effects(&effects, channel)?;
+                            self.apply_effects(&effects, channel, tick == 0)?;
                         }
                         self.apply_macros()?;
                         self.advance_tick()?;
@@ -560,22 +739,32 @@ impl Compiler<'_> {
         volume: &VolumeOperation,
         instrument: Option<&Instrument>,
     ) -> Result<(), CompileError> {
-        let VolumeOperation::Set { value } = volume else {
-            return Ok(());
+        let value = match volume {
+            VolumeOperation::Set { value } => *value,
+            VolumeOperation::DriverOffset { .. } => {
+                // Driver-level relative volume has no canonical direct-engine
+                // register mapping in the current provisional contract. Make
+                // the omission explicit instead of silently approximating it.
+                self.diagnostics.push(diagnostic(
+                    "COMPILER-VOLUME-DRIVER-OFFSET",
+                    "driver-level relative volume operation has no strict direct-engine mapping and was ignored",
+                ));
+                return Ok(());
+            }
         };
         match channel {
             Channel::Pulse1 | Channel::Pulse2 => {
                 if let Some(InstrumentParameters::Pulse { instrument: pulse }) =
                     instrument.map(|instrument| &instrument.parameters)
                 {
-                    self.write_pulse_control(channel, pulse, Some(*value), None);
+                    self.write_pulse_control(channel, pulse, Some(value), None);
                 }
             }
             Channel::Noise => {
                 if let Some(InstrumentParameters::Noise { instrument: noise }) =
                     instrument.map(|instrument| &instrument.parameters)
                 {
-                    self.write_noise_control(noise, Some(*value));
+                    self.write_noise_control(noise, Some(value));
                 }
             }
             Channel::Triangle | Channel::Dmc => {}
@@ -620,6 +809,7 @@ impl Compiler<'_> {
         } else {
             0x4004
         };
+        self.length_bits[channel.index()] = length_high(&pulse.length);
         self.write_pulse_control(channel, pulse, None, None);
         let sweep = pulse.sweep.as_ref();
         let sweep_value = sweep.map_or(0, |sweep| {
@@ -630,9 +820,7 @@ impl Compiler<'_> {
         });
         self.builder
             .write(self.current_cycle, base + 1, sweep_value);
-        self.write_timer(base, timer);
-        self.builder
-            .write(self.current_cycle, base + 3, length_high(&pulse.length));
+        self.write_channel_timer(channel, timer);
     }
 
     fn write_pulse_control(
@@ -662,11 +850,10 @@ impl Compiler<'_> {
     }
 
     fn write_triangle(&mut self, triangle: &TriangleInstrument, timer: u16) {
+        self.length_bits[Channel::Triangle.index()] = length_high(&triangle.length);
         let value = (u8::from(triangle.control) << 7) | (triangle.linear_counter & 0x7F);
         self.builder.write(self.current_cycle, 0x4008, value);
-        self.write_timer(0x400A, timer);
-        self.builder
-            .write(self.current_cycle, 0x400B, length_high(&triangle.length));
+        self.write_channel_timer(Channel::Triangle, timer);
     }
 
     fn write_noise(&mut self, noise: &nes_domain::NoiseInstrument, period: u8) {
@@ -727,60 +914,94 @@ impl Compiler<'_> {
         Ok(())
     }
 
-    fn write_timer(&mut self, base: u16, timer: u16) {
-        self.builder
-            .write(self.current_cycle, base + 2, (timer & 0xFF) as u8);
-        self.builder
-            .write(self.current_cycle, base + 3, (timer >> 8) as u8);
+    /// Write the low timer byte and the combined high-timer/length register.
+    ///
+    /// On NES pulse/triangle channels the high timer byte shares its register
+    /// with the length-counter load index. Reusing the channel's loaded length
+    /// bits avoids clearing the length load value on pitch updates.
+    fn write_channel_timer(&mut self, channel: Channel, timer: u16) {
+        let (low_address, high_address) = match channel {
+            Channel::Pulse1 => (0x4002, 0x4003),
+            Channel::Pulse2 => (0x4006, 0x4007),
+            Channel::Triangle => (0x400A, 0x400B),
+            _ => return,
+        };
+        let low = (timer & 0xFF) as u8;
+        let high = ((timer >> 8) & 0x07) as u8 | self.length_bits[channel.index()];
+        self.builder.write(self.current_cycle, low_address, low);
+        self.builder.write(self.current_cycle, high_address, high);
     }
 
-    /// Apply the provisional initial effect subset.
+    /// Apply effects through the injected execution registry.
     ///
-    /// This is intentionally not yet an engine-owned effect-execution registry.
     /// Effect content/semantics remain provisional per the Milestone 1 owner
-    /// decisions; unknown effects fail closed.
+    /// decisions; unknown effects, operand mismatches, and channel mismatches
+    /// fail closed. `Sustained` effects execute on every tick of the row;
+    /// `Immediate`/`OneShot` effects execute only on the row trigger tick.
     fn apply_effects(
         &mut self,
         effects: &[EffectEvent],
         channel: Channel,
+        first_tick: bool,
     ) -> Result<(), CompileError> {
         for effect in effects {
-            match effect.effect.0.as_str() {
-                "pitch.slide_up" | "pitch.slide_down" | "pitch.bend" => {
-                    let delta = match &effect.operand {
-                        EffectOperand::Byte(value) => i32::from(*value),
-                        EffectOperand::Signed(value) => i32::from(*value),
-                        _ => {
-                            return Err(CompileError::UnsupportedEffectOperand {
-                                id: effect.effect.0.clone(),
-                            });
-                        }
-                    };
-                    if !matches!(
-                        channel,
-                        Channel::Pulse1 | Channel::Pulse2 | Channel::Triangle
-                    ) {
-                        return Err(CompileError::UnsupportedEffect {
-                            id: effect.effect.0.clone(),
-                        });
-                    }
-                    let sign = if effect.effect.0 == "pitch.slide_down" {
-                        -1
-                    } else {
-                        1
-                    };
-                    let current = i32::from(self.timers[channel.index()]);
-                    let next = (current + sign * delta).clamp(0, 0x07FF) as u16;
-                    self.timers[channel.index()] = next;
-                    let base = match channel {
-                        Channel::Pulse1 => 0x4000,
-                        Channel::Pulse2 => 0x4004,
-                        Channel::Triangle => 0x4008,
+            let descriptor = self.effects.get(&effect.effect).cloned().ok_or_else(|| {
+                CompileError::UnsupportedEffect {
+                    id: effect.effect.0.clone(),
+                }
+            })?;
+            if !descriptor.spec.operand.matches(&effect.operand) {
+                return Err(CompileError::UnsupportedEffectOperand {
+                    id: effect.effect.0.clone(),
+                });
+            }
+            if !descriptor.spec.channels.contains(&channel) {
+                return Err(CompileError::EffectChannelUnsupported {
+                    id: effect.effect.0.clone(),
+                    channel,
+                });
+            }
+            if !first_tick && !matches!(descriptor.spec.timing, nes_domain::EffectTiming::Sustained)
+            {
+                continue;
+            }
+            match descriptor.execution {
+                EffectExecution::PitchSlideUp
+                | EffectExecution::PitchSlideDown
+                | EffectExecution::PitchBend => {
+                    let delta = match descriptor.execution {
+                        EffectExecution::PitchSlideUp => match &effect.operand {
+                            EffectOperand::Byte(value) => i32::from(*value),
+                            _ => {
+                                return Err(CompileError::UnsupportedEffectOperand {
+                                    id: effect.effect.0.clone(),
+                                });
+                            }
+                        },
+                        EffectExecution::PitchSlideDown => match &effect.operand {
+                            EffectOperand::Byte(value) => -i32::from(*value),
+                            _ => {
+                                return Err(CompileError::UnsupportedEffectOperand {
+                                    id: effect.effect.0.clone(),
+                                });
+                            }
+                        },
+                        EffectExecution::PitchBend => match &effect.operand {
+                            EffectOperand::Signed(value) => i32::from(*value),
+                            _ => {
+                                return Err(CompileError::UnsupportedEffectOperand {
+                                    id: effect.effect.0.clone(),
+                                });
+                            }
+                        },
                         _ => unreachable!(),
                     };
-                    self.write_timer(base, next);
+                    let current = i32::from(self.timers[channel.index()]);
+                    let next = (current + delta).clamp(0, 0x07FF) as u16;
+                    self.timers[channel.index()] = next;
+                    self.write_channel_timer(channel, next);
                 }
-                "volume.set" => {
+                EffectExecution::SetVolume => {
                     let EffectOperand::Byte(value) = &effect.operand else {
                         return Err(CompileError::UnsupportedEffectOperand {
                             id: effect.effect.0.clone(),
@@ -788,16 +1009,24 @@ impl Compiler<'_> {
                     };
                     let instrument = self.active_instruments[channel.index()]
                         .and_then(|id| self.instruments.get(&id).copied());
+                    let compatible = matches!(
+                        (channel, instrument.map(|instrument| &instrument.parameters)),
+                        (
+                            Channel::Pulse1 | Channel::Pulse2,
+                            Some(InstrumentParameters::Pulse { .. })
+                        ) | (Channel::Noise, Some(InstrumentParameters::Noise { .. }))
+                    );
+                    if !compatible {
+                        return Err(CompileError::EffectRequiresInstrument {
+                            id: effect.effect.0.clone(),
+                            channel,
+                        });
+                    }
                     self.compile_volume(
                         channel,
                         &VolumeOperation::Set { value: *value },
                         instrument,
                     )?;
-                }
-                _ => {
-                    return Err(CompileError::UnsupportedEffect {
-                        id: effect.effect.0.clone(),
-                    });
                 }
             }
         }
@@ -885,7 +1114,7 @@ impl Compiler<'_> {
         pitch: Option<i16>,
     ) -> Result<(), CompileError> {
         let offset = i16::from(arpeggio.map_or(0, |step| step.0)) + pitch.unwrap_or(0);
-        if offset == 0 {
+        if offset == 0 && arpeggio.is_none() && pitch.is_none() {
             return Ok(());
         }
         let Some(base_note) = runtime.base_note else {
@@ -909,13 +1138,7 @@ impl Compiler<'_> {
             return Ok(());
         };
         self.timers[channel.index()] = timer;
-        let base = match channel {
-            Channel::Pulse1 => 0x4000,
-            Channel::Pulse2 => 0x4004,
-            Channel::Triangle => 0x4008,
-            _ => return Ok(()),
-        };
-        self.write_timer(base, timer);
+        self.write_channel_timer(channel, timer);
         Ok(())
     }
 
@@ -951,7 +1174,7 @@ fn compile_dmc_samples(
     CompileError,
 > {
     let mut samples = BTreeMap::new();
-    let mut memory: Vec<(u16, Vec<u8>)> = Vec::new();
+    let mut memory: Vec<(SampleId, u16, Vec<u8>)> = Vec::new();
     for sample in &project.samples {
         let Some(variant) = sample
             .variants
@@ -970,51 +1193,54 @@ fn compile_dmc_samples(
         if byte_len == 0 || byte_len as usize != bytes.len() || (byte_len - 1) % 16 != 0 {
             return Err(CompileError::DmcEncoding { sample: sample.id });
         }
+        let length_register = (byte_len - 1) / 16;
+        if length_register > u32::from(u8::MAX) {
+            return Err(CompileError::DmcEncoding { sample: sample.id });
+        }
         let placement = variant
             .placements
             .first()
             .ok_or(CompileError::DmcPlacementMissing { sample: sample.id })?;
-        if placement.cpu_address < 0xC000 || placement.cpu_address > 0xFFC0 {
+        if placement.cpu_address < 0xC000
+            || placement.cpu_address > 0xFFC0
+            || placement.cpu_address & 0x3F != 0
+        {
             return Err(CompileError::DmcEncoding { sample: sample.id });
         }
         samples.insert(
             sample.id,
             CompiledDmcSample {
                 address: placement.cpu_address,
-                length_register: ((byte_len - 1) / 16) as u8,
+                length_register: length_register as u8,
             },
         );
-        memory.push((placement.cpu_address, bytes.clone()));
+        memory.push((sample.id, placement.cpu_address, bytes.clone()));
     }
     let dmc_memory = if memory.is_empty() {
         None
     } else {
         let min = memory
             .iter()
-            .map(|(address, _)| *address)
+            .map(|(_, address, _)| *address)
             .min()
             .unwrap_or(0xC000);
         let max = memory
             .iter()
-            .map(|(address, bytes)| *address as u32 + bytes.len() as u32)
+            .map(|(_, address, bytes)| *address as u32 + bytes.len() as u32)
             .max()
             .unwrap_or(u32::from(min));
         let len = usize::try_from(max.saturating_sub(u32::from(min)))
             .map_err(|_| CompileError::TimelineOverflow)?;
         let mut image = vec![0u8; len];
         let mut filled = vec![false; len];
-        for (address, bytes) in memory {
+        for (sample, address, bytes) in memory {
             let offset = usize::from(address.saturating_sub(min));
             let end = offset + bytes.len();
             if end > image.len() {
-                return Err(CompileError::DmcEncoding {
-                    sample: SampleId(0),
-                });
+                return Err(CompileError::DmcEncoding { sample });
             }
             if filled[offset..end].iter().any(|used| *used) {
-                return Err(CompileError::DmcOverlap {
-                    sample: SampleId(0),
-                });
+                return Err(CompileError::DmcOverlap { sample });
             }
             filled[offset..end].fill(true);
             image[offset..end].copy_from_slice(&bytes);
@@ -1046,20 +1272,98 @@ fn diagnostic(rule: &str, message: impl Into<String>) -> nes_domain::Diagnostic 
     )
 }
 
-fn identity_hash(
-    revision: u64,
+struct IdentityInput<'a> {
+    project_revision: u64,
     song: SongId,
     region: Region,
     refresh_hz: u32,
+    compiler_version: u32,
+    effect_registry_version: u32,
+    effect_registry_hash: [u8; 32],
+    hardware_model: BaseApuModel,
+    driver: &'a DriverRef,
+    driver_profile_version: u32,
+    driver_profile_hash: [u8; 32],
+    driver_source_hash: Option<[u8; 32]>,
+    driver_binary_hash: Option<[u8; 32]>,
     timeline_hash: [u8; 32],
-) -> [u8; 32] {
+}
+
+fn identity_hash(input: IdentityInput<'_>) -> [u8; 32] {
     let mut hasher = Sha256::new();
-    hasher.update(b"chipcomposer-compilation-v1\n");
-    hasher.update(revision.to_le_bytes());
-    hasher.update(song.0.to_le_bytes());
-    hasher.update(region.as_str().as_bytes());
-    hasher.update(refresh_hz.to_le_bytes());
-    hasher.update(timeline_hash);
+    hasher.update(b"chipcomposer-compilation-v2\n");
+    hasher.update(input.project_revision.to_le_bytes());
+    hasher.update(input.song.0.to_le_bytes());
+    hasher.update(input.region.as_str().as_bytes());
+    hasher.update(input.refresh_hz.to_le_bytes());
+    hasher.update(input.compiler_version.to_le_bytes());
+    hasher.update(input.effect_registry_version.to_le_bytes());
+    hasher.update(input.effect_registry_hash);
+    hasher.update([hardware_model_tag(input.hardware_model)]);
+    hasher.update(input.driver.id.len().to_le_bytes());
+    hasher.update(input.driver.id.as_bytes());
+    hasher.update(input.driver.version.len().to_le_bytes());
+    hasher.update(input.driver.version.as_bytes());
+    hasher.update(input.driver_profile_version.to_le_bytes());
+    hasher.update(input.driver_profile_hash);
+    hash_optional(&mut hasher, input.driver_source_hash);
+    hash_optional(&mut hasher, input.driver_binary_hash);
+    hasher.update(input.timeline_hash);
+    hasher.finalize().into()
+}
+
+fn hash_optional(hasher: &mut Sha256, value: Option<[u8; 32]>) {
+    match value {
+        Some(value) => {
+            hasher.update([1u8]);
+            hasher.update(value);
+        }
+        None => hasher.update([0u8]),
+    }
+}
+
+fn hardware_model_tag(model: BaseApuModel) -> u8 {
+    match model {
+        BaseApuModel::Rp2a03 => 0,
+        BaseApuModel::Rp2a07 => 1,
+    }
+}
+
+/// Deterministic content hash of the injected driver capability profile.
+fn driver_profile_hash(profile: &DriverProfile) -> [u8; 32] {
+    let mut hasher = Sha256::new();
+    hasher.update(b"chipcomposer-driver-profile-v1\n");
+    hasher.update(profile.reference.id.len().to_le_bytes());
+    hasher.update(profile.reference.id.as_bytes());
+    hasher.update(profile.reference.version.len().to_le_bytes());
+    hasher.update(profile.reference.version.as_bytes());
+    hasher.update(profile.profile_version.to_le_bytes());
+    hasher.update([u8::from(profile.supports_custom_refresh)]);
+    hasher.update((profile.supported_regions.len() as u64).to_le_bytes());
+    for region in &profile.supported_regions {
+        hasher.update(region.as_str().as_bytes());
+    }
+    hasher.update((profile.supported_channels.len() as u64).to_le_bytes());
+    for channel in &profile.supported_channels {
+        hasher.update([channel.index() as u8]);
+    }
+    match profile.note_range {
+        Some(range) => {
+            hasher.update([1u8, range.lowest().0, range.highest().0]);
+        }
+        None => hasher.update([0u8]),
+    }
+    hasher.update((profile.supported_effects.len() as u64).to_le_bytes());
+    for effect in &profile.supported_effects {
+        hasher.update((effect.0.len() as u64).to_le_bytes());
+        hasher.update(effect.0.as_bytes());
+    }
+    let limits = profile.limits;
+    hasher.update((limits.max_songs as u64).to_le_bytes());
+    hasher.update(limits.max_pattern_rows.to_le_bytes());
+    hasher.update(limits.max_orders_per_song.to_le_bytes());
+    hasher.update((limits.max_instruments as u64).to_le_bytes());
+    hasher.update((limits.max_samples as u64).to_le_bytes());
     hasher.finalize().into()
 }
 

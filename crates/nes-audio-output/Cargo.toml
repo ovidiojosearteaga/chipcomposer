@@ -21,4 +21,6 @@ thiserror.workspace = true
 
 [dev-dependencies]
 nes-hardware.workspace = true
+nes-domain.workspace = true
+serde_json.workspace = true
 allocation-counter = "0.8.1"

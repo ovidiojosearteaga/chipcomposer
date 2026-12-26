@@ -120,3 +120,100 @@ fn prepared_context_can_be_stepped_through_the_mock_boundary() {
     context.process_mono_frames(&mut output, &mut commands);
     assert!(output.iter().all(|sample| *sample == 0));
 }
+
+#[test]
+fn repeated_replacements_advance_generation_and_clear_reservation() {
+    let controller = MockPlaybackController::new(8, 32);
+    let mut last_identity = None;
+    for generation in 1..=5u64 {
+        let prepared = prepared();
+        let identity = prepared.identity;
+        let permit = controller.reserve_replacement().unwrap();
+        assert_eq!(permit.generation(), generation);
+        controller.replace_context(prepared, permit).unwrap();
+        let state = controller.latest_state();
+        assert_eq!(state.identity, Some(identity));
+        assert_eq!(state.generation, generation);
+        last_identity = Some(identity);
+    }
+    let state = controller.latest_state();
+    assert_eq!(state.identity, last_identity);
+}
+
+#[test]
+fn stale_permit_is_rejected_after_newer_reservation() {
+    let controller = MockPlaybackController::new(8, 16);
+    let first = prepared();
+    let second = prepared();
+    let identity = first.identity;
+    let stale = controller.reserve_replacement().unwrap();
+    assert_eq!(
+        controller.cancel_replacement(&identity),
+        nes_engine::CancelOutcome::CancellationRequested
+    );
+    let current = controller.reserve_replacement().unwrap();
+    assert_eq!(stale.generation(), 1);
+    assert_eq!(current.generation(), 2);
+    let error = controller.replace_context(first, stale).unwrap_err();
+    assert_eq!(error.kind, nes_engine::ReplaceErrorKind::StalePermit);
+    // Ownership is returned to the control thread; dropping it there is safe.
+    let _ = (error.replacement, error.permit);
+    controller.replace_context(second, current).unwrap();
+}
+
+#[test]
+fn command_queue_saturation_reports_overflow_and_recovers() {
+    let controller = MockPlaybackController::new(2, 8);
+    assert_eq!(controller.submit(PlaybackCommand::Play), Ok(()));
+    assert_eq!(controller.submit(PlaybackCommand::Pause), Ok(()));
+    assert_eq!(
+        controller.submit(PlaybackCommand::Stop),
+        Err(SubmitError::Full)
+    );
+    assert_eq!(controller.queue_overflow_count(), 1);
+    let mut events = Vec::new();
+    controller.try_drain_events(&mut events);
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, EngineEvent::QueueOverflow { dropped: 1 }))
+    );
+    assert_eq!(
+        controller.take_commands(),
+        vec![PlaybackCommand::Play, PlaybackCommand::Pause]
+    );
+    assert_eq!(controller.submit(PlaybackCommand::Stop), Ok(()));
+}
+
+#[test]
+fn transport_commands_update_coalesced_mock_state() {
+    let controller = MockPlaybackController::new(8, 16);
+    controller.submit(PlaybackCommand::Play).unwrap();
+    assert_eq!(controller.latest_state().transport, TransportState::Playing);
+    controller.submit(PlaybackCommand::Pause).unwrap();
+    assert_eq!(controller.latest_state().transport, TransportState::Paused);
+    controller
+        .submit(PlaybackCommand::Seek {
+            cycle: 4096,
+            policy: nes_engine::SeekPolicy::ResetVoices,
+        })
+        .unwrap();
+    assert_eq!(controller.latest_state().position_cycle, 4096);
+    controller.submit(PlaybackCommand::Stop).unwrap();
+    let state = controller.latest_state();
+    assert_eq!(state.transport, TransportState::Stopped);
+    assert_eq!(state.position_cycle, 0);
+}
+
+#[test]
+fn cancel_after_install_is_reported_as_already_installed() {
+    let controller = MockPlaybackController::new(4, 8);
+    let prepared = prepared();
+    let identity = prepared.identity;
+    let permit = controller.reserve_replacement().unwrap();
+    controller.replace_context(prepared, permit).unwrap();
+    assert_eq!(
+        controller.cancel_replacement(&identity),
+        nes_engine::CancelOutcome::AlreadyInstalled
+    );
+}

@@ -15,7 +15,7 @@ pub use controller::CpalPlaybackController;
 pub use format::{AudioSampleFormat, DeviceFormatConverter, NegotiatedAudioFormat, OutputSample};
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use nes_engine::{
@@ -37,12 +37,89 @@ pub struct AudioOutputConfig {
     pub requested_buffer_frames: Option<u32>,
 }
 
-/// Atomic device-error codes reported by the CPAL error callback.
+/// Device-error codes reported by the CPAL error callback.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum DeviceErrorCode {
-    /// CPAL reported a stream/device error.
+    /// CPAL reported a generic stream/device error.
     StreamError = 1,
+    /// CPAL reported a buffer underrun or overrun (`ErrorKind::Xrun`).
+    Xrun = 2,
+    /// The output device is no longer available or must be rebuilt.
+    DeviceUnavailable = 3,
+    /// The audio route/device changed without necessarily stopping the stream.
+    DeviceChanged = 4,
+}
+
+impl DeviceErrorCode {
+    fn from_code(value: u8) -> Option<Self> {
+        match value {
+            1 => Some(Self::StreamError),
+            2 => Some(Self::Xrun),
+            3 => Some(Self::DeviceUnavailable),
+            4 => Some(Self::DeviceChanged),
+            _ => None,
+        }
+    }
+}
+
+pub(crate) fn map_error_code(error: &cpal::Error) -> DeviceErrorCode {
+    match error.kind() {
+        cpal::ErrorKind::Xrun => DeviceErrorCode::Xrun,
+        cpal::ErrorKind::DeviceNotAvailable
+        | cpal::ErrorKind::HostUnavailable
+        | cpal::ErrorKind::StreamInvalidated => DeviceErrorCode::DeviceUnavailable,
+        cpal::ErrorKind::DeviceChanged => DeviceErrorCode::DeviceChanged,
+        _ => DeviceErrorCode::StreamError,
+    }
+}
+
+/// Callback-safe error/xrun observability shared across control and audio threads.
+#[derive(Debug)]
+pub(crate) struct DeviceErrorState {
+    last_code: AtomicU8,
+    xrun_count: AtomicU64,
+    non_xrun_error_count: AtomicU64,
+}
+
+impl DeviceErrorState {
+    pub(crate) fn new() -> Self {
+        Self {
+            last_code: AtomicU8::new(0),
+            xrun_count: AtomicU64::new(0),
+            non_xrun_error_count: AtomicU64::new(0),
+        }
+    }
+
+    pub(crate) fn record(&self, error: &cpal::Error) {
+        let code = map_error_code(error);
+        self.last_code.store(code as u8, Ordering::Relaxed);
+        match code {
+            DeviceErrorCode::Xrun => {
+                self.xrun_count.fetch_add(1, Ordering::Relaxed);
+            }
+            _ => {
+                self.non_xrun_error_count.fetch_add(1, Ordering::Relaxed);
+            }
+        }
+    }
+
+    pub(crate) fn last(&self) -> Option<DeviceErrorCode> {
+        DeviceErrorCode::from_code(self.last_code.load(Ordering::Relaxed))
+    }
+
+    pub(crate) fn xrun_count(&self) -> u64 {
+        self.xrun_count.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn non_xrun_error_count(&self) -> u64 {
+        self.non_xrun_error_count.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn callback_error_count(&self) -> u64 {
+        self.xrun_count()
+            .saturating_add(self.non_xrun_error_count())
+    }
 }
 
 /// Output adapter failure.
@@ -83,7 +160,8 @@ pub struct AudioStreamHandle {
     _stream: cpal::Stream,
     identity: TimelineIdentity,
     format: NegotiatedAudioFormat,
-    device_error: Arc<AtomicU8>,
+    device_error_state: Arc<DeviceErrorState>,
+    last_latency_ns: Arc<AtomicU64>,
     commands: rtrb::Producer<TransportCommand>,
 }
 
@@ -129,12 +207,13 @@ impl AudioStreamHandle {
         let identity = prepared.identity;
         let context = prepared.context;
         let (command_producer, command_consumer) = rtrb::RingBuffer::new(64);
-        let error_code = Arc::new(AtomicU8::new(0));
-        let error_flag = error_code.clone();
+        let device_error_state = Arc::new(DeviceErrorState::new());
+        let error_state = device_error_state.clone();
+        let last_latency_ns = Arc::new(AtomicU64::new(u64::MAX));
         let err_fn = move |_error| {
             #[cfg(all(test, feature = "callback-probe"))]
             crate::probe::record_error(&_error);
-            error_flag.store(DeviceErrorCode::StreamError as u8, Ordering::Relaxed);
+            error_state.record(&_error);
         };
 
         let stream = match sample_format {
@@ -145,6 +224,7 @@ impl AudioStreamHandle {
                 context,
                 command_consumer,
                 err_fn,
+                last_latency_ns.clone(),
             )?,
             cpal::SampleFormat::U16 => build_stream::<u16>(
                 &device,
@@ -153,6 +233,7 @@ impl AudioStreamHandle {
                 context,
                 command_consumer,
                 err_fn,
+                last_latency_ns.clone(),
             )?,
             cpal::SampleFormat::F32 => build_stream::<f32>(
                 &device,
@@ -161,6 +242,7 @@ impl AudioStreamHandle {
                 context,
                 command_consumer,
                 err_fn,
+                last_latency_ns.clone(),
             )?,
             _ => return Err(AudioOutputError::UnsupportedSampleFormat),
         };
@@ -171,7 +253,8 @@ impl AudioStreamHandle {
             _stream: stream,
             identity,
             format: negotiated,
-            device_error: error_code,
+            device_error_state,
+            last_latency_ns,
             commands: command_producer,
         })
     }
@@ -193,12 +276,27 @@ impl AudioStreamHandle {
 
     /// Last device error code, or `None` when healthy.
     pub fn device_error(&self) -> Option<DeviceErrorCode> {
-        match self.device_error.load(Ordering::Relaxed) {
-            value if value == DeviceErrorCode::StreamError as u8 => {
-                Some(DeviceErrorCode::StreamError)
-            }
-            _ => None,
-        }
+        self.device_error_state.last()
+    }
+
+    /// Host-reported CPAL xrun count (buffer underrun/overrun).
+    pub fn xrun_count(&self) -> u64 {
+        self.device_error_state.xrun_count()
+    }
+
+    /// Total callback errors reported by the host.
+    pub fn callback_error_count(&self) -> u64 {
+        self.device_error_state.callback_error_count()
+    }
+
+    /// Last CPAL callback-to-playback latency estimate in nanoseconds.
+    ///
+    /// Measurement boundary: this is the host timestamp estimate reported to
+    /// the callback (`playback - callback`), not measured DAC or speaker
+    /// latency. `None` means no callback has observed a timestamp yet.
+    pub fn last_callback_latency_ns(&self) -> Option<u64> {
+        let value = self.last_latency_ns.load(Ordering::Relaxed);
+        (value != u64::MAX).then_some(value)
     }
 
     /// Pause the CPAL stream.
@@ -253,6 +351,7 @@ fn build_stream<T>(
     context: Box<dyn EngineContext>,
     command_consumer: rtrb::Consumer<TransportCommand>,
     err_fn: impl FnMut(cpal::Error) + Send + 'static,
+    last_latency_ns: Arc<AtomicU64>,
 ) -> Result<cpal::Stream, AudioOutputError>
 where
     T: cpal::SizedSample + OutputSample + 'static,
@@ -270,14 +369,15 @@ where
         .build_output_stream(
             *stream_config,
             move |data: &mut [T], _info: &cpal::OutputCallbackInfo| {
+                let latency_ns = _info
+                    .timestamp()
+                    .playback
+                    .saturating_duration_since(_info.timestamp().callback)
+                    .as_nanos()
+                    .min(u128::from(u64::MAX)) as u64;
+                last_latency_ns.store(latency_ns, Ordering::Relaxed);
                 #[cfg(all(test, feature = "callback-probe"))]
                 {
-                    let latency_ns = _info
-                        .timestamp()
-                        .playback
-                        .saturating_duration_since(_info.timestamp().callback)
-                        .as_nanos()
-                        .min(u128::from(u64::MAX)) as u64;
                     crate::probe::run_callback(
                         data.len() / probe_channels,
                         probe_sample_rate,

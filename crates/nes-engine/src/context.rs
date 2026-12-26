@@ -323,7 +323,21 @@ impl TimelineContext {
         }
     }
 
+    fn loop_operation_indices(&self) -> Option<(usize, usize)> {
+        let (start, end) = self.timeline.loop_range()?;
+        let operations = self.timeline.operations();
+        let loop_start = operations.partition_point(|operation| operation.cpu_cycle < start);
+        let loop_end = operations.partition_point(|operation| operation.cpu_cycle < end);
+        Some((loop_start, loop_end))
+    }
+
     fn next_operation_cycle(&self) -> Option<u64> {
+        if self.loop_enabled
+            && let Some((_, loop_end)) = self.loop_operation_indices()
+            && self.operation_index >= loop_end
+        {
+            return None;
+        }
         let operation = self.timeline.operations().get(self.operation_index)?;
         match (self.timeline.loop_range(), self.loop_enabled) {
             (Some((start, end)), true) => {
@@ -341,16 +355,12 @@ impl TimelineContext {
 
     fn advance_operation(&mut self) {
         self.operation_index += 1;
-        if self.operation_index >= self.timeline.operations().len()
-            && self.loop_enabled
-            && let Some((start, end)) = self.timeline.loop_range()
+        if self.loop_enabled
+            && let Some((loop_start, loop_end)) = self.loop_operation_indices()
+            && self.operation_index >= loop_end
         {
             self.iteration += 1;
-            let _ = end;
-            self.operation_index = self
-                .timeline
-                .operations()
-                .partition_point(|operation| operation.cpu_cycle < start);
+            self.operation_index = loop_start;
         }
     }
 

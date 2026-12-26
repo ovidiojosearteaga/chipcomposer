@@ -150,7 +150,8 @@ pub enum TimelineError {
     /// A loop length must be positive.
     #[error("timeline loop length must be greater than zero")]
     LoopEndZero,
-    /// A looped operation must occur before the loop boundary.
+    /// Retained for API compatibility; operations beyond a loop boundary are
+    /// now preserved and ignored only while loop playback is enabled.
     #[error("operation at cycle {cycle} is outside loop length {loop_end_cycle}")]
     OperationOutsideLoop {
         /// Operation cycle.
@@ -208,7 +209,9 @@ impl TimelineBuilder {
 
     /// Discard operations at or after `cycle`.
     ///
-    /// Used when a loop range makes later arrangement sections unreachable.
+    /// Explicit opt-in helper for callers that intentionally clip a timeline.
+    /// The canonical compiler preserves later sections and relies on the engine
+    /// context to restrict looping to [`Timeline::loop_range`].
     pub fn truncate_after(&mut self, cycle: u64) -> &mut Self {
         self.operations
             .retain(|operation| operation.cpu_cycle < cycle);
@@ -216,21 +219,15 @@ impl TimelineBuilder {
     }
 
     /// Validate, sort, and freeze the timeline.
+    ///
+    /// Operations at or after a declared loop boundary are preserved. When
+    /// looping is enabled the context repeats only `[loop_start, loop_end)`;
+    /// when looping is disabled it continues through the full timeline.
     pub fn build(mut self) -> Result<Timeline, TimelineError> {
-        if let Some((loop_start, loop_end)) = self.loop_range {
-            if loop_end == 0 || loop_start >= loop_end {
-                return Err(TimelineError::LoopEndZero);
-            }
-            if let Some(operation) = self
-                .operations
-                .iter()
-                .find(|operation| operation.cpu_cycle >= loop_end)
-            {
-                return Err(TimelineError::OperationOutsideLoop {
-                    cycle: operation.cpu_cycle,
-                    loop_end_cycle: loop_end,
-                });
-            }
+        if let Some((loop_start, loop_end)) = self.loop_range
+            && (loop_end == 0 || loop_start >= loop_end)
+        {
+            return Err(TimelineError::LoopEndZero);
         }
         self.operations.sort_by_key(|operation| operation.cpu_cycle);
         Ok(Timeline {
@@ -260,16 +257,19 @@ mod tests {
     }
 
     #[test]
-    fn loop_operations_must_fit_before_the_boundary() {
+    fn loop_operations_after_the_boundary_are_preserved() {
         let mut builder = Timeline::builder(Region::Ntsc);
         builder.loop_end_cycle(32);
+        builder.write(16, 0x4015, 1);
         builder.write(32, 0x4015, 0);
-        assert!(matches!(
-            builder.build(),
-            Err(TimelineError::OperationOutsideLoop { .. })
-        ));
+        let timeline = builder.build().unwrap();
+        assert_eq!(timeline.operations().len(), 2);
+        assert_eq!(timeline.loop_range(), Some((0, 32)));
         let mut zero = Timeline::builder(Region::Ntsc);
         zero.loop_end_cycle(0);
         assert_eq!(zero.build(), Err(TimelineError::LoopEndZero));
+        let mut inverted = Timeline::builder(Region::Ntsc);
+        inverted.loop_range(10, 10);
+        assert_eq!(inverted.build(), Err(TimelineError::LoopEndZero));
     }
 }

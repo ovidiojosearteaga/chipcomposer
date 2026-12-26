@@ -133,6 +133,10 @@ pub enum ReplaceErrorKind {
     Closed,
     /// The replacement identity did not match the permit generation.
     IdentityMismatch,
+    /// The bounded replacement queue is full; the caller retains ownership.
+    QueueFull,
+    /// Another replacement is already reserved or pending installation.
+    Busy,
 }
 
 /// Replacement failure returning ownership to the control thread.
@@ -223,6 +227,7 @@ struct MockState {
     command_capacity: usize,
     event_capacity: usize,
     pending: Option<(u64, Option<TimelineIdentity>)>,
+    overflow_count: u32,
     inject_full: bool,
     closed: bool,
 }
@@ -246,6 +251,7 @@ impl MockPlaybackController {
                 command_capacity: command_capacity.max(1),
                 event_capacity: event_capacity.max(1),
                 pending: None,
+                overflow_count: 0,
                 inject_full: false,
                 closed: false,
             }),
@@ -275,6 +281,11 @@ impl MockPlaybackController {
         self.state.lock().expect("mock lock").commands.len()
     }
 
+    /// Number of submissions rejected because the command queue was full.
+    pub fn queue_overflow_count(&self) -> u32 {
+        self.state.lock().expect("mock lock").overflow_count
+    }
+
     /// Drain and return all queued commands for assertions.
     pub fn take_commands(&self) -> Vec<PlaybackCommand> {
         let mut state = self.state.lock().expect("mock lock");
@@ -284,15 +295,22 @@ impl MockPlaybackController {
     /// Inject one event.
     pub fn inject_event(&self, event: EngineEvent) {
         let mut state = self.state.lock().expect("mock lock");
-        if state.events.len() < state.event_capacity {
-            state.events.push_back(event);
-        }
+        push_mock_event(&mut state, event);
     }
 
     /// Close the controller; submissions/replacements fail closed.
     pub fn close(&self) {
-        self.state.lock().expect("mock lock").closed = true;
+        let mut state = self.state.lock().expect("mock lock");
+        state.closed = true;
+        state.pending = None;
     }
+}
+
+fn push_mock_event(state: &mut MockState, event: EngineEvent) {
+    if state.events.len() >= state.event_capacity {
+        state.events.pop_front();
+    }
+    state.events.push_back(event);
 }
 
 impl PlaybackController for MockPlaybackController {
@@ -302,13 +320,21 @@ impl PlaybackController for MockPlaybackController {
             return Err(SubmitError::Closed);
         }
         if state.inject_full || state.commands.len() >= state.command_capacity {
+            state.overflow_count = state.overflow_count.saturating_add(1);
+            push_mock_event(&mut state, EngineEvent::QueueOverflow { dropped: 1 });
             return Err(SubmitError::Full);
         }
         state.commands.push_back(command);
-        if state.commands.len() == state.command_capacity {
-            state
-                .events
-                .push_back(EngineEvent::QueueOverflow { dropped: 1 });
+        match command {
+            PlaybackCommand::Play => state.transport = TransportState::Playing,
+            PlaybackCommand::Pause => state.transport = TransportState::Paused,
+            PlaybackCommand::Stop => {
+                state.transport = TransportState::Stopped;
+                state.position_cycle = 0;
+            }
+            PlaybackCommand::Seek { cycle, .. } => state.position_cycle = cycle,
+            PlaybackCommand::PanicSilence => state.transport = TransportState::Paused,
+            _ => {}
         }
         Ok(())
     }
@@ -348,9 +374,7 @@ impl PlaybackController for MockPlaybackController {
         let identity = replacement.identity;
         state.identity = Some(identity);
         state.pending = None;
-        state
-            .events
-            .push_back(EngineEvent::SnapshotInstalled(identity));
+        push_mock_event(&mut state, EngineEvent::SnapshotInstalled(identity));
         Ok(())
     }
 
@@ -359,16 +383,12 @@ impl PlaybackController for MockPlaybackController {
         match state.pending {
             Some((_, None)) => {
                 state.pending = None;
-                state
-                    .events
-                    .push_back(EngineEvent::SnapshotCancelled(*identity));
+                push_mock_event(&mut state, EngineEvent::SnapshotCancelled(*identity));
                 CancelOutcome::CancellationRequested
             }
             Some((_, Some(pending))) if pending == *identity => {
                 state.pending = None;
-                state
-                    .events
-                    .push_back(EngineEvent::SnapshotCancelled(*identity));
+                push_mock_event(&mut state, EngineEvent::SnapshotCancelled(*identity));
                 CancelOutcome::CancellationRequested
             }
             Some(_) => CancelOutcome::NotPending,

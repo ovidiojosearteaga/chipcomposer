@@ -321,3 +321,94 @@ fn checkpoint_restore_resumes_exactly() {
     assert_eq!(actual_next, expected_next);
     assert_eq!(context.digital_state(), resumed_state);
 }
+
+#[test]
+fn reset_voices_recovery_seeks_to_last_position_and_matches_deterministic_reset() {
+    let timeline = timeline(None);
+    let mut played = TimelineContext::new(timeline.clone(), 44_100, false);
+    let mut commands = NullCommandSource;
+    let mut output = [0i16; 256];
+    played.process_mono_frames(&mut output, &mut commands);
+    let last_position = played.position_cycle();
+    assert!(last_position > 0);
+
+    // Device-loss recovery policy: rebuild off-RT and resume with ResetVoices at
+    // the last acknowledged cycle (not bit-exact play-through continuation).
+    let mut fresh = TimelineContext::new(timeline.clone(), 44_100, false);
+    fresh.seek_with_policy(last_position, nes_engine::SeekPolicy::ResetVoices);
+    let expected_digital_state = fresh.digital_state();
+
+    let mut recovered = TimelineContext::new(timeline, 44_100, false);
+    let mut queue = CommandQueue::new(4);
+    assert!(queue.push(TransportCommand::Seek {
+        cycle: last_position,
+        policy: nes_engine::SeekPolicy::ResetVoices,
+    }));
+    assert!(queue.push(TransportCommand::Pause));
+    recovered.process_mono_frames(&mut output, &mut queue);
+    assert!(recovered.is_paused());
+    assert_eq!(recovered.position_cycle(), last_position);
+    assert_eq!(recovered.digital_state(), expected_digital_state);
+    assert!(output.iter().all(|sample| *sample == 0));
+
+    // Play resumes from the recovered position.
+    let mut queue = CommandQueue::new(4);
+    assert!(queue.push(TransportCommand::Play));
+    recovered.process_mono_frames(&mut output, &mut queue);
+    assert!(recovered.position_cycle() > last_position);
+}
+
+#[test]
+fn loop_range_ignores_operations_after_boundary_and_disabling_loop_reaches_tail() {
+    fn build(include_tail: bool) -> Timeline {
+        let mut builder = Timeline::builder(Region::Ntsc);
+        builder.loop_range(100, 200);
+        builder.write(0, 0x4015, 0x1F);
+        builder.write(0, 0x4000, 0xBF);
+        builder.write(0, 0x4002, 8);
+        builder.write(0, 0x4003, 0);
+        builder.write(100, 0x4002, 64);
+        builder.write(150, 0x4002, 100);
+        if include_tail {
+            builder.write(300, 0x4002, 180);
+            builder.write(300, 0x4000, 0xB0);
+        }
+        builder.build().unwrap()
+    }
+    let full = build(true);
+    let truncated = build(false);
+    assert_eq!(full.operations().len(), truncated.operations().len() + 2);
+    assert_eq!(full.loop_range(), Some((100, 200)));
+
+    let request = RenderRequest {
+        sample_rate: 44_100,
+        start_cycle: 0,
+        frames: 4_096,
+        loop_enabled: true,
+        rendering_mode: RenderingMode::Trace,
+    };
+    // While looping, operations after the loop boundary are ignored, so the
+    // full timeline and an explicitly truncated timeline render identically.
+    let full_looped = render_offline(&full, &request).unwrap();
+    let truncated_looped = render_offline(&truncated, &request).unwrap();
+    assert_eq!(full_looped.pcm, truncated_looped.pcm);
+
+    // With looping disabled, the preserved tail is reached and changes output.
+    let full_tail = render_offline(
+        &full,
+        &RenderRequest {
+            loop_enabled: false,
+            ..request
+        },
+    )
+    .unwrap();
+    let truncated_tail = render_offline(
+        &truncated,
+        &RenderRequest {
+            loop_enabled: false,
+            ..request
+        },
+    )
+    .unwrap();
+    assert_ne!(full_tail.pcm, truncated_tail.pcm);
+}
