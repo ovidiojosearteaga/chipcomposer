@@ -220,6 +220,52 @@ mod tests {
     }
 
     #[test]
+    fn short_lfsr_sequence_can_be_31_shifts_from_a_normal_sequence_state() {
+        fn normal_step(lfsr: u16) -> u16 {
+            let feedback = (lfsr ^ (lfsr >> 1)) & 1;
+            (lfsr >> 1) | (feedback << 14)
+        }
+        fn short_step(lfsr: u16) -> u16 {
+            let feedback = (lfsr ^ (lfsr >> 6)) & 1;
+            (lfsr >> 1) | (feedback << 14)
+        }
+
+        // Verify the documented short-mode recurrence returns the seed after
+        // 31 shifts (and not after 30), independently of the Noise struct.
+        let seed = 0x0737u16;
+        let mut expected = seed;
+        for _ in 0..30 {
+            expected = short_step(expected);
+        }
+        assert_ne!(expected, seed);
+        expected = short_step(expected);
+        assert_eq!(expected, seed);
+
+        // Verify how many deterministic normal-mode shifts from the reset seed
+        // reach 0x0737 using the documented normal recurrence.
+        let mut normal = 1u16;
+        let mut normal_steps = 0u32;
+        while normal != seed {
+            normal = normal_step(normal);
+            normal_steps += 1;
+            assert!(normal_steps <= 32_767, "normal LFSR never reaches seed");
+        }
+        assert_eq!(normal_steps, 14_739);
+
+        let mut noise = Noise::default();
+        noise.write_period(0x00, Region::Ntsc); // normal, period 4
+        noise.advance_cpu_cycles(4 * u64::from(normal_steps));
+        assert_eq!(noise.state().lfsr, seed);
+
+        noise.write_period(0x80, Region::Ntsc); // short, period 4
+        assert_eq!(noise.state().lfsr, seed, "mode change does not reset");
+        noise.advance_cpu_cycles(4 * 30);
+        assert_ne!(noise.state().lfsr, seed);
+        noise.advance_cpu_cycles(4);
+        assert_eq!(noise.state().lfsr, seed);
+    }
+
+    #[test]
     fn mode_change_does_not_reset_the_lfsr() {
         let mut noise = Noise::default();
         noise.write_period(0x00, Region::Ntsc);

@@ -6,9 +6,16 @@
 //! and no audio device, domain song, resampler, or export writer is present yet.
 //!
 //! Sources: NESdev APU pages cited in `docs/01-hardware-research.md`. The
-//! deterministic reset model, initial noise LFSR, DMC reader scheduling, and
-//! 3/4-cycle frame-write phase policy are emulation/product policy for this
-//! milestone, not claims of complete APU conformance.
+//! deterministic reset model, initial noise LFSR, synchronous DMC reader
+//! fetch-availability policy, and 3/4-cycle frame-write phase policy are
+//! emulation/product policy for this milestone, not claims of complete APU
+//! conformance. The deterministic reset uses `apu_phase = 0`; pulse timers and
+//! the DMC timer input advance on the APU phase grid (every second CPU cycle),
+//! per NESdev "APU"/"APU DMC"/"APU Divider" timer and divider semantics. The
+//! chosen reset phase is an emulation/product policy and does not claim a
+//! universal physical power-on phase. The DMC fetch observer reports only
+//! APU-side reader fetch cycle and address and is not a CPU bus, DMA stall, or
+//! game-cycle timing model.
 
 #![forbid(unsafe_code)]
 
@@ -22,7 +29,9 @@ mod pulse;
 mod sweep;
 mod triangle;
 
-pub use dmc::{DmaObserver, DmcMemory, DmcState, NullDmaObserver, NullDmcMemory};
+pub use dmc::{
+    DmaObserver, DmcFetch, DmcFetchObserver, DmcMemory, DmcState, NullDmaObserver, NullDmcMemory,
+};
 pub use error::ApuError;
 pub use frame_counter::FrameCounterState;
 pub use mixer::{MIXER_VERSION, mix_channels};
@@ -99,7 +108,9 @@ pub struct ApuDigitalState {
 /// not advance frame-counter state.
 ///
 /// The default `Apu` uses empty DMC memory. Use [`Apu::with_dmc_memory`] to
-/// provide preloaded immutable sample memory and a DMA observation hook.
+/// provide preloaded immutable sample memory and a DMC fetch observation hook.
+/// The hook observes only APU-side sample-byte fetches; it does not model CPU
+/// bus arbitration or DMC DMA stall timing.
 #[derive(Debug, Clone)]
 pub struct Apu<M = NullDmcMemory, D = NullDmaObserver> {
     region: Region,
@@ -112,7 +123,7 @@ pub struct Apu<M = NullDmcMemory, D = NullDmaObserver> {
     dmc: Dmc,
     frame_counter: FrameCounter,
     dmc_memory: M,
-    dma_observer: D,
+    dmc_fetch_observer: D,
     sample_rate: u32,
     render_phase: u64,
     rendering_mode: RenderingMode,
@@ -125,17 +136,22 @@ impl Apu<NullDmcMemory, NullDmaObserver> {
     }
 }
 
-impl<M: DmcMemory, D: DmaObserver> Apu<M, D> {
-    /// Create an APU with an explicit DMC memory reader and DMA observer.
-    pub fn with_dmc_memory(region: Region, memory: M, dma: D) -> Self {
-        Self::with_dmc_memory_and_sample_rate(region, memory, dma, 44_100)
+impl<M: DmcMemory, D: DmcFetchObserver> Apu<M, D> {
+    /// Create an APU with an explicit DMC memory reader and fetch observer.
+    pub fn with_dmc_memory(region: Region, memory: M, observer: D) -> Self {
+        Self::with_dmc_memory_and_sample_rate(region, memory, observer, 44_100)
     }
 
-    /// Create an APU with explicit DMC hooks and canonical PCM sample rate.
+    /// Create an APU with explicit DMC memory, fetch observer, and canonical
+    /// PCM sample rate.
+    ///
+    /// The observer receives only [`DmcFetch`] values (modeled request cycle and
+    /// CPU address). No fetched byte, CPU stall duration, bus arbitration, OAM
+    /// interaction, or game-cycle timing is reported.
     pub fn with_dmc_memory_and_sample_rate(
         region: Region,
         memory: M,
-        dma: D,
+        observer: D,
         sample_rate: u32,
     ) -> Self {
         Self {
@@ -149,7 +165,7 @@ impl<M: DmcMemory, D: DmaObserver> Apu<M, D> {
             dmc: Dmc::new(region),
             frame_counter: FrameCounter::default(),
             dmc_memory: memory,
-            dma_observer: dma,
+            dmc_fetch_observer: observer,
             sample_rate: sample_rate.max(1),
             render_phase: 0,
             rendering_mode: RenderingMode::Trace,
@@ -214,7 +230,7 @@ impl<M: DmcMemory, D: DmaObserver> Apu<M, D> {
                     self.clock_half_frame();
                 }
                 if event.irq {
-                    self.frame_counter.assert_irq();
+                    self.frame_counter.assert_irq(target);
                 }
                 self.frame_counter.mark_event(target, event);
             }
@@ -232,24 +248,32 @@ impl<M: DmcMemory, D: DmaObserver> Apu<M, D> {
             return;
         }
 
-        // Pulse timers clock at APU rate (CPU / 2). Carry the CPU-cycle parity
-        // so a write at an odd cycle does not lose a half APU cycle.
-        let total_apu_cycles = u64::from(self.apu_phase) + delta;
+        // Pulse timers and the DMC timer input clock at APU rate (CPU / 2) on
+        // the same phase grid. Carry the CPU-cycle parity so a write at an odd
+        // cycle does not lose a half APU cycle. Deterministic reset phase 0
+        // puts the first advanced APU tick at CPU cycle 2 (emulation/product
+        // policy; NESdev "APU"/"APU DMC" document the every-second-CPU-cycle
+        // timer clock and even rate-table periods).
+        let start_cycle = self.last_cycle;
+        let start_phase = self.apu_phase;
+        let total_apu_cycles = u64::from(start_phase) + delta;
         let apu_ticks = total_apu_cycles / 2;
         self.apu_phase = (total_apu_cycles % 2) as u8;
         self.pulse1.advance_apu_ticks(apu_ticks);
         self.pulse2.advance_apu_ticks(apu_ticks);
+        if apu_ticks > 0 {
+            let first_tick_cycle = start_cycle.saturating_add(if start_phase == 0 { 2 } else { 1 });
+            self.dmc.advance_apu_ticks(
+                apu_ticks,
+                first_tick_cycle,
+                &mut self.dmc_memory,
+                &mut self.dmc_fetch_observer,
+            );
+        }
 
-        // Triangle, noise, and DMC timers clock once per CPU cycle.
+        // Triangle and noise timers clock once per CPU cycle.
         self.triangle.advance_cpu_cycles(delta);
         self.noise.advance_cpu_cycles(delta);
-        let start_cycle = self.last_cycle;
-        self.dmc.advance_cpu_cycles(
-            delta,
-            &mut self.dmc_memory,
-            &mut self.dma_observer,
-            start_cycle,
-        );
 
         self.last_cycle = cycle;
     }
@@ -348,7 +372,7 @@ impl<M: DmcMemory, D: DmaObserver> Apu<M, D> {
             0x4011 => self.dmc.write_direct_load(value),
             0x4012 => self.dmc.write_address(value),
             0x4013 => self.dmc.write_length(value),
-            0x4015 => self.write_status(value),
+            0x4015 => self.write_status(cycle, value),
             0x4017 => self.frame_counter.write(cycle, value, self.apu_phase),
             _ => return Err(ApuError::UnsupportedRegister { address }),
         }
@@ -359,8 +383,11 @@ impl<M: DmcMemory, D: DmaObserver> Apu<M, D> {
     ///
     /// Bits 0–3 report nonzero length counters for pulse 1, pulse 2, triangle,
     /// and noise. Bit 4 reports DMC bytes remaining. Bit 5 is taken from the
-    /// caller's pre-read open-bus byte. Bit 6 reports the pending frame IRQ; the
-    /// read clears it. Bit 7 reports and clears the DMC IRQ.
+    /// caller's pre-read open-bus byte. Bit 6 reports the pending frame IRQ; an
+    /// ordinary read clears it, but a read at the same CPU cycle as the frame
+    /// IRQ assertion reports it set and leaves it pending. Bit 7 reports the
+    /// DMC IRQ without clearing it; DMC IRQ clears on any `$4015` write or by
+    /// clearing `$4010` bit 7.
     pub fn read_register(
         &mut self,
         cycle: u64,
@@ -390,14 +417,13 @@ impl<M: DmcMemory, D: DmaObserver> Apu<M, D> {
         }
         if self.frame_counter.frame_irq() {
             status |= 0x40;
-            self.frame_counter.clear_irq();
+            self.frame_counter.clear_irq_after_read(cycle);
         }
         if self.dmc.bytes_remaining() > 0 {
             status |= 0x10;
         }
         if self.dmc.irq_pending() {
             status |= 0x80;
-            self.dmc.clear_irq();
         }
         Ok(status)
     }
@@ -435,11 +461,19 @@ impl<M: DmcMemory, D: DmaObserver> Apu<M, D> {
         }
     }
 
-    fn write_status(&mut self, value: u8) {
+    fn write_status(&mut self, cycle: u64, value: u8) {
         self.pulse1.set_enabled(value & 0x01 != 0);
         self.pulse2.set_enabled(value & 0x02 != 0);
         self.triangle.set_enabled(value & 0x04 != 0);
         self.noise.set_enabled(value & 0x08 != 0);
-        self.dmc.set_enabled(value & 0x10 != 0);
+        // Any $4015 write clears the DMC sample-end IRQ. The enable/restart
+        // fetch runs after the clear, so a newly fetched final byte can set it.
+        self.dmc.clear_irq();
+        self.dmc.set_enabled(
+            value & 0x10 != 0,
+            cycle,
+            &mut self.dmc_memory,
+            &mut self.dmc_fetch_observer,
+        );
     }
 }

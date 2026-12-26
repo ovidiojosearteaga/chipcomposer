@@ -3,6 +3,14 @@
 This directory records implemented milestones and their verification status. It is
 not a substitute for the numbered specifications or ADRs.
 
+The separate [Beta development track plan](beta-development-track.md) records
+the parallel-track boundaries, approved first-slice scope, and proposed
+follow-on work; it does not change formal milestone status or authorize
+implementation.
+The [BETA-01 GUI spike task packet](beta-gui-spike-task.md) is prepared for
+owner review; execution, crate creation, and dependency addition are not
+authorized.
+
 ## Milestone status
 
 | Milestone | Status | Report |
@@ -15,7 +23,8 @@ not a substitute for the numbered specifications or ADRs.
 | Phase 2A: Noise channel + automatic frame counter | **Complete for the declared prototype APU scope** (pre-gate) | [phase-2a-noise-frame-counter.md](phase-2a-noise-frame-counter.md) |
 | Phase 2A: DMC, nonlinear mixer, and integer PCM | **Complete for the declared prototype APU scope** (pre-gate) | [phase-2a-dmc-mixer-pcm.md](phase-2a-dmc-mixer-pcm.md) |
 | Phase 2B: Headless engine and CPAL adapter | **Complete for the declared prototype scope** (pre-gate) | [phase-2b-headless-engine-audio-output.md](phase-2b-headless-engine-audio-output.md) |
-| Phase 3: Domain→engine compiler, macros, loops, checkpoint, mock/CPAL controllers, consumer workflow | **Prototype integration complete; Mandatory Milestone 3 not fully met** | [phase-3-domain-engine-integration.md](phase-3-domain-engine-integration.md) |
+| Milestone 2 remediation (2026-12-22) | **BLOCKED; 115 exact DMC mismatches remain visible and are owner-classified non-tracker-critical within the approved APU-side scope (comparator still fails); direct APU replay of unchanged v1 approved; source-only reference feasibility and bounded QA/Hardware Research reviews complete (TetaNES and RustyNES remain unvalidated options; no candidate selected); no existing Criterion 5 path; M2 not accepted; no M3** (callback baseline remains limited) | [owner decisions](milestone-2-owner-decisions.md); [reference feasibility study](milestone-2-independent-reference-feasibility.md); [remediation report](../review/milestone-2-remediation-report.md) |
+| Phase 3: Domain→engine compiler, macros, loops, checkpoint, mock/CPAL controllers, consumer workflow | **Pre-existing prototype integration; Mandatory Milestone 3 not accepted. No new M3 work is authorized before M2 owner acceptance.** | [phase-3-domain-engine-integration.md](phase-3-domain-engine-integration.md) |
 | Phase 1F: Owner-decision remediation (Strict Target static hardware, historical v1 golden, typed package errors, preset extensions, API/status reconciliation) | **Prior remediation record; later Milestone 1 closure and scoped Record A approval are recorded below** | [phase-1f-owner-decision-remediation.md](phase-1f-owner-decision-remediation.md) |
 | Milestone 1 closure: Project JSON v2 scope, exact inventory, package/store boundaries | **Record A APPROVED; Record B/Milestone 1 ACCEPTED within stated scope; Phase 0 NOT EXITED** | [closure packet](milestone-1-remediation/13-milestone-1-acceptance-preparation.md) |
 
@@ -57,17 +66,23 @@ open.
 Phase 2A adds the noise channel (LFSR/modes/periods/envelope/length/output
 gating), the automatic `$4017` frame counter (region/mode event tables, IRQ,
 inhibit, delayed writes, M=1 immediate clocks), DMC output/reader/loop/IRQ with
-memory/DMA hooks, the versioned nonlinear mixer, integer mono PCM rendering, and
-a self-golden register/PCM fixture. It remains a trace/fallback APU and does not
-resolve ADR-006.
+memory/fetch-observer hooks, the versioned nonlinear mixer, integer mono PCM
+rendering, and a self-golden register/PCM fixture. The 2026-12-22 remediation
+corrects DMC byte/bit sequencing, IRQ clear behavior, disable/re-enable behavior,
+and the same-cycle frame IRQ read case; it adds NTSC/PAL edge coverage. The APU
+remains a trace/fallback prototype and does not resolve ADR-006. See the M2
+remediation report for independent-evidence and acceptance blockers.
 
 Phase 2B adds the `nes-engine` manual-timeline scheduler, transport commands,
 looping, seek, offline rendering/sink, prepared real-time context, and the
 isolated `nes-audio-output` CPAL adapter with bounded callback conversion and a
 fixed command queue. It also adds Trace/BandLimitedBox4 rendering modes and
-allocation-counter guards for steady-state engine/device conversion. Domain song
-compilation, full device recovery, external conformance, and a verified
-sinc/band-limited renderer remain future work.
+allocation-counter guards for steady-state engine/device conversion. A
+test-only real-CPAL callback probe now has an owner-approved two-run initial
+48 kHz baseline for the measured workload/environment; it remains limited to a
+silent timeline and one Linux host. Domain song compilation, full device recovery, external APU
+conformance, a representative independent render comparison, and a verified
+sinc/band-limited renderer remain open.
 
 Phase 3's headless compiler slice adds a canonical project→timeline compiler for
 notes, hardware instrument parameters, DMC samples, grooves, initial strict
@@ -158,14 +173,18 @@ where their provisional broad-freeze language conflicts.
 5. External APU trace/ROM conformance before any hardware-accuracy claim.
 6. Project-owner approval of shared ADRs/contracts where the documents still mark them proposed or provisional.
 7. Preset/effect registry schema freeze and final effect-ID/driver-mapping review.
+8. Milestone 2 independent digital-reference/composition evidence and owner
+   acceptance of milestone closure. The limited callback-baseline approval is
+   recorded in the remediation report.
 
 ## Next milestone
 
-**Continue Phase 3 — remaining integration.** Complete effect-registry
-execution, target-driver parity/encoding, real-device recovery and latency
-evidence, and a direct-vs-target-driver fixture corpus before Mandatory
-Milestone 3 can be claimed. Checkpoint/replay seek and the mock/CPAL playback
-controllers exist as pre-gate prototype surfaces.
+**Do not begin or extend Mandatory Milestone 3 before Milestone 2 owner
+acceptance is recorded.** Phase 3 prototype code already existed before this
+remediation; that historical implementation is not M3 acceptance or permission
+to continue. After the M2 gate is accepted, the remaining planned M3 work is
+effect-registry execution, target-driver parity/encoding, real-device recovery,
+and a direct-vs-target-driver fixture corpus.
 
 The Project JSON v2 freeze is approved within Record A's exact scope; external
 APU conformance and other listed gates remain open.

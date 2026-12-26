@@ -54,7 +54,7 @@ flowchart LR
     W --> P2[Pulse 2]
     W --> TR[Triangle]
     W --> N[Noise]
-    W --> D[DMC + memory reader/DMA observer]
+    W --> D[DMC + memory reader/fetch observer]
     W --> F[Frame counter/status]
     P1 --> MX[Nonlinear mixer]
     P2 --> MX
@@ -111,13 +111,15 @@ Writes to timer reload need not reset the current countdown unless documented. A
 
 - Separate output timer/shift/silence counter, sample buffer, memory reader address/bytes remaining, IRQ/loop/restart behavior.
 - 7-bit output level, direct `$4011`, LSB-first deltas: subtract 2 only at level ≥2 and add 2 only at level ≤125; otherwise leave the level unchanged (not arithmetic saturation), and never wrap.
-- All NTSC/PAL rate entries and eight-clock empty-buffer behavior.
+- All NTSC/PAL rate entries and eight-clock empty-buffer behavior. Rate-table periods remain measured in CPU cycles and are all even.
+- DMC timer input is clocked on the APU phase grid (every second CPU cycle), per NESdev "APU", "APU DMC", and "APU Divider" timer/divider semantics. The deterministic model's reset uses `apu_phase = 0` (the first advanced APU-rate tick is at CPU cycle 2) and starts the DMC countdown at the region's rate-index-0 period; these are emulation/product reset policies, not claims of universal physical power-on phase. `DmcState.timer_counter` retains CPU-cycle units and decrements by two only on APU-grid ticks.
+- `$4010` changes the rate/reload value without restarting or replacing the current countdown (NESdev "APU Divider": changing a divider's period reload value does not affect its current counter). The current countdown expires first; that output clock's reload and subsequent spacing use the newly selected period.
 - Start `$C000+64A`, length `16L+1`, address wrap to `$8000`.
 - `$4015` start/stop/status/IRQ behavior and final-fetch IRQ semantics.
 - Nonblocking one-byte memory trait; preloaded immutable memory for RT.
-- DMA observer reports start/type/stall timing; normal 3/4 halted cycles and special behavior belong to the declared timing model.
+- The M2 DMC reader-fetch observer reports only the APU model's sample-reader fetch request (modeled request cycle and CPU address). It does not report CPU stall duration or model the CPU bus, halt/get phases, OAM-DMA arbitration, register conflicts, or game-cycle timing. Full CPU-bus arbitration, OAM-DMA interaction, and game-cycle scheduling are deferred; the documented hardware's normal 3/4-cycle stalls remain hardware facts, not claims made by this APU observer.
 
-An APU-only engine can account for DMA stalls in a virtual CPU clock but cannot infer arbitrary game instruction delays. Driver/game verification supplies actual CPU read/write and OAM DMA schedules when required.
+An APU-only engine can account for DMA stalls only when its declared timing model receives the schedule information needed to derive them; the M2 reader-fetch observer does not model or apply stalls. It cannot infer arbitrary game instruction delays. A future driver/game verification layer must supply the required CPU read/write and OAM-DMA schedule before making such claims.
 
 ### 4.5 Frame counter/status/global
 

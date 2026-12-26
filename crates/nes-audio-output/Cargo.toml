@@ -5,6 +5,11 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[features]
+# Test-only callback instrumentation for the hardware-gated CPAL baseline.
+# Not enabled by default; it adds no dependencies and no production API.
+callback-probe = []
+
 [lints]
 workspace = true
 

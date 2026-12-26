@@ -1,0 +1,1810 @@
+{
+  "schema": "chipcomposer.m2-manual-composition.v1",
+  "fixture_id": "m2_representative_composition_v1",
+  "status": "internal M2 verification fixture; synthetic; not an external-reference pass, API freeze, or M2 acceptance",
+  "provenance": {
+    "origin": "Synthetic composition authored for M2 representative-composition evidence under sequencing ownership.",
+    "oracle_status": "Local own-golden values only; no external MesenCE/Rust reference output is claimed or embedded."
+  },
+  "description": {
+    "summary": "Two-phrase synthetic chiptune form with the first phrase repeated exactly, a changed second phrase, and an ending tail; all five base APU channels play and transition.",
+    "form": [
+      {
+        "id": "A1",
+        "start_cycle": 0,
+        "end_cycle": 800000,
+        "description": "Statement phrase: pulse melody over pulse harmony, triangle bass, noise percussion, and looped DMC sample."
+      },
+      {
+        "id": "A2",
+        "start_cycle": 800000,
+        "end_cycle": 1600000,
+        "description": "Finite repetition of A1 encoded as identical cycle-shifted operations; no transport loop."
+      },
+      {
+        "id": "B",
+        "start_cycle": 1600000,
+        "end_cycle": 2400000,
+        "description": "Changed phrase: same phrase rhythm/channel roles with changed pitches, pulse duty/volume, noise short mode/period, and DMC rate."
+      },
+      {
+        "id": "tail",
+        "start_cycle": 2400000,
+        "end_cycle": 2600000,
+        "description": "Releases pulse/noise levels, cuts all channel/DMC enables, zeroes DMC output, and leaves triangle at its documented held-DAC model state."
+      }
+    ],
+    "loop_and_tail_note": "One-shot timeline without loop_range. The repeated phrase is explicit duplicate operations; the changed phrase and ending tail follow it."
+  },
+  "reset_initial_state": {
+    "model": "deterministic-engine-reset-at-cycle-0",
+    "classification": "emulation/product policy, not a universal physical power-on/reset state",
+    "start_cycle": 0,
+    "initial_policy": "All APU state starts from the engine/APU deterministic reset default; no pre-roll. The fixture explicitly writes frame counter, channel controls, timers/lengths, and DMC registers before or with active playback.",
+    "frame_counter_policy": "$4017=0x40 at cycle 0 selects 4-step mode with IRQ inhibit; deterministic delayed-write policy is part of the model.",
+    "noise_lfsr_policy": "Deterministic model initial LFSR state is used; physical power-up LFSR state is documented as conflicted/uncertain.",
+    "triangle_phase_policy": "Triangle phase follows the deterministic model; physical power-on phase is not portable and no hardware phase identity is claimed.",
+    "dmc_memory_policy": "Immutable preloaded APU-side sample memory only; no CPU bus, PPU, DMA arbitration, stall, or game-cycle timing is modeled."
+  },
+  "same_cycle_order": "Events execute in fixture array order when cycles tie. TimelineBuilder::build applies a stable cycle sort; setup/control writes precede dependent enable/timer/length/retrigger writes at equal cycles.",
+  "reference_adapter_contract": {
+    "event_order": "Replay events in array order at exact CPU cycles after deterministic reset at cycle 0; ties are ordered as written.",
+    "dmc_memory": "Use dmc_image.base_address for byte zero and fixed bytes_hex.",
+    "checkpoint_meaning": "A checkpoint at cycle C is sampled after all operations with cpu_cycle <= C have been applied and APU state advanced to C.",
+    "pcm_hash": "SHA-256 over all canonical mono signed-16-bit little-endian sample bytes in frame order.",
+    "scope": "APU-only digital/render fixture; not a full CPU/PPU/bus/DMA timing workload and not an external reference result."
+  },
+  "dmc_image": {
+    "base_address": 49152,
+    "byte_length": 33,
+    "bytes_hex": "aa55f00fcc330af5807f00ff9669a55a3cc312ed817e42bd24db18e7c03f55aa01",
+    "sha256": "2d47fbd7f12f0ec76d5e9d97d277d83f8eb9648c9d460877f31e3c0082b976a5",
+    "address_register": "0x00 (start $C000)",
+    "length_register": "0x02 (33 bytes)",
+    "model_notes": "Fixed immutable sample bytes; loop/rate are selected by events, not by external files."
+  },
+  "render_window": {
+    "sample_rate_hz": 44100,
+    "start_cycle": 0,
+    "rendering_mode": "Trace",
+    "loop_enabled": false,
+    "window_coverage": "Per-region frame counts are the minimum integer frame count whose accumulated APU cycles reach declared_end_cycle."
+  },
+  "events": [
+    {
+      "cycle": 0,
+      "kind": "write",
+      "address": "0x4017",
+      "value": "0x40"
+    },
+    {
+      "cycle": 0,
+      "kind": "write",
+      "address": "0x4011",
+      "value": "0x40"
+    },
+    {
+      "cycle": 0,
+      "kind": "write",
+      "address": "0x4012",
+      "value": "0x00"
+    },
+    {
+      "cycle": 0,
+      "kind": "write",
+      "address": "0x4013",
+      "value": "0x02"
+    },
+    {
+      "cycle": 0,
+      "kind": "write",
+      "address": "0x4010",
+      "value": "0x4B"
+    },
+    {
+      "cycle": 0,
+      "kind": "write",
+      "address": "0x4015",
+      "value": "0x00"
+    },
+    {
+      "cycle": 0,
+      "kind": "write",
+      "address": "0x4015",
+      "value": "0x1F"
+    },
+    {
+      "cycle": 0,
+      "kind": "write",
+      "address": "0x4000",
+      "value": "0xBA"
+    },
+    {
+      "cycle": 0,
+      "kind": "write",
+      "address": "0x4002",
+      "value": "0xFD"
+    },
+    {
+      "cycle": 0,
+      "kind": "write",
+      "address": "0x4003",
+      "value": "0x08"
+    },
+    {
+      "cycle": 0,
+      "kind": "write",
+      "address": "0x4004",
+      "value": "0x78"
+    },
+    {
+      "cycle": 0,
+      "kind": "write",
+      "address": "0x4006",
+      "value": "0x52"
+    },
+    {
+      "cycle": 0,
+      "kind": "write",
+      "address": "0x4007",
+      "value": "0x09"
+    },
+    {
+      "cycle": 0,
+      "kind": "write",
+      "address": "0x4008",
+      "value": "0xFF"
+    },
+    {
+      "cycle": 0,
+      "kind": "write",
+      "address": "0x400A",
+      "value": "0x56"
+    },
+    {
+      "cycle": 0,
+      "kind": "write",
+      "address": "0x400B",
+      "value": "0x0B"
+    },
+    {
+      "cycle": 0,
+      "kind": "write",
+      "address": "0x400C",
+      "value": "0x3C"
+    },
+    {
+      "cycle": 0,
+      "kind": "write",
+      "address": "0x400E",
+      "value": "0x04"
+    },
+    {
+      "cycle": 0,
+      "kind": "write",
+      "address": "0x400F",
+      "value": "0x08"
+    },
+    {
+      "cycle": 200000,
+      "kind": "write",
+      "address": "0x4002",
+      "value": "0x1C"
+    },
+    {
+      "cycle": 200000,
+      "kind": "write",
+      "address": "0x4003",
+      "value": "0x09"
+    },
+    {
+      "cycle": 200000,
+      "kind": "write",
+      "address": "0x400A",
+      "value": "0xA7"
+    },
+    {
+      "cycle": 200000,
+      "kind": "write",
+      "address": "0x400B",
+      "value": "0x0A"
+    },
+    {
+      "cycle": 400000,
+      "kind": "write",
+      "address": "0x4002",
+      "value": "0x52"
+    },
+    {
+      "cycle": 400000,
+      "kind": "write",
+      "address": "0x4003",
+      "value": "0x09"
+    },
+    {
+      "cycle": 400000,
+      "kind": "write",
+      "address": "0x4006",
+      "value": "0x7C"
+    },
+    {
+      "cycle": 400000,
+      "kind": "write",
+      "address": "0x4007",
+      "value": "0x09"
+    },
+    {
+      "cycle": 400000,
+      "kind": "write",
+      "address": "0x400A",
+      "value": "0x3B"
+    },
+    {
+      "cycle": 400000,
+      "kind": "write",
+      "address": "0x400B",
+      "value": "0x0A"
+    },
+    {
+      "cycle": 400000,
+      "kind": "write",
+      "address": "0x400E",
+      "value": "0x05"
+    },
+    {
+      "cycle": 400000,
+      "kind": "write",
+      "address": "0x400F",
+      "value": "0x08"
+    },
+    {
+      "cycle": 400000,
+      "kind": "write",
+      "address": "0x4015",
+      "value": "0x0F"
+    },
+    {
+      "cycle": 400000,
+      "kind": "write",
+      "address": "0x4015",
+      "value": "0x1F"
+    },
+    {
+      "cycle": 600000,
+      "kind": "write",
+      "address": "0x4002",
+      "value": "0x7C"
+    },
+    {
+      "cycle": 600000,
+      "kind": "write",
+      "address": "0x4003",
+      "value": "0x09"
+    },
+    {
+      "cycle": 600000,
+      "kind": "write",
+      "address": "0x400A",
+      "value": "0xAB"
+    },
+    {
+      "cycle": 600000,
+      "kind": "write",
+      "address": "0x400B",
+      "value": "0x09"
+    },
+    {
+      "cycle": 800000,
+      "kind": "write",
+      "address": "0x4010",
+      "value": "0x4B"
+    },
+    {
+      "cycle": 800000,
+      "kind": "write",
+      "address": "0x4015",
+      "value": "0x00"
+    },
+    {
+      "cycle": 800000,
+      "kind": "write",
+      "address": "0x4015",
+      "value": "0x1F"
+    },
+    {
+      "cycle": 800000,
+      "kind": "write",
+      "address": "0x4000",
+      "value": "0xBA"
+    },
+    {
+      "cycle": 800000,
+      "kind": "write",
+      "address": "0x4002",
+      "value": "0xFD"
+    },
+    {
+      "cycle": 800000,
+      "kind": "write",
+      "address": "0x4003",
+      "value": "0x08"
+    },
+    {
+      "cycle": 800000,
+      "kind": "write",
+      "address": "0x4004",
+      "value": "0x78"
+    },
+    {
+      "cycle": 800000,
+      "kind": "write",
+      "address": "0x4006",
+      "value": "0x52"
+    },
+    {
+      "cycle": 800000,
+      "kind": "write",
+      "address": "0x4007",
+      "value": "0x09"
+    },
+    {
+      "cycle": 800000,
+      "kind": "write",
+      "address": "0x4008",
+      "value": "0xFF"
+    },
+    {
+      "cycle": 800000,
+      "kind": "write",
+      "address": "0x400A",
+      "value": "0x56"
+    },
+    {
+      "cycle": 800000,
+      "kind": "write",
+      "address": "0x400B",
+      "value": "0x0B"
+    },
+    {
+      "cycle": 800000,
+      "kind": "write",
+      "address": "0x400C",
+      "value": "0x3C"
+    },
+    {
+      "cycle": 800000,
+      "kind": "write",
+      "address": "0x400E",
+      "value": "0x04"
+    },
+    {
+      "cycle": 800000,
+      "kind": "write",
+      "address": "0x400F",
+      "value": "0x08"
+    },
+    {
+      "cycle": 1000000,
+      "kind": "write",
+      "address": "0x4002",
+      "value": "0x1C"
+    },
+    {
+      "cycle": 1000000,
+      "kind": "write",
+      "address": "0x4003",
+      "value": "0x09"
+    },
+    {
+      "cycle": 1000000,
+      "kind": "write",
+      "address": "0x400A",
+      "value": "0xA7"
+    },
+    {
+      "cycle": 1000000,
+      "kind": "write",
+      "address": "0x400B",
+      "value": "0x0A"
+    },
+    {
+      "cycle": 1200000,
+      "kind": "write",
+      "address": "0x4002",
+      "value": "0x52"
+    },
+    {
+      "cycle": 1200000,
+      "kind": "write",
+      "address": "0x4003",
+      "value": "0x09"
+    },
+    {
+      "cycle": 1200000,
+      "kind": "write",
+      "address": "0x4006",
+      "value": "0x7C"
+    },
+    {
+      "cycle": 1200000,
+      "kind": "write",
+      "address": "0x4007",
+      "value": "0x09"
+    },
+    {
+      "cycle": 1200000,
+      "kind": "write",
+      "address": "0x400A",
+      "value": "0x3B"
+    },
+    {
+      "cycle": 1200000,
+      "kind": "write",
+      "address": "0x400B",
+      "value": "0x0A"
+    },
+    {
+      "cycle": 1200000,
+      "kind": "write",
+      "address": "0x400E",
+      "value": "0x05"
+    },
+    {
+      "cycle": 1200000,
+      "kind": "write",
+      "address": "0x400F",
+      "value": "0x08"
+    },
+    {
+      "cycle": 1200000,
+      "kind": "write",
+      "address": "0x4015",
+      "value": "0x0F"
+    },
+    {
+      "cycle": 1200000,
+      "kind": "write",
+      "address": "0x4015",
+      "value": "0x1F"
+    },
+    {
+      "cycle": 1400000,
+      "kind": "write",
+      "address": "0x4002",
+      "value": "0x7C"
+    },
+    {
+      "cycle": 1400000,
+      "kind": "write",
+      "address": "0x4003",
+      "value": "0x09"
+    },
+    {
+      "cycle": 1400000,
+      "kind": "write",
+      "address": "0x400A",
+      "value": "0xAB"
+    },
+    {
+      "cycle": 1400000,
+      "kind": "write",
+      "address": "0x400B",
+      "value": "0x09"
+    },
+    {
+      "cycle": 1600000,
+      "kind": "write",
+      "address": "0x4010",
+      "value": "0x4D"
+    },
+    {
+      "cycle": 1600000,
+      "kind": "write",
+      "address": "0x4015",
+      "value": "0x00"
+    },
+    {
+      "cycle": 1600000,
+      "kind": "write",
+      "address": "0x4015",
+      "value": "0x1F"
+    },
+    {
+      "cycle": 1600000,
+      "kind": "write",
+      "address": "0x4000",
+      "value": "0x7D"
+    },
+    {
+      "cycle": 1600000,
+      "kind": "write",
+      "address": "0x4002",
+      "value": "0x52"
+    },
+    {
+      "cycle": 1600000,
+      "kind": "write",
+      "address": "0x4003",
+      "value": "0x09"
+    },
+    {
+      "cycle": 1600000,
+      "kind": "write",
+      "address": "0x4004",
+      "value": "0xBA"
+    },
+    {
+      "cycle": 1600000,
+      "kind": "write",
+      "address": "0x4006",
+      "value": "0xFB"
+    },
+    {
+      "cycle": 1600000,
+      "kind": "write",
+      "address": "0x4007",
+      "value": "0x09"
+    },
+    {
+      "cycle": 1600000,
+      "kind": "write",
+      "address": "0x4008",
+      "value": "0xFF"
+    },
+    {
+      "cycle": 1600000,
+      "kind": "write",
+      "address": "0x400A",
+      "value": "0xFB"
+    },
+    {
+      "cycle": 1600000,
+      "kind": "write",
+      "address": "0x400B",
+      "value": "0x09"
+    },
+    {
+      "cycle": 1600000,
+      "kind": "write",
+      "address": "0x400C",
+      "value": "0x39"
+    },
+    {
+      "cycle": 1600000,
+      "kind": "write",
+      "address": "0x400E",
+      "value": "0x8A"
+    },
+    {
+      "cycle": 1600000,
+      "kind": "write",
+      "address": "0x400F",
+      "value": "0x08"
+    },
+    {
+      "cycle": 1800000,
+      "kind": "write",
+      "address": "0x4002",
+      "value": "0x1C"
+    },
+    {
+      "cycle": 1800000,
+      "kind": "write",
+      "address": "0x4003",
+      "value": "0x09"
+    },
+    {
+      "cycle": 1800000,
+      "kind": "write",
+      "address": "0x400A",
+      "value": "0xAB"
+    },
+    {
+      "cycle": 1800000,
+      "kind": "write",
+      "address": "0x400B",
+      "value": "0x09"
+    },
+    {
+      "cycle": 2000000,
+      "kind": "write",
+      "address": "0x4000",
+      "value": "0x79"
+    },
+    {
+      "cycle": 2000000,
+      "kind": "write",
+      "address": "0x4002",
+      "value": "0xFD"
+    },
+    {
+      "cycle": 2000000,
+      "kind": "write",
+      "address": "0x4003",
+      "value": "0x08"
+    },
+    {
+      "cycle": 2000000,
+      "kind": "write",
+      "address": "0x4006",
+      "value": "0xAB"
+    },
+    {
+      "cycle": 2000000,
+      "kind": "write",
+      "address": "0x4007",
+      "value": "0x09"
+    },
+    {
+      "cycle": 2000000,
+      "kind": "write",
+      "address": "0x400A",
+      "value": "0x7C"
+    },
+    {
+      "cycle": 2000000,
+      "kind": "write",
+      "address": "0x400B",
+      "value": "0x09"
+    },
+    {
+      "cycle": 2000000,
+      "kind": "write",
+      "address": "0x400E",
+      "value": "0x8C"
+    },
+    {
+      "cycle": 2000000,
+      "kind": "write",
+      "address": "0x400F",
+      "value": "0x08"
+    },
+    {
+      "cycle": 2000000,
+      "kind": "write",
+      "address": "0x4015",
+      "value": "0x0F"
+    },
+    {
+      "cycle": 2000000,
+      "kind": "write",
+      "address": "0x4015",
+      "value": "0x1F"
+    },
+    {
+      "cycle": 2200000,
+      "kind": "write",
+      "address": "0x4002",
+      "value": "0xD5"
+    },
+    {
+      "cycle": 2200000,
+      "kind": "write",
+      "address": "0x4003",
+      "value": "0x08"
+    },
+    {
+      "cycle": 2200000,
+      "kind": "write",
+      "address": "0x400A",
+      "value": "0x52"
+    },
+    {
+      "cycle": 2200000,
+      "kind": "write",
+      "address": "0x400B",
+      "value": "0x09"
+    },
+    {
+      "cycle": 2400000,
+      "kind": "write",
+      "address": "0x4000",
+      "value": "0x70"
+    },
+    {
+      "cycle": 2400000,
+      "kind": "write",
+      "address": "0x4004",
+      "value": "0xB0"
+    },
+    {
+      "cycle": 2400000,
+      "kind": "write",
+      "address": "0x400C",
+      "value": "0x30"
+    },
+    {
+      "cycle": 2450000,
+      "kind": "write",
+      "address": "0x4015",
+      "value": "0x00"
+    },
+    {
+      "cycle": 2450000,
+      "kind": "write",
+      "address": "0x4011",
+      "value": "0x00"
+    },
+    {
+      "cycle": 2500000,
+      "kind": "read_status",
+      "open_bus": "0x20"
+    }
+  ],
+  "regions": [
+    {
+      "region": "ntsc",
+      "declared_end_cycle": 2600000,
+      "frames": 64064,
+      "timeline_content_hash": "97d626b89b097282845ed240004bf5f768d74cda83755931dfcf60de4f2cef9a",
+      "trace": {
+        "pcm_sha256": "e7d847fc97681c778b255a17d2139fa9689cbcc8f3a54ebc2d98707c10b46389",
+        "nonzero_frames": 64042,
+        "peak_abs": 24743
+      },
+      "checkpoints": [
+        {
+          "label": "cycle0_setup",
+          "cycle": 0,
+          "pulse1": {
+            "enabled": true,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 10,
+            "envelope_value": 10,
+            "envelope_start": true,
+            "envelope_divider": 0,
+            "envelope_decay": 0,
+            "duty": 2,
+            "duty_step": 0,
+            "timer_period": 253,
+            "timer_counter": 0,
+            "length_counter": 254,
+            "sweep_enabled": false,
+            "sweep_negate": false,
+            "sweep_shift": 0,
+            "sweep_target": 506,
+            "sweep_muting": false,
+            "output": 0
+          },
+          "pulse2": {
+            "enabled": true,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 8,
+            "envelope_value": 8,
+            "envelope_start": true,
+            "envelope_divider": 0,
+            "envelope_decay": 0,
+            "duty": 1,
+            "duty_step": 0,
+            "timer_period": 338,
+            "timer_counter": 0,
+            "length_counter": 254,
+            "sweep_enabled": false,
+            "sweep_negate": false,
+            "sweep_shift": 0,
+            "sweep_target": 676,
+            "sweep_muting": false,
+            "output": 0
+          },
+          "triangle": {
+            "enabled": true,
+            "control": true,
+            "linear_reload_value": 127,
+            "linear_counter": 0,
+            "linear_reload_flag": true,
+            "length_counter": 254,
+            "timer_period": 854,
+            "timer_counter": 0,
+            "sequence_step": 0,
+            "output": 0,
+            "sequence_active": false
+          },
+          "noise": {
+            "enabled": true,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 12,
+            "envelope_value": 12,
+            "envelope_start": true,
+            "envelope_divider": 0,
+            "envelope_decay": 0,
+            "mode": "normal",
+            "period_index": 4,
+            "period_cpu_cycles": 64,
+            "timer_counter": 64,
+            "length_counter": 254,
+            "lfsr": 1,
+            "output": 0
+          },
+          "dmc": {
+            "enabled": true,
+            "irq_enabled": false,
+            "loop_enabled": true,
+            "rate_index": 11,
+            "period_cpu_cycles": 128,
+            "timer_counter": 428,
+            "output_level": 64,
+            "sample_address": 49152,
+            "sample_length_bytes": 33,
+            "current_address": 49153,
+            "bytes_remaining": 32,
+            "buffer_byte": 170,
+            "bits_remaining": 0,
+            "shift_register": 0,
+            "silence_clocks_remaining": 0,
+            "irq_pending": false,
+            "silence": true
+          },
+          "frame": {
+            "mode": "four_step",
+            "irq_inhibit": false,
+            "frame_irq": false,
+            "cycle_in_frame": 0,
+            "next_step": 0,
+            "pending_write_cycle": 4
+          }
+        },
+        {
+          "label": "phrase_a_end",
+          "cycle": 799999,
+          "pulse1": {
+            "enabled": true,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 10,
+            "envelope_value": 10,
+            "envelope_start": false,
+            "envelope_divider": 6,
+            "envelope_decay": 13,
+            "duty": 2,
+            "duty_step": 7,
+            "timer_period": 380,
+            "timer_counter": 320,
+            "length_counter": 254,
+            "sweep_enabled": false,
+            "sweep_negate": false,
+            "sweep_shift": 0,
+            "sweep_target": 760,
+            "sweep_muting": false,
+            "output": 0
+          },
+          "pulse2": {
+            "enabled": true,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 8,
+            "envelope_value": 8,
+            "envelope_start": false,
+            "envelope_divider": 0,
+            "envelope_decay": 10,
+            "duty": 1,
+            "duty_step": 5,
+            "timer_period": 380,
+            "timer_counter": 36,
+            "length_counter": 254,
+            "sweep_enabled": false,
+            "sweep_negate": false,
+            "sweep_shift": 0,
+            "sweep_target": 760,
+            "sweep_muting": false,
+            "output": 0
+          },
+          "triangle": {
+            "enabled": true,
+            "control": true,
+            "linear_reload_value": 127,
+            "linear_counter": 127,
+            "linear_reload_flag": true,
+            "length_counter": 254,
+            "timer_period": 427,
+            "timer_counter": 116,
+            "sequence_step": 24,
+            "output": 8,
+            "sequence_active": true
+          },
+          "noise": {
+            "enabled": true,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 12,
+            "envelope_value": 12,
+            "envelope_start": false,
+            "envelope_divider": 11,
+            "envelope_decay": 11,
+            "mode": "normal",
+            "period_index": 5,
+            "period_cpu_cycles": 96,
+            "timer_counter": 33,
+            "length_counter": 254,
+            "lfsr": 22515,
+            "output": 0
+          },
+          "dmc": {
+            "enabled": true,
+            "irq_enabled": false,
+            "loop_enabled": true,
+            "rate_index": 11,
+            "period_cpu_cycles": 128,
+            "timer_counter": 46,
+            "output_level": 12,
+            "sample_address": 49152,
+            "sample_length_bytes": 33,
+            "current_address": 49179,
+            "bytes_remaining": 6,
+            "buffer_byte": 24,
+            "bits_remaining": 2,
+            "shift_register": 3,
+            "silence_clocks_remaining": 0,
+            "irq_pending": false,
+            "silence": false
+          },
+          "frame": {
+            "mode": "four_step",
+            "irq_inhibit": true,
+            "frame_irq": false,
+            "cycle_in_frame": 24415,
+            "next_step": 3,
+            "pending_write_cycle": null
+          }
+        },
+        {
+          "label": "phrase_a_repeat_end",
+          "cycle": 1599999,
+          "pulse1": {
+            "enabled": true,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 10,
+            "envelope_value": 10,
+            "envelope_start": false,
+            "envelope_divider": 6,
+            "envelope_decay": 13,
+            "duty": 2,
+            "duty_step": 6,
+            "timer_period": 380,
+            "timer_counter": 4,
+            "length_counter": 254,
+            "sweep_enabled": false,
+            "sweep_negate": false,
+            "sweep_shift": 0,
+            "sweep_target": 760,
+            "sweep_muting": false,
+            "output": 0
+          },
+          "pulse2": {
+            "enabled": true,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 8,
+            "envelope_value": 8,
+            "envelope_start": false,
+            "envelope_divider": 0,
+            "envelope_decay": 10,
+            "duty": 1,
+            "duty_step": 5,
+            "timer_period": 380,
+            "timer_counter": 71,
+            "length_counter": 254,
+            "sweep_enabled": false,
+            "sweep_negate": false,
+            "sweep_shift": 0,
+            "sweep_target": 760,
+            "sweep_muting": false,
+            "output": 0
+          },
+          "triangle": {
+            "enabled": true,
+            "control": true,
+            "linear_reload_value": 127,
+            "linear_counter": 127,
+            "linear_reload_flag": true,
+            "length_counter": 254,
+            "timer_period": 427,
+            "timer_counter": 182,
+            "sequence_step": 25,
+            "output": 9,
+            "sequence_active": true
+          },
+          "noise": {
+            "enabled": true,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 12,
+            "envelope_value": 12,
+            "envelope_start": false,
+            "envelope_divider": 11,
+            "envelope_decay": 11,
+            "mode": "normal",
+            "period_index": 5,
+            "period_cpu_cycles": 96,
+            "timer_counter": 33,
+            "length_counter": 254,
+            "lfsr": 23981,
+            "output": 0
+          },
+          "dmc": {
+            "enabled": true,
+            "irq_enabled": false,
+            "loop_enabled": true,
+            "rate_index": 11,
+            "period_cpu_cycles": 128,
+            "timer_counter": 46,
+            "output_level": 16,
+            "sample_address": 49152,
+            "sample_length_bytes": 33,
+            "current_address": 49180,
+            "bytes_remaining": 5,
+            "buffer_byte": 231,
+            "bits_remaining": 8,
+            "shift_register": 24,
+            "silence_clocks_remaining": 0,
+            "irq_pending": false,
+            "silence": false
+          },
+          "frame": {
+            "mode": "four_step",
+            "irq_inhibit": true,
+            "frame_irq": false,
+            "cycle_in_frame": 19005,
+            "next_step": 2,
+            "pending_write_cycle": null
+          }
+        },
+        {
+          "label": "phrase_b_end",
+          "cycle": 2399999,
+          "pulse1": {
+            "enabled": true,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 9,
+            "envelope_value": 9,
+            "envelope_start": false,
+            "envelope_divider": 4,
+            "envelope_decay": 13,
+            "duty": 1,
+            "duty_step": 3,
+            "timer_period": 213,
+            "timer_counter": 58,
+            "length_counter": 254,
+            "sweep_enabled": false,
+            "sweep_negate": false,
+            "sweep_shift": 0,
+            "sweep_target": 426,
+            "sweep_muting": false,
+            "output": 0
+          },
+          "pulse2": {
+            "enabled": true,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 10,
+            "envelope_value": 10,
+            "envelope_start": false,
+            "envelope_divider": 2,
+            "envelope_decay": 11,
+            "duty": 2,
+            "duty_step": 3,
+            "timer_period": 427,
+            "timer_counter": 99,
+            "length_counter": 254,
+            "sweep_enabled": false,
+            "sweep_negate": false,
+            "sweep_shift": 0,
+            "sweep_target": 854,
+            "sweep_muting": false,
+            "output": 10
+          },
+          "triangle": {
+            "enabled": true,
+            "control": true,
+            "linear_reload_value": 127,
+            "linear_counter": 127,
+            "linear_reload_flag": true,
+            "length_counter": 254,
+            "timer_period": 338,
+            "timer_counter": 245,
+            "sequence_step": 17,
+            "output": 1,
+            "sequence_active": true
+          },
+          "noise": {
+            "enabled": true,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 9,
+            "envelope_value": 9,
+            "envelope_start": false,
+            "envelope_divider": 7,
+            "envelope_decay": 10,
+            "mode": "short",
+            "period_index": 12,
+            "period_cpu_cycles": 762,
+            "timer_counter": 51,
+            "length_counter": 254,
+            "lfsr": 13729,
+            "output": 0
+          },
+          "dmc": {
+            "enabled": true,
+            "irq_enabled": false,
+            "loop_enabled": true,
+            "rate_index": 13,
+            "period_cpu_cycles": 84,
+            "timer_counter": 62,
+            "output_level": 12,
+            "sample_address": 49152,
+            "sample_length_bytes": 33,
+            "current_address": 49153,
+            "bytes_remaining": 32,
+            "buffer_byte": 170,
+            "bits_remaining": 4,
+            "shift_register": 0,
+            "silence_clocks_remaining": 0,
+            "irq_pending": false,
+            "silence": false
+          },
+          "frame": {
+            "mode": "four_step",
+            "irq_inhibit": true,
+            "frame_irq": false,
+            "cycle_in_frame": 13595,
+            "next_step": 1,
+            "pending_write_cycle": null
+          }
+        },
+        {
+          "label": "tail_end",
+          "cycle": 2600000,
+          "pulse1": {
+            "enabled": false,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 0,
+            "envelope_value": 0,
+            "envelope_start": false,
+            "envelope_divider": 0,
+            "envelope_decay": 6,
+            "duty": 1,
+            "duty_step": 7,
+            "timer_period": 213,
+            "timer_counter": 209,
+            "length_counter": 0,
+            "sweep_enabled": false,
+            "sweep_negate": false,
+            "sweep_shift": 0,
+            "sweep_target": 426,
+            "sweep_muting": false,
+            "output": 0
+          },
+          "pulse2": {
+            "enabled": false,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 0,
+            "envelope_value": 0,
+            "envelope_start": false,
+            "envelope_divider": 0,
+            "envelope_decay": 2,
+            "duty": 2,
+            "duty_step": 5,
+            "timer_period": 427,
+            "timer_counter": 250,
+            "length_counter": 0,
+            "sweep_enabled": false,
+            "sweep_negate": false,
+            "sweep_shift": 0,
+            "sweep_target": 854,
+            "sweep_muting": false,
+            "output": 0
+          },
+          "triangle": {
+            "enabled": false,
+            "control": true,
+            "linear_reload_value": 127,
+            "linear_counter": 127,
+            "linear_reload_flag": true,
+            "length_counter": 0,
+            "timer_period": 338,
+            "timer_counter": 77,
+            "sequence_step": 4,
+            "output": 11,
+            "sequence_active": false
+          },
+          "noise": {
+            "enabled": false,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 0,
+            "envelope_value": 0,
+            "envelope_start": false,
+            "envelope_divider": 0,
+            "envelope_decay": 6,
+            "mode": "short",
+            "period_index": 12,
+            "period_cpu_cycles": 762,
+            "timer_counter": 456,
+            "length_counter": 0,
+            "lfsr": 27888,
+            "output": 0
+          },
+          "dmc": {
+            "enabled": false,
+            "irq_enabled": false,
+            "loop_enabled": true,
+            "rate_index": 13,
+            "period_cpu_cycles": 84,
+            "timer_counter": 64,
+            "output_level": 2,
+            "sample_address": 49152,
+            "sample_length_bytes": 33,
+            "current_address": 49161,
+            "bytes_remaining": 0,
+            "buffer_byte": null,
+            "bits_remaining": 0,
+            "shift_register": 0,
+            "silence_clocks_remaining": 7,
+            "irq_pending": false,
+            "silence": true
+          },
+          "frame": {
+            "mode": "four_step",
+            "irq_inhibit": true,
+            "frame_irq": false,
+            "cycle_in_frame": 4786,
+            "next_step": 0,
+            "pending_write_cycle": null
+          }
+        }
+      ],
+      "provisional_band_limited_box4": {
+        "status": "provisional diagnostic identity/metrics only; not a filter-quality or tolerance claim",
+        "rendering_mode": "BandLimitedBox4",
+        "pcm_sha256": "1da5439eeb0e19aeefb311ce38ddb0aa87dcb3bfa513899d791465e772e535d1",
+        "nonzero_frames": 64050,
+        "peak_abs": 24743,
+        "sum_squares": 7690980284766,
+        "samples_differing_from_trace": 26084
+      }
+    },
+    {
+      "region": "pal",
+      "declared_end_cycle": 2600000,
+      "frames": 68964,
+      "timeline_content_hash": "6a1ceaed5a04d710a399b78ca3a9e746f7f81773b497ba434198244242fbff81",
+      "trace": {
+        "pcm_sha256": "ab432fd8a073b8c3174c3ec1a5fa187a50fd7c8db9a3ce9171dd1d275050ea8e",
+        "nonzero_frames": 68920,
+        "peak_abs": 23301
+      },
+      "checkpoints": [
+        {
+          "label": "cycle0_setup",
+          "cycle": 0,
+          "pulse1": {
+            "enabled": true,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 10,
+            "envelope_value": 10,
+            "envelope_start": true,
+            "envelope_divider": 0,
+            "envelope_decay": 0,
+            "duty": 2,
+            "duty_step": 0,
+            "timer_period": 253,
+            "timer_counter": 0,
+            "length_counter": 254,
+            "sweep_enabled": false,
+            "sweep_negate": false,
+            "sweep_shift": 0,
+            "sweep_target": 506,
+            "sweep_muting": false,
+            "output": 0
+          },
+          "pulse2": {
+            "enabled": true,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 8,
+            "envelope_value": 8,
+            "envelope_start": true,
+            "envelope_divider": 0,
+            "envelope_decay": 0,
+            "duty": 1,
+            "duty_step": 0,
+            "timer_period": 338,
+            "timer_counter": 0,
+            "length_counter": 254,
+            "sweep_enabled": false,
+            "sweep_negate": false,
+            "sweep_shift": 0,
+            "sweep_target": 676,
+            "sweep_muting": false,
+            "output": 0
+          },
+          "triangle": {
+            "enabled": true,
+            "control": true,
+            "linear_reload_value": 127,
+            "linear_counter": 0,
+            "linear_reload_flag": true,
+            "length_counter": 254,
+            "timer_period": 854,
+            "timer_counter": 0,
+            "sequence_step": 0,
+            "output": 0,
+            "sequence_active": false
+          },
+          "noise": {
+            "enabled": true,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 12,
+            "envelope_value": 12,
+            "envelope_start": true,
+            "envelope_divider": 0,
+            "envelope_decay": 0,
+            "mode": "normal",
+            "period_index": 4,
+            "period_cpu_cycles": 60,
+            "timer_counter": 60,
+            "length_counter": 254,
+            "lfsr": 1,
+            "output": 0
+          },
+          "dmc": {
+            "enabled": true,
+            "irq_enabled": false,
+            "loop_enabled": true,
+            "rate_index": 11,
+            "period_cpu_cycles": 118,
+            "timer_counter": 398,
+            "output_level": 64,
+            "sample_address": 49152,
+            "sample_length_bytes": 33,
+            "current_address": 49153,
+            "bytes_remaining": 32,
+            "buffer_byte": 170,
+            "bits_remaining": 0,
+            "shift_register": 0,
+            "silence_clocks_remaining": 0,
+            "irq_pending": false,
+            "silence": true
+          },
+          "frame": {
+            "mode": "four_step",
+            "irq_inhibit": false,
+            "frame_irq": false,
+            "cycle_in_frame": 0,
+            "next_step": 0,
+            "pending_write_cycle": 4
+          }
+        },
+        {
+          "label": "phrase_a_end",
+          "cycle": 799999,
+          "pulse1": {
+            "enabled": true,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 10,
+            "envelope_value": 10,
+            "envelope_start": false,
+            "envelope_divider": 9,
+            "envelope_decay": 13,
+            "duty": 2,
+            "duty_step": 7,
+            "timer_period": 380,
+            "timer_counter": 320,
+            "length_counter": 254,
+            "sweep_enabled": false,
+            "sweep_negate": false,
+            "sweep_shift": 0,
+            "sweep_target": 760,
+            "sweep_muting": false,
+            "output": 0
+          },
+          "pulse2": {
+            "enabled": true,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 8,
+            "envelope_value": 8,
+            "envelope_start": false,
+            "envelope_divider": 6,
+            "envelope_decay": 10,
+            "duty": 1,
+            "duty_step": 5,
+            "timer_period": 380,
+            "timer_counter": 36,
+            "length_counter": 254,
+            "sweep_enabled": false,
+            "sweep_negate": false,
+            "sweep_shift": 0,
+            "sweep_target": 760,
+            "sweep_muting": false,
+            "output": 0
+          },
+          "triangle": {
+            "enabled": true,
+            "control": true,
+            "linear_reload_value": 127,
+            "linear_counter": 127,
+            "linear_reload_flag": true,
+            "length_counter": 254,
+            "timer_period": 427,
+            "timer_counter": 117,
+            "sequence_step": 23,
+            "output": 7,
+            "sequence_active": true
+          },
+          "noise": {
+            "enabled": true,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 12,
+            "envelope_value": 12,
+            "envelope_start": false,
+            "envelope_divider": 4,
+            "envelope_decay": 12,
+            "mode": "normal",
+            "period_index": 5,
+            "period_cpu_cycles": 88,
+            "timer_counter": 49,
+            "length_counter": 254,
+            "lfsr": 20551,
+            "output": 0
+          },
+          "dmc": {
+            "enabled": true,
+            "irq_enabled": false,
+            "loop_enabled": true,
+            "rate_index": 11,
+            "period_cpu_cycles": 118,
+            "timer_counter": 86,
+            "output_level": 16,
+            "sample_address": 49152,
+            "sample_length_bytes": 33,
+            "current_address": 49180,
+            "bytes_remaining": 5,
+            "buffer_byte": 231,
+            "bits_remaining": 8,
+            "shift_register": 24,
+            "silence_clocks_remaining": 0,
+            "irq_pending": false,
+            "silence": false
+          },
+          "frame": {
+            "mode": "four_step",
+            "irq_inhibit": true,
+            "frame_irq": false,
+            "cycle_in_frame": 1899,
+            "next_step": 0,
+            "pending_write_cycle": null
+          }
+        },
+        {
+          "label": "phrase_a_repeat_end",
+          "cycle": 1599999,
+          "pulse1": {
+            "enabled": true,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 10,
+            "envelope_value": 10,
+            "envelope_start": false,
+            "envelope_divider": 9,
+            "envelope_decay": 13,
+            "duty": 2,
+            "duty_step": 6,
+            "timer_period": 380,
+            "timer_counter": 4,
+            "length_counter": 254,
+            "sweep_enabled": false,
+            "sweep_negate": false,
+            "sweep_shift": 0,
+            "sweep_target": 760,
+            "sweep_muting": false,
+            "output": 0
+          },
+          "pulse2": {
+            "enabled": true,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 8,
+            "envelope_value": 8,
+            "envelope_start": false,
+            "envelope_divider": 6,
+            "envelope_decay": 10,
+            "duty": 1,
+            "duty_step": 5,
+            "timer_period": 380,
+            "timer_counter": 71,
+            "length_counter": 254,
+            "sweep_enabled": false,
+            "sweep_negate": false,
+            "sweep_shift": 0,
+            "sweep_target": 760,
+            "sweep_muting": false,
+            "output": 0
+          },
+          "triangle": {
+            "enabled": true,
+            "control": true,
+            "linear_reload_value": 127,
+            "linear_counter": 127,
+            "linear_reload_flag": true,
+            "length_counter": 254,
+            "timer_period": 427,
+            "timer_counter": 183,
+            "sequence_step": 24,
+            "output": 8,
+            "sequence_active": true
+          },
+          "noise": {
+            "enabled": true,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 12,
+            "envelope_value": 12,
+            "envelope_start": false,
+            "envelope_divider": 4,
+            "envelope_decay": 12,
+            "mode": "normal",
+            "period_index": 5,
+            "period_cpu_cycles": 88,
+            "timer_counter": 49,
+            "length_counter": 254,
+            "lfsr": 14879,
+            "output": 0
+          },
+          "dmc": {
+            "enabled": true,
+            "irq_enabled": false,
+            "loop_enabled": true,
+            "rate_index": 11,
+            "period_cpu_cycles": 118,
+            "timer_counter": 8,
+            "output_level": 10,
+            "sample_address": 49152,
+            "sample_length_bytes": 33,
+            "current_address": 49180,
+            "bytes_remaining": 5,
+            "buffer_byte": 231,
+            "bits_remaining": 5,
+            "shift_register": 3,
+            "silence_clocks_remaining": 0,
+            "irq_pending": false,
+            "silence": false
+          },
+          "frame": {
+            "mode": "four_step",
+            "irq_inhibit": true,
+            "frame_irq": false,
+            "cycle_in_frame": 3803,
+            "next_step": 0,
+            "pending_write_cycle": null
+          }
+        },
+        {
+          "label": "phrase_b_end",
+          "cycle": 2399999,
+          "pulse1": {
+            "enabled": true,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 9,
+            "envelope_value": 9,
+            "envelope_start": false,
+            "envelope_divider": 6,
+            "envelope_decay": 13,
+            "duty": 1,
+            "duty_step": 3,
+            "timer_period": 213,
+            "timer_counter": 58,
+            "length_counter": 254,
+            "sweep_enabled": false,
+            "sweep_negate": false,
+            "sweep_shift": 0,
+            "sweep_target": 426,
+            "sweep_muting": false,
+            "output": 0
+          },
+          "pulse2": {
+            "enabled": true,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 10,
+            "envelope_value": 10,
+            "envelope_start": false,
+            "envelope_divider": 7,
+            "envelope_decay": 11,
+            "duty": 2,
+            "duty_step": 3,
+            "timer_period": 427,
+            "timer_counter": 99,
+            "length_counter": 254,
+            "sweep_enabled": false,
+            "sweep_negate": false,
+            "sweep_shift": 0,
+            "sweep_target": 854,
+            "sweep_muting": false,
+            "output": 10
+          },
+          "triangle": {
+            "enabled": true,
+            "control": true,
+            "linear_reload_value": 127,
+            "linear_counter": 127,
+            "linear_reload_flag": true,
+            "length_counter": 254,
+            "timer_period": 338,
+            "timer_counter": 246,
+            "sequence_step": 16,
+            "output": 0,
+            "sequence_active": true
+          },
+          "noise": {
+            "enabled": true,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 9,
+            "envelope_value": 9,
+            "envelope_start": false,
+            "envelope_divider": 2,
+            "envelope_decay": 11,
+            "mode": "short",
+            "period_index": 12,
+            "period_cpu_cycles": 708,
+            "timer_counter": 21,
+            "length_counter": 254,
+            "lfsr": 9551,
+            "output": 0
+          },
+          "dmc": {
+            "enabled": true,
+            "irq_enabled": false,
+            "loop_enabled": true,
+            "rate_index": 13,
+            "period_cpu_cycles": 78,
+            "timer_counter": 54,
+            "output_level": 16,
+            "sample_address": 49152,
+            "sample_length_bytes": 33,
+            "current_address": 49166,
+            "bytes_remaining": 19,
+            "buffer_byte": 105,
+            "bits_remaining": 4,
+            "shift_register": 9,
+            "silence_clocks_remaining": 0,
+            "irq_pending": false,
+            "silence": false
+          },
+          "frame": {
+            "mode": "four_step",
+            "irq_inhibit": true,
+            "frame_irq": false,
+            "cycle_in_frame": 5707,
+            "next_step": 0,
+            "pending_write_cycle": null
+          }
+        },
+        {
+          "label": "tail_end",
+          "cycle": 2600000,
+          "pulse1": {
+            "enabled": false,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 0,
+            "envelope_value": 0,
+            "envelope_start": false,
+            "envelope_divider": 0,
+            "envelope_decay": 11,
+            "duty": 1,
+            "duty_step": 7,
+            "timer_period": 213,
+            "timer_counter": 209,
+            "length_counter": 0,
+            "sweep_enabled": false,
+            "sweep_negate": false,
+            "sweep_shift": 0,
+            "sweep_target": 426,
+            "sweep_muting": false,
+            "output": 0
+          },
+          "pulse2": {
+            "enabled": false,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 0,
+            "envelope_value": 0,
+            "envelope_start": false,
+            "envelope_divider": 0,
+            "envelope_decay": 10,
+            "duty": 2,
+            "duty_step": 5,
+            "timer_period": 427,
+            "timer_counter": 250,
+            "length_counter": 0,
+            "sweep_enabled": false,
+            "sweep_negate": false,
+            "sweep_shift": 0,
+            "sweep_target": 854,
+            "sweep_muting": false,
+            "output": 0
+          },
+          "triangle": {
+            "enabled": false,
+            "control": true,
+            "linear_reload_value": 127,
+            "linear_counter": 127,
+            "linear_reload_flag": true,
+            "length_counter": 0,
+            "timer_period": 338,
+            "timer_counter": 78,
+            "sequence_step": 3,
+            "output": 12,
+            "sequence_active": false
+          },
+          "noise": {
+            "enabled": false,
+            "halt": true,
+            "constant_volume": true,
+            "volume": 0,
+            "envelope_value": 0,
+            "envelope_start": false,
+            "envelope_divider": 0,
+            "envelope_decay": 5,
+            "mode": "short",
+            "period_index": 12,
+            "period_cpu_cycles": 708,
+            "timer_counter": 384,
+            "length_counter": 0,
+            "lfsr": 21076,
+            "output": 0
+          },
+          "dmc": {
+            "enabled": false,
+            "irq_enabled": false,
+            "loop_enabled": true,
+            "rate_index": 13,
+            "period_cpu_cycles": 78,
+            "timer_counter": 44,
+            "output_level": 8,
+            "sample_address": 49152,
+            "sample_length_bytes": 33,
+            "current_address": 49180,
+            "bytes_remaining": 0,
+            "buffer_byte": null,
+            "bits_remaining": 0,
+            "shift_register": 0,
+            "silence_clocks_remaining": 8,
+            "irq_pending": false,
+            "silence": true
+          },
+          "frame": {
+            "mode": "four_step",
+            "irq_inhibit": true,
+            "frame_irq": false,
+            "cycle_in_frame": 6184,
+            "next_step": 0,
+            "pending_write_cycle": null
+          }
+        }
+      ],
+      "provisional_band_limited_box4": {
+        "status": "provisional diagnostic identity/metrics only; not a filter-quality or tolerance claim",
+        "rendering_mode": "BandLimitedBox4",
+        "pcm_sha256": "3ab50ae43044c2588f81ae6a10415e44b2538558a3a3517ccf01ebc0f8b0edf5",
+        "nonzero_frames": 68931,
+        "peak_abs": 23301,
+        "sum_squares": 8347432814716,
+        "samples_differing_from_trace": 27616
+      }
+    }
+  ]
+}

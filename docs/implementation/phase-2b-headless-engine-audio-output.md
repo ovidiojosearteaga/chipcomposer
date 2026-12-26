@@ -137,3 +137,25 @@ APU support:
 Phase 3: compile canonical domain songs into immutable engine timelines, add
 strict/direct-driver fixture comparison, and integrate playback commands with
 the engine context. Phase 4 GUI work can then consume the mockable controller.
+
+## 6. Milestone 2 callback-baseline addendum (2026-12-22)
+
+A test-only probe measured the real `AudioStreamHandle` and
+`CpalPlaybackController` CPAL callback paths twice in optimized builds at a
+negotiated 48 kHz on one Linux host. Across accepted configurations, the
+callback-thread allocation guard recorded zero allocations/deallocations and
+CPAL reported no Xruns or other stream errors. The test used an empty/silent
+NTSC timeline, PulseAudio and JACK ALSA devices, and requested buffer hints
+128/256/512; actual host blocks differed from hints and JACK rejected 128/256.
+The host-reported callback-to-playback delay was about 43–61 ms on PulseAudio
+and 10.667 ms on JACK 512. The owner approved this two-run optimized 48 kHz
+baseline for the tested workload/environment, subject to the limitations below.
+This is evidence only for the measured silent-timeline/single-host workload; it
+does not establish round-trip latency, backend-internal XRUN counts,
+active-composition performance, a soak result, or a universal/cross-platform
+performance claim. Explicit
+48 kHz selection on the PulseAudio device returned `UnsupportedSampleFormat`;
+the successful PulseAudio runs used its default configuration, which negotiated
+48 kHz stereo `f32`. Full raw
+measurements, reproduction command, and limitations are in the M2 remediation
+report.

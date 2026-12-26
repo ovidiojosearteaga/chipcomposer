@@ -1,0 +1,1874 @@
+{
+  "output_schema_version": 1,
+  "tool": {
+    "name": "m2-rsemu-dmc",
+    "scope": "verification-only deterministic digital DMC output/status/request reference oracle for NTSC/PAL base APU; not production APU selection or hardware truth",
+    "reference": {
+      "rsemu_dev_nes": {
+        "version": "0.2.2",
+        "crates_io_checksum_sha256": "14302a3f69d46e5cfd15c88a10f0403a19abd26862cf40a1bb36cd439e57cebf",
+        "git_commit": "f93443a9a9f0514a8023c0f27938120e2af23349",
+        "license": "MIT"
+      },
+      "rsemu_core": {
+        "version": "0.2.3",
+        "crates_io_checksum_sha256": "539a6bab7cc6d3f0a06deb3c6742b084f48b8c23258efa745a7224085b9a1f2c",
+        "git_commit": "99e1469cc66d76f4ad72d25d65e1284f890a2248",
+        "license": "MIT"
+      }
+    },
+    "reset_model": "rsemu-dev-nes 0.2.2 cold construction (Apu::new with region, put-phase=0, sample-buffer=0): DMC output=0, buffer=None, shift=0, bits_remaining=8, silence=true, timer=0, bytes_remaining=0, irq=false, DMA request=None. This is a deterministic emulator construction state, not a physical power-on/reset claim.",
+    "phase_model": "Apu::new(put-phase=0): CPU cycle 1 is the first APU get cycle, odd CPU cycles are get cycles and even cycles are put cycles. The DMC timer starts at timer=0; its first clock occurs on CPU cycle 1, then every region rate-table period in CPU cycles (NTSC/PAL rates as implemented by rsemu-dev-nes 0.2.2). The output unit starts in an eight-clock empty-shifter/silence interval before loading a fetched byte. rsemu write_control does not reset the DMC timer, and the harness only observes cycles; see the recorded phase limitation.",
+    "dma_service_policy": "Test-harness APU-side byte-delivery stub only (not CPU DMA timing): after a CPU-cycle tick, a visible DmaRequest is recorded once per serial and completed at the first CPU cycle c with c >= not_before (same cycle when the request appears during that cycle's tick and is already eligible). Requests created by fixture operations at cycle c are recorded then and become serviceable no earlier than c+1. Completion reads the fixture byte at request.addr and calls Apu::dma_complete(serial, byte) at cycle c. No halt, dummy, alignment, get/put choreography, stall length, OAM arbitration, aborted-DMA timing, or game-cycle timing is modeled or claimed.",
+    "event_order": "For c = 0..=end_cycle: at c>0 call Apu::advance(1) once; record any newly visible DMA request; service an eligible request at c; apply fixture operations stamped c in listed order; record any DMA request newly created by operations (serviced no earlier than c+1); then sample DMC output level and IRQ line and record transitions. Output-level events are changes from the reset baseline level 0, sampled after the cycle's operations. Status reads call Apu::read(0x15, open_bus). Observations and final state call Apu::peek(0x15, 0), which reports the status byte without side effects.",
+    "comparison_method": "Reference golden comparison in this tool is exact UTF-8 byte equality between generated canonical JSON output (serde_json pretty serialization with trailing newline, pinned serde/serde_json versions in tool-local Cargo.lock) and the checked-in expected output. For later ChipComposer comparison, feed the same fixture without public API changes: fixture writes -> Apu::write_register(cycle, address, value), fixture reads -> Apu::read_register(cycle, 0x4015, open_bus), fixture DMC memory -> DmcMemory::read_dmc, end_cycle -> advance_to, and DmcFetchObserver records DmcFetch { cpu_cycle, address }. Compare integers/sequences exactly: output_level_events (cycle, level), status_reads (cycle, open_bus, value), observations (cycle, output_level, status_value; label is metadata), fetch_completions (cycle, address; byte is the fixture memory byte at address), and final_state (cycle, output_level, status_value); compare booleans derived from status bits. Do not apply tolerances or silently normalize reset-phase/DMA-service differences: rsemu's documented reset timer/shifter phase and the harness dma_request/dma_complete service schedule are reference-specific, so any cycle mismatch is reported as an exact discrepancy requiring a separate approved mapping decision. fetch_requests scheduling metadata (serial/kind/requested_cycle/not_before_cycle/first_observed_cycle), fetch_withdrawals, observations.irq_line, and irq_line_edges are recorded reference metadata; ChipComposer's current public API has no IRQ-line getter or request metadata equivalent.",
+    "limitations": [
+      "Scope is only the DMC output level, DMC status/IRQ flag as visible through $4015/irq_level, and the APU-side dma_request/dma_complete schedule. It does not emit or compare rsemu's overall mixer/audio output.",
+      "rsemu has no public per-channel DAC getters for pulse/triangle/noise; those channels and the nonlinear mixer are outside this tool's scope.",
+      "No CPU, PPU, cartridge bus, OAM DMA, DMA halt/dummy/alignment/get choreography, CPU stall count, aborted-DMA timing, or game-cycle timing is modeled or claimed.",
+      "The dma_request/dma_complete completion cycles are a deterministic test-harness service schedule, not hardware fetch-get cycles or a ChipComposer CPU stall model.",
+      "The deterministic construction/reset state and DMC timer/output-unit phase are rsemu-dev-nes 0.2.2 model policy; they are not a universal physical reset state. In particular, rsemu starts the DMC timer at 0, ticks it on get cycles, does not reset the timer on $4010 writes, and starts the output unit with an eight-clock silence interval.",
+      "No overall mixer parity, filtered PCM, analog output, physical-console identity, or hardware truth is claimed. rsemu uses a different Q16 mixer table/formula and the host filter is not modeled here.",
+      "rsemu's $4011 same-cycle automatic-update collision is not modeled (the write always takes effect); fixtures avoid same-cycle $4011/timer-clock collisions.",
+      "rsemu exposes no direct bits_remaining/bytes_remaining/shift-register getters; byte fetch events and $4015 bit 4/bit 7 are the observable DMC state surfaces used here.",
+      "The irq_level output follows rsemu's one-CPU-cycle-delayed irq_out sampling; $4015 bit 7 reports the DMC IRQ flag directly. Later ChipComposer comparison should treat status bit 7 as the primary IRQ evidence and irq_line_edges as reference metadata.",
+      "This tool is verification-only and does not resolve ADR-006 or authorize a production APU/driver selection."
+    ]
+  },
+  "fixture": {
+    "fixture_id": "m2-rsemu-dmc-reference-v1",
+    "fixture_schema_version": 1,
+    "description": "Cycle-stamped DMC-only fixture set for the pinned rsemu reference oracle: direct $4011 levels, a single fixed byte through all eight LSB-first output clocks, explicit APU-side fetch request/completion schedule, $4015 status/DMC IRQ clear behavior, loop reload, rate-index boundaries 0 and 15, and conditional-delta level boundaries 1/0x00 and 126/0xFF, for NTSC and PAL.",
+    "fixture_file_sha256": "641ce945202faf25fd559ca99d31961bb71502bd2495f4efc9388e25a4549ac9",
+    "scenario_count": 7
+  },
+  "results_sha256": "874e0ca663a6f6c085fb03671153893883e7023090050038955b4a37d9bb71ec",
+  "results": [
+    {
+      "scenario": "direct_load_levels",
+      "scenario_description": "Direct $4011 7-bit output-level loads (64, 1, 126, 127, 0) with automatic DMC playback disabled; $4015 bit 4 and bit 7 remain clear.",
+      "region": "ntsc",
+      "end_cycle": 60,
+      "dmc_memory_base": 49152,
+      "dmc_memory_len": 1,
+      "dmc_memory_sha256": "c72a06c05a377236ec364a17f76dcaa49ecc292af7c0f901bab3b9921afe43b7",
+      "output_level_events": [
+        {
+          "cycle": 0,
+          "level": 64
+        },
+        {
+          "cycle": 10,
+          "level": 1
+        },
+        {
+          "cycle": 20,
+          "level": 126
+        },
+        {
+          "cycle": 30,
+          "level": 127
+        },
+        {
+          "cycle": 40,
+          "level": 0
+        }
+      ],
+      "fetch_requests": [],
+      "fetch_completions": [],
+      "fetch_withdrawals": [],
+      "status_reads": [
+        {
+          "cycle": 0,
+          "label": "after_load_64",
+          "open_bus": 0,
+          "value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false
+        },
+        {
+          "cycle": 10,
+          "label": "after_load_1",
+          "open_bus": 0,
+          "value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false
+        },
+        {
+          "cycle": 20,
+          "label": "after_load_126",
+          "open_bus": 0,
+          "value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false
+        },
+        {
+          "cycle": 30,
+          "label": "after_load_127",
+          "open_bus": 0,
+          "value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false
+        },
+        {
+          "cycle": 40,
+          "label": "after_load_0",
+          "open_bus": 0,
+          "value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false
+        }
+      ],
+      "observations": [
+        {
+          "cycle": 50,
+          "label": "after_final_load_hold_check",
+          "output_level": 0,
+          "status_value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false,
+          "irq_line": "low"
+        }
+      ],
+      "irq_line_edges": [],
+      "final_state": {
+        "cycle": 60,
+        "output_level": 0,
+        "status_value": 0,
+        "dmc_active": false,
+        "frame_irq": false,
+        "dmc_irq": false,
+        "irq_line": "low"
+      },
+      "digests": {
+        "output_level_events_sha256": "785ca7ae9e7bed289bbd2b77d9a79feb024f349b53c830b874e241224fa123b2",
+        "fetch_requests_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "fetch_completions_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "fetch_withdrawals_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "status_reads_sha256": "bba5e0bc58ffd40b2284281de904971d8d0f69351fd04a4a5e151a48892f83e6",
+        "observations_sha256": "6a8d60fdd153a3160fdfc3e74f91666a297c48cea9cc66ddfe216c063e48ea0e",
+        "irq_line_edges_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "fetched_bytes_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "scenario": "direct_load_levels",
+      "scenario_description": "Direct $4011 7-bit output-level loads (64, 1, 126, 127, 0) with automatic DMC playback disabled; $4015 bit 4 and bit 7 remain clear.",
+      "region": "pal",
+      "end_cycle": 60,
+      "dmc_memory_base": 49152,
+      "dmc_memory_len": 1,
+      "dmc_memory_sha256": "c72a06c05a377236ec364a17f76dcaa49ecc292af7c0f901bab3b9921afe43b7",
+      "output_level_events": [
+        {
+          "cycle": 0,
+          "level": 64
+        },
+        {
+          "cycle": 10,
+          "level": 1
+        },
+        {
+          "cycle": 20,
+          "level": 126
+        },
+        {
+          "cycle": 30,
+          "level": 127
+        },
+        {
+          "cycle": 40,
+          "level": 0
+        }
+      ],
+      "fetch_requests": [],
+      "fetch_completions": [],
+      "fetch_withdrawals": [],
+      "status_reads": [
+        {
+          "cycle": 0,
+          "label": "after_load_64",
+          "open_bus": 0,
+          "value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false
+        },
+        {
+          "cycle": 10,
+          "label": "after_load_1",
+          "open_bus": 0,
+          "value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false
+        },
+        {
+          "cycle": 20,
+          "label": "after_load_126",
+          "open_bus": 0,
+          "value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false
+        },
+        {
+          "cycle": 30,
+          "label": "after_load_127",
+          "open_bus": 0,
+          "value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false
+        },
+        {
+          "cycle": 40,
+          "label": "after_load_0",
+          "open_bus": 0,
+          "value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false
+        }
+      ],
+      "observations": [
+        {
+          "cycle": 50,
+          "label": "after_final_load_hold_check",
+          "output_level": 0,
+          "status_value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false,
+          "irq_line": "low"
+        }
+      ],
+      "irq_line_edges": [],
+      "final_state": {
+        "cycle": 60,
+        "output_level": 0,
+        "status_value": 0,
+        "dmc_active": false,
+        "frame_irq": false,
+        "dmc_irq": false,
+        "irq_line": "low"
+      },
+      "digests": {
+        "output_level_events_sha256": "785ca7ae9e7bed289bbd2b77d9a79feb024f349b53c830b874e241224fa123b2",
+        "fetch_requests_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "fetch_completions_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "fetch_withdrawals_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "status_reads_sha256": "bba5e0bc58ffd40b2284281de904971d8d0f69351fd04a4a5e151a48892f83e6",
+        "observations_sha256": "6a8d60fdd153a3160fdfc3e74f91666a297c48cea9cc66ddfe216c063e48ea0e",
+        "irq_line_edges_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "fetched_bytes_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "scenario": "single_byte_lsb_first_irq_status",
+      "scenario_description": "One-byte sample 0xA5 at rate index 15 with DMC IRQ enabled and loop off: final-byte fetch IRQ, $4015 read reports without clearing, $4015 write clears, and all eight LSB-first output clocks update the DMC level.",
+      "region": "ntsc",
+      "end_cycle": 900,
+      "dmc_memory_base": 49152,
+      "dmc_memory_len": 1,
+      "dmc_memory_sha256": "cc1b8b4d9ffd86e371c022b06d82fc64071fdba6be2e0f718b40801e1eceab67",
+      "output_level_events": [
+        {
+          "cycle": 0,
+          "level": 64
+        },
+        {
+          "cycle": 433,
+          "level": 66
+        },
+        {
+          "cycle": 487,
+          "level": 64
+        },
+        {
+          "cycle": 541,
+          "level": 66
+        },
+        {
+          "cycle": 595,
+          "level": 64
+        },
+        {
+          "cycle": 649,
+          "level": 62
+        },
+        {
+          "cycle": 703,
+          "level": 64
+        },
+        {
+          "cycle": 757,
+          "level": 62
+        },
+        {
+          "cycle": 811,
+          "level": 64
+        }
+      ],
+      "fetch_requests": [
+        {
+          "serial": 1,
+          "kind": "load",
+          "address": 49152,
+          "requested_cycle": 0,
+          "not_before_cycle": 3,
+          "first_observed_cycle": 0
+        }
+      ],
+      "fetch_completions": [
+        {
+          "serial": 1,
+          "kind": "load",
+          "cycle": 3,
+          "address": 49152,
+          "byte": 165,
+          "accepted": true
+        }
+      ],
+      "fetch_withdrawals": [],
+      "status_reads": [
+        {
+          "cycle": 0,
+          "label": "before_enable",
+          "open_bus": 0,
+          "value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false
+        },
+        {
+          "cycle": 0,
+          "label": "after_enable_active",
+          "open_bus": 0,
+          "value": 16,
+          "dmc_active": true,
+          "frame_irq": false,
+          "dmc_irq": false
+        },
+        {
+          "cycle": 4,
+          "label": "after_final_fetch_irq",
+          "open_bus": 0,
+          "value": 128,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": true
+        },
+        {
+          "cycle": 10,
+          "label": "read_does_not_clear_dmc_irq",
+          "open_bus": 0,
+          "value": 128,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": true
+        },
+        {
+          "cycle": 21,
+          "label": "after_4015_write_clears_irq",
+          "open_bus": 0,
+          "value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false
+        }
+      ],
+      "observations": [
+        {
+          "cycle": 500,
+          "label": "during_byte_output",
+          "output_level": 64,
+          "status_value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false,
+          "irq_line": "low"
+        },
+        {
+          "cycle": 850,
+          "label": "after_byte_clock_out",
+          "output_level": 64,
+          "status_value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false,
+          "irq_line": "low"
+        }
+      ],
+      "irq_line_edges": [
+        {
+          "cycle": 4,
+          "line": "high"
+        },
+        {
+          "cycle": 21,
+          "line": "low"
+        }
+      ],
+      "final_state": {
+        "cycle": 900,
+        "output_level": 64,
+        "status_value": 0,
+        "dmc_active": false,
+        "frame_irq": false,
+        "dmc_irq": false,
+        "irq_line": "low"
+      },
+      "digests": {
+        "output_level_events_sha256": "9d7385972992332d6b6ee50438c6b1f0f1028bdf75b7d3fb969edb040973fb25",
+        "fetch_requests_sha256": "9b84592fc8d4821d9d04e3ae34116fb5cf78529047f5361fe1a623fa9c13bd47",
+        "fetch_completions_sha256": "cc597652eb7346cead03b85703111f486bfcbe41e59c809932cdaa75890058d0",
+        "fetch_withdrawals_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "status_reads_sha256": "74209e08ab7a68c11cde7df71bddf2c529871c29f7452538837953fd47ff937f",
+        "observations_sha256": "65794ed8f28aeb7277911f95ee998284bb4b067eba9c07de5d4a92c2d332c677",
+        "irq_line_edges_sha256": "bbd15f4aca78d578602b89c0c56c8f3a1654a952fa651845463a23e5f9f9ca07",
+        "fetched_bytes_sha256": "6922e93e3827642ce4b883c756b31abf80036649d3614bf5fcb3adda43b8ea32"
+      }
+    },
+    {
+      "scenario": "single_byte_lsb_first_irq_status",
+      "scenario_description": "One-byte sample 0xA5 at rate index 15 with DMC IRQ enabled and loop off: final-byte fetch IRQ, $4015 read reports without clearing, $4015 write clears, and all eight LSB-first output clocks update the DMC level.",
+      "region": "pal",
+      "end_cycle": 900,
+      "dmc_memory_base": 49152,
+      "dmc_memory_len": 1,
+      "dmc_memory_sha256": "cc1b8b4d9ffd86e371c022b06d82fc64071fdba6be2e0f718b40801e1eceab67",
+      "output_level_events": [
+        {
+          "cycle": 0,
+          "level": 64
+        },
+        {
+          "cycle": 401,
+          "level": 66
+        },
+        {
+          "cycle": 451,
+          "level": 64
+        },
+        {
+          "cycle": 501,
+          "level": 66
+        },
+        {
+          "cycle": 551,
+          "level": 64
+        },
+        {
+          "cycle": 601,
+          "level": 62
+        },
+        {
+          "cycle": 651,
+          "level": 64
+        },
+        {
+          "cycle": 701,
+          "level": 62
+        },
+        {
+          "cycle": 751,
+          "level": 64
+        }
+      ],
+      "fetch_requests": [
+        {
+          "serial": 1,
+          "kind": "load",
+          "address": 49152,
+          "requested_cycle": 0,
+          "not_before_cycle": 3,
+          "first_observed_cycle": 0
+        }
+      ],
+      "fetch_completions": [
+        {
+          "serial": 1,
+          "kind": "load",
+          "cycle": 3,
+          "address": 49152,
+          "byte": 165,
+          "accepted": true
+        }
+      ],
+      "fetch_withdrawals": [],
+      "status_reads": [
+        {
+          "cycle": 0,
+          "label": "before_enable",
+          "open_bus": 0,
+          "value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false
+        },
+        {
+          "cycle": 0,
+          "label": "after_enable_active",
+          "open_bus": 0,
+          "value": 16,
+          "dmc_active": true,
+          "frame_irq": false,
+          "dmc_irq": false
+        },
+        {
+          "cycle": 4,
+          "label": "after_final_fetch_irq",
+          "open_bus": 0,
+          "value": 128,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": true
+        },
+        {
+          "cycle": 10,
+          "label": "read_does_not_clear_dmc_irq",
+          "open_bus": 0,
+          "value": 128,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": true
+        },
+        {
+          "cycle": 21,
+          "label": "after_4015_write_clears_irq",
+          "open_bus": 0,
+          "value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false
+        }
+      ],
+      "observations": [
+        {
+          "cycle": 500,
+          "label": "during_byte_output",
+          "output_level": 64,
+          "status_value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false,
+          "irq_line": "low"
+        },
+        {
+          "cycle": 850,
+          "label": "after_byte_clock_out",
+          "output_level": 64,
+          "status_value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false,
+          "irq_line": "low"
+        }
+      ],
+      "irq_line_edges": [
+        {
+          "cycle": 4,
+          "line": "high"
+        },
+        {
+          "cycle": 21,
+          "line": "low"
+        }
+      ],
+      "final_state": {
+        "cycle": 900,
+        "output_level": 64,
+        "status_value": 0,
+        "dmc_active": false,
+        "frame_irq": false,
+        "dmc_irq": false,
+        "irq_line": "low"
+      },
+      "digests": {
+        "output_level_events_sha256": "0578ca52f6d297d888fd90c8d8511732a7fbe5e9335677c8d79c06186f671ee6",
+        "fetch_requests_sha256": "9b84592fc8d4821d9d04e3ae34116fb5cf78529047f5361fe1a623fa9c13bd47",
+        "fetch_completions_sha256": "cc597652eb7346cead03b85703111f486bfcbe41e59c809932cdaa75890058d0",
+        "fetch_withdrawals_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "status_reads_sha256": "74209e08ab7a68c11cde7df71bddf2c529871c29f7452538837953fd47ff937f",
+        "observations_sha256": "65794ed8f28aeb7277911f95ee998284bb4b067eba9c07de5d4a92c2d332c677",
+        "irq_line_edges_sha256": "bbd15f4aca78d578602b89c0c56c8f3a1654a952fa651845463a23e5f9f9ca07",
+        "fetched_bytes_sha256": "6922e93e3827642ce4b883c756b31abf80036649d3614bf5fcb3adda43b8ea32"
+      }
+    },
+    {
+      "scenario": "irq_clear_via_4010_control",
+      "scenario_description": "DMC IRQ raised by final-byte fetch is cleared by clearing $4010 bit 7; re-enabling bit 7 does not reassert the flag.",
+      "region": "ntsc",
+      "end_cycle": 30,
+      "dmc_memory_base": 49152,
+      "dmc_memory_len": 1,
+      "dmc_memory_sha256": "cc1b8b4d9ffd86e371c022b06d82fc64071fdba6be2e0f718b40801e1eceab67",
+      "output_level_events": [
+        {
+          "cycle": 0,
+          "level": 64
+        }
+      ],
+      "fetch_requests": [
+        {
+          "serial": 1,
+          "kind": "load",
+          "address": 49152,
+          "requested_cycle": 0,
+          "not_before_cycle": 3,
+          "first_observed_cycle": 0
+        }
+      ],
+      "fetch_completions": [
+        {
+          "serial": 1,
+          "kind": "load",
+          "cycle": 3,
+          "address": 49152,
+          "byte": 165,
+          "accepted": true
+        }
+      ],
+      "fetch_withdrawals": [],
+      "status_reads": [
+        {
+          "cycle": 4,
+          "label": "irq_set_after_final_fetch",
+          "open_bus": 0,
+          "value": 128,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": true
+        },
+        {
+          "cycle": 11,
+          "label": "after_clear_irq_enable_bit",
+          "open_bus": 0,
+          "value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false
+        },
+        {
+          "cycle": 21,
+          "label": "irq_enable_reenabled_does_not_reassert",
+          "open_bus": 0,
+          "value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false
+        }
+      ],
+      "observations": [],
+      "irq_line_edges": [
+        {
+          "cycle": 4,
+          "line": "high"
+        },
+        {
+          "cycle": 11,
+          "line": "low"
+        }
+      ],
+      "final_state": {
+        "cycle": 30,
+        "output_level": 64,
+        "status_value": 0,
+        "dmc_active": false,
+        "frame_irq": false,
+        "dmc_irq": false,
+        "irq_line": "low"
+      },
+      "digests": {
+        "output_level_events_sha256": "e9acb7324eed4a70881e36501a8aebb92b54d2cb8c8739bd5128b14979614fab",
+        "fetch_requests_sha256": "9b84592fc8d4821d9d04e3ae34116fb5cf78529047f5361fe1a623fa9c13bd47",
+        "fetch_completions_sha256": "cc597652eb7346cead03b85703111f486bfcbe41e59c809932cdaa75890058d0",
+        "fetch_withdrawals_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "status_reads_sha256": "e1577ce46fbe93f89e53692c01c9a501e5bce2bca50b2dee060beeade1f1fc11",
+        "observations_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "irq_line_edges_sha256": "53401a09853f43a220062a6047f25f3d4a74c1362b05066c56e31dd60ba6278a",
+        "fetched_bytes_sha256": "6922e93e3827642ce4b883c756b31abf80036649d3614bf5fcb3adda43b8ea32"
+      }
+    },
+    {
+      "scenario": "irq_clear_via_4010_control",
+      "scenario_description": "DMC IRQ raised by final-byte fetch is cleared by clearing $4010 bit 7; re-enabling bit 7 does not reassert the flag.",
+      "region": "pal",
+      "end_cycle": 30,
+      "dmc_memory_base": 49152,
+      "dmc_memory_len": 1,
+      "dmc_memory_sha256": "cc1b8b4d9ffd86e371c022b06d82fc64071fdba6be2e0f718b40801e1eceab67",
+      "output_level_events": [
+        {
+          "cycle": 0,
+          "level": 64
+        }
+      ],
+      "fetch_requests": [
+        {
+          "serial": 1,
+          "kind": "load",
+          "address": 49152,
+          "requested_cycle": 0,
+          "not_before_cycle": 3,
+          "first_observed_cycle": 0
+        }
+      ],
+      "fetch_completions": [
+        {
+          "serial": 1,
+          "kind": "load",
+          "cycle": 3,
+          "address": 49152,
+          "byte": 165,
+          "accepted": true
+        }
+      ],
+      "fetch_withdrawals": [],
+      "status_reads": [
+        {
+          "cycle": 4,
+          "label": "irq_set_after_final_fetch",
+          "open_bus": 0,
+          "value": 128,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": true
+        },
+        {
+          "cycle": 11,
+          "label": "after_clear_irq_enable_bit",
+          "open_bus": 0,
+          "value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false
+        },
+        {
+          "cycle": 21,
+          "label": "irq_enable_reenabled_does_not_reassert",
+          "open_bus": 0,
+          "value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false
+        }
+      ],
+      "observations": [],
+      "irq_line_edges": [
+        {
+          "cycle": 4,
+          "line": "high"
+        },
+        {
+          "cycle": 11,
+          "line": "low"
+        }
+      ],
+      "final_state": {
+        "cycle": 30,
+        "output_level": 64,
+        "status_value": 0,
+        "dmc_active": false,
+        "frame_irq": false,
+        "dmc_irq": false,
+        "irq_line": "low"
+      },
+      "digests": {
+        "output_level_events_sha256": "e9acb7324eed4a70881e36501a8aebb92b54d2cb8c8739bd5128b14979614fab",
+        "fetch_requests_sha256": "9b84592fc8d4821d9d04e3ae34116fb5cf78529047f5361fe1a623fa9c13bd47",
+        "fetch_completions_sha256": "cc597652eb7346cead03b85703111f486bfcbe41e59c809932cdaa75890058d0",
+        "fetch_withdrawals_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "status_reads_sha256": "e1577ce46fbe93f89e53692c01c9a501e5bce2bca50b2dee060beeade1f1fc11",
+        "observations_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "irq_line_edges_sha256": "53401a09853f43a220062a6047f25f3d4a74c1362b05066c56e31dd60ba6278a",
+        "fetched_bytes_sha256": "6922e93e3827642ce4b883c756b31abf80036649d3614bf5fcb3adda43b8ea32"
+      }
+    },
+    {
+      "scenario": "loop_reload_no_irq",
+      "scenario_description": "One-byte 0x00 sample with loop and IRQ enable set at rate index 15: repeated fetch requests and completions at the sample address, loop inhibits DMC IRQ, and three byte cycles play.",
+      "region": "ntsc",
+      "end_cycle": 1700,
+      "dmc_memory_base": 49152,
+      "dmc_memory_len": 1,
+      "dmc_memory_sha256": "c72a06c05a377236ec364a17f76dcaa49ecc292af7c0f901bab3b9921afe43b7",
+      "output_level_events": [
+        {
+          "cycle": 0,
+          "level": 64
+        },
+        {
+          "cycle": 433,
+          "level": 62
+        },
+        {
+          "cycle": 487,
+          "level": 60
+        },
+        {
+          "cycle": 541,
+          "level": 58
+        },
+        {
+          "cycle": 595,
+          "level": 56
+        },
+        {
+          "cycle": 649,
+          "level": 54
+        },
+        {
+          "cycle": 703,
+          "level": 52
+        },
+        {
+          "cycle": 757,
+          "level": 50
+        },
+        {
+          "cycle": 811,
+          "level": 48
+        },
+        {
+          "cycle": 865,
+          "level": 46
+        },
+        {
+          "cycle": 919,
+          "level": 44
+        },
+        {
+          "cycle": 973,
+          "level": 42
+        },
+        {
+          "cycle": 1027,
+          "level": 40
+        },
+        {
+          "cycle": 1081,
+          "level": 38
+        },
+        {
+          "cycle": 1135,
+          "level": 36
+        },
+        {
+          "cycle": 1189,
+          "level": 34
+        },
+        {
+          "cycle": 1243,
+          "level": 32
+        },
+        {
+          "cycle": 1297,
+          "level": 30
+        },
+        {
+          "cycle": 1351,
+          "level": 28
+        },
+        {
+          "cycle": 1405,
+          "level": 26
+        },
+        {
+          "cycle": 1459,
+          "level": 24
+        },
+        {
+          "cycle": 1513,
+          "level": 22
+        },
+        {
+          "cycle": 1567,
+          "level": 20
+        },
+        {
+          "cycle": 1621,
+          "level": 18
+        },
+        {
+          "cycle": 1675,
+          "level": 16
+        }
+      ],
+      "fetch_requests": [
+        {
+          "serial": 1,
+          "kind": "load",
+          "address": 49152,
+          "requested_cycle": 0,
+          "not_before_cycle": 3,
+          "first_observed_cycle": 0
+        },
+        {
+          "serial": 2,
+          "kind": "reload",
+          "address": 49152,
+          "requested_cycle": 379,
+          "not_before_cycle": 7,
+          "first_observed_cycle": 379
+        },
+        {
+          "serial": 3,
+          "kind": "reload",
+          "address": 49152,
+          "requested_cycle": 811,
+          "not_before_cycle": 383,
+          "first_observed_cycle": 811
+        },
+        {
+          "serial": 4,
+          "kind": "reload",
+          "address": 49152,
+          "requested_cycle": 1243,
+          "not_before_cycle": 815,
+          "first_observed_cycle": 1243
+        },
+        {
+          "serial": 5,
+          "kind": "reload",
+          "address": 49152,
+          "requested_cycle": 1675,
+          "not_before_cycle": 1247,
+          "first_observed_cycle": 1675
+        }
+      ],
+      "fetch_completions": [
+        {
+          "serial": 1,
+          "kind": "load",
+          "cycle": 3,
+          "address": 49152,
+          "byte": 0,
+          "accepted": true
+        },
+        {
+          "serial": 2,
+          "kind": "reload",
+          "cycle": 379,
+          "address": 49152,
+          "byte": 0,
+          "accepted": true
+        },
+        {
+          "serial": 3,
+          "kind": "reload",
+          "cycle": 811,
+          "address": 49152,
+          "byte": 0,
+          "accepted": true
+        },
+        {
+          "serial": 4,
+          "kind": "reload",
+          "cycle": 1243,
+          "address": 49152,
+          "byte": 0,
+          "accepted": true
+        },
+        {
+          "serial": 5,
+          "kind": "reload",
+          "cycle": 1675,
+          "address": 49152,
+          "byte": 0,
+          "accepted": true
+        }
+      ],
+      "fetch_withdrawals": [],
+      "status_reads": [
+        {
+          "cycle": 5,
+          "label": "after_initial_fetch_loop_active_no_irq",
+          "open_bus": 0,
+          "value": 16,
+          "dmc_active": true,
+          "frame_irq": false,
+          "dmc_irq": false
+        },
+        {
+          "cycle": 400,
+          "label": "after_first_reload_fetch",
+          "open_bus": 0,
+          "value": 16,
+          "dmc_active": true,
+          "frame_irq": false,
+          "dmc_irq": false
+        },
+        {
+          "cycle": 1250,
+          "label": "after_third_reload_fetch",
+          "open_bus": 0,
+          "value": 16,
+          "dmc_active": true,
+          "frame_irq": false,
+          "dmc_irq": false
+        }
+      ],
+      "observations": [],
+      "irq_line_edges": [],
+      "final_state": {
+        "cycle": 1700,
+        "output_level": 16,
+        "status_value": 16,
+        "dmc_active": true,
+        "frame_irq": false,
+        "dmc_irq": false,
+        "irq_line": "low"
+      },
+      "digests": {
+        "output_level_events_sha256": "946b9a0c154adee85bb173291d04c8120476c9c21986f2177fdef131cc99f19f",
+        "fetch_requests_sha256": "97f55fffd2b13e7781bf7562eba38d1aeca3d72d7f9e38e6932b8d1d3f428fca",
+        "fetch_completions_sha256": "30655b04752714336ec8387274d3a161e343319475f59243485be788082ce61e",
+        "fetch_withdrawals_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "status_reads_sha256": "ecd4363daa82ee099cdf8aff66e3194cce7fcc85766bd4a5799ac04cd1e58449",
+        "observations_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "irq_line_edges_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "fetched_bytes_sha256": "8855508aade16ec573d21e6a485dfd0a7624085c1a14b5ecdd6485de0c6839a4"
+      }
+    },
+    {
+      "scenario": "loop_reload_no_irq",
+      "scenario_description": "One-byte 0x00 sample with loop and IRQ enable set at rate index 15: repeated fetch requests and completions at the sample address, loop inhibits DMC IRQ, and three byte cycles play.",
+      "region": "pal",
+      "end_cycle": 1700,
+      "dmc_memory_base": 49152,
+      "dmc_memory_len": 1,
+      "dmc_memory_sha256": "c72a06c05a377236ec364a17f76dcaa49ecc292af7c0f901bab3b9921afe43b7",
+      "output_level_events": [
+        {
+          "cycle": 0,
+          "level": 64
+        },
+        {
+          "cycle": 401,
+          "level": 62
+        },
+        {
+          "cycle": 451,
+          "level": 60
+        },
+        {
+          "cycle": 501,
+          "level": 58
+        },
+        {
+          "cycle": 551,
+          "level": 56
+        },
+        {
+          "cycle": 601,
+          "level": 54
+        },
+        {
+          "cycle": 651,
+          "level": 52
+        },
+        {
+          "cycle": 701,
+          "level": 50
+        },
+        {
+          "cycle": 751,
+          "level": 48
+        },
+        {
+          "cycle": 801,
+          "level": 46
+        },
+        {
+          "cycle": 851,
+          "level": 44
+        },
+        {
+          "cycle": 901,
+          "level": 42
+        },
+        {
+          "cycle": 951,
+          "level": 40
+        },
+        {
+          "cycle": 1001,
+          "level": 38
+        },
+        {
+          "cycle": 1051,
+          "level": 36
+        },
+        {
+          "cycle": 1101,
+          "level": 34
+        },
+        {
+          "cycle": 1151,
+          "level": 32
+        },
+        {
+          "cycle": 1201,
+          "level": 30
+        },
+        {
+          "cycle": 1251,
+          "level": 28
+        },
+        {
+          "cycle": 1301,
+          "level": 26
+        },
+        {
+          "cycle": 1351,
+          "level": 24
+        },
+        {
+          "cycle": 1401,
+          "level": 22
+        },
+        {
+          "cycle": 1451,
+          "level": 20
+        },
+        {
+          "cycle": 1501,
+          "level": 18
+        },
+        {
+          "cycle": 1551,
+          "level": 16
+        },
+        {
+          "cycle": 1601,
+          "level": 14
+        },
+        {
+          "cycle": 1651,
+          "level": 12
+        }
+      ],
+      "fetch_requests": [
+        {
+          "serial": 1,
+          "kind": "load",
+          "address": 49152,
+          "requested_cycle": 0,
+          "not_before_cycle": 3,
+          "first_observed_cycle": 0
+        },
+        {
+          "serial": 2,
+          "kind": "reload",
+          "address": 49152,
+          "requested_cycle": 351,
+          "not_before_cycle": 7,
+          "first_observed_cycle": 351
+        },
+        {
+          "serial": 3,
+          "kind": "reload",
+          "address": 49152,
+          "requested_cycle": 751,
+          "not_before_cycle": 355,
+          "first_observed_cycle": 751
+        },
+        {
+          "serial": 4,
+          "kind": "reload",
+          "address": 49152,
+          "requested_cycle": 1151,
+          "not_before_cycle": 755,
+          "first_observed_cycle": 1151
+        },
+        {
+          "serial": 5,
+          "kind": "reload",
+          "address": 49152,
+          "requested_cycle": 1551,
+          "not_before_cycle": 1155,
+          "first_observed_cycle": 1551
+        }
+      ],
+      "fetch_completions": [
+        {
+          "serial": 1,
+          "kind": "load",
+          "cycle": 3,
+          "address": 49152,
+          "byte": 0,
+          "accepted": true
+        },
+        {
+          "serial": 2,
+          "kind": "reload",
+          "cycle": 351,
+          "address": 49152,
+          "byte": 0,
+          "accepted": true
+        },
+        {
+          "serial": 3,
+          "kind": "reload",
+          "cycle": 751,
+          "address": 49152,
+          "byte": 0,
+          "accepted": true
+        },
+        {
+          "serial": 4,
+          "kind": "reload",
+          "cycle": 1151,
+          "address": 49152,
+          "byte": 0,
+          "accepted": true
+        },
+        {
+          "serial": 5,
+          "kind": "reload",
+          "cycle": 1551,
+          "address": 49152,
+          "byte": 0,
+          "accepted": true
+        }
+      ],
+      "fetch_withdrawals": [],
+      "status_reads": [
+        {
+          "cycle": 5,
+          "label": "after_initial_fetch_loop_active_no_irq",
+          "open_bus": 0,
+          "value": 16,
+          "dmc_active": true,
+          "frame_irq": false,
+          "dmc_irq": false
+        },
+        {
+          "cycle": 400,
+          "label": "after_first_reload_fetch",
+          "open_bus": 0,
+          "value": 16,
+          "dmc_active": true,
+          "frame_irq": false,
+          "dmc_irq": false
+        },
+        {
+          "cycle": 1250,
+          "label": "after_third_reload_fetch",
+          "open_bus": 0,
+          "value": 16,
+          "dmc_active": true,
+          "frame_irq": false,
+          "dmc_irq": false
+        }
+      ],
+      "observations": [],
+      "irq_line_edges": [],
+      "final_state": {
+        "cycle": 1700,
+        "output_level": 12,
+        "status_value": 16,
+        "dmc_active": true,
+        "frame_irq": false,
+        "dmc_irq": false,
+        "irq_line": "low"
+      },
+      "digests": {
+        "output_level_events_sha256": "895403773430d614d9b30953eaea292d67aeba002f81ae9a3285cf207d96511f",
+        "fetch_requests_sha256": "961aba1237c9878307a972da23cea9236f2c792a2bd5a9f64378fe51d1b608a1",
+        "fetch_completions_sha256": "01b97cff8e490e9ae434ffe41f7c533f4e1ca3e4bd6437d2ed4fddfa5a7446d4",
+        "fetch_withdrawals_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "status_reads_sha256": "ecd4363daa82ee099cdf8aff66e3194cce7fcc85766bd4a5799ac04cd1e58449",
+        "observations_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "irq_line_edges_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "fetched_bytes_sha256": "8855508aade16ec573d21e6a485dfd0a7624085c1a14b5ecdd6485de0c6839a4"
+      }
+    },
+    {
+      "scenario": "rate_index_0_single_byte",
+      "scenario_description": "Rate-index lower boundary 0 with one-byte 0xA5 sample, IRQ disabled: initial fetch and all eight LSB-first output clocks occur at the region's rate-0 period; PAL and NTSC share the fixture end cycle.",
+      "region": "ntsc",
+      "end_cycle": 6500,
+      "dmc_memory_base": 49152,
+      "dmc_memory_len": 1,
+      "dmc_memory_sha256": "cc1b8b4d9ffd86e371c022b06d82fc64071fdba6be2e0f718b40801e1eceab67",
+      "output_level_events": [
+        {
+          "cycle": 0,
+          "level": 64
+        },
+        {
+          "cycle": 3425,
+          "level": 66
+        },
+        {
+          "cycle": 3853,
+          "level": 64
+        },
+        {
+          "cycle": 4281,
+          "level": 66
+        },
+        {
+          "cycle": 4709,
+          "level": 64
+        },
+        {
+          "cycle": 5137,
+          "level": 62
+        },
+        {
+          "cycle": 5565,
+          "level": 64
+        },
+        {
+          "cycle": 5993,
+          "level": 62
+        },
+        {
+          "cycle": 6421,
+          "level": 64
+        }
+      ],
+      "fetch_requests": [
+        {
+          "serial": 1,
+          "kind": "load",
+          "address": 49152,
+          "requested_cycle": 0,
+          "not_before_cycle": 3,
+          "first_observed_cycle": 0
+        }
+      ],
+      "fetch_completions": [
+        {
+          "serial": 1,
+          "kind": "load",
+          "cycle": 3,
+          "address": 49152,
+          "byte": 165,
+          "accepted": true
+        }
+      ],
+      "fetch_withdrawals": [],
+      "status_reads": [
+        {
+          "cycle": 4,
+          "label": "after_initial_fetch",
+          "open_bus": 0,
+          "value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false
+        }
+      ],
+      "observations": [
+        {
+          "cycle": 3000,
+          "label": "after_initial_silence_before_first_bit",
+          "output_level": 64,
+          "status_value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false,
+          "irq_line": "low"
+        }
+      ],
+      "irq_line_edges": [],
+      "final_state": {
+        "cycle": 6500,
+        "output_level": 64,
+        "status_value": 0,
+        "dmc_active": false,
+        "frame_irq": false,
+        "dmc_irq": false,
+        "irq_line": "low"
+      },
+      "digests": {
+        "output_level_events_sha256": "f89695e813133fef300934b01ed4be10840edd22c8c6f34e249d65e7ffc241aa",
+        "fetch_requests_sha256": "9b84592fc8d4821d9d04e3ae34116fb5cf78529047f5361fe1a623fa9c13bd47",
+        "fetch_completions_sha256": "cc597652eb7346cead03b85703111f486bfcbe41e59c809932cdaa75890058d0",
+        "fetch_withdrawals_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "status_reads_sha256": "9a1d9244af5f75a82c2f9ba1269153e7bca2ba1d993050e1e81ac8d7fb80b54b",
+        "observations_sha256": "93ff8bccf840ef377ee79cdd9459f03af9e268f856a33d5b068a631579d03000",
+        "irq_line_edges_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "fetched_bytes_sha256": "6922e93e3827642ce4b883c756b31abf80036649d3614bf5fcb3adda43b8ea32"
+      }
+    },
+    {
+      "scenario": "rate_index_0_single_byte",
+      "scenario_description": "Rate-index lower boundary 0 with one-byte 0xA5 sample, IRQ disabled: initial fetch and all eight LSB-first output clocks occur at the region's rate-0 period; PAL and NTSC share the fixture end cycle.",
+      "region": "pal",
+      "end_cycle": 6500,
+      "dmc_memory_base": 49152,
+      "dmc_memory_len": 1,
+      "dmc_memory_sha256": "cc1b8b4d9ffd86e371c022b06d82fc64071fdba6be2e0f718b40801e1eceab67",
+      "output_level_events": [
+        {
+          "cycle": 0,
+          "level": 64
+        },
+        {
+          "cycle": 3185,
+          "level": 66
+        },
+        {
+          "cycle": 3583,
+          "level": 64
+        },
+        {
+          "cycle": 3981,
+          "level": 66
+        },
+        {
+          "cycle": 4379,
+          "level": 64
+        },
+        {
+          "cycle": 4777,
+          "level": 62
+        },
+        {
+          "cycle": 5175,
+          "level": 64
+        },
+        {
+          "cycle": 5573,
+          "level": 62
+        },
+        {
+          "cycle": 5971,
+          "level": 64
+        }
+      ],
+      "fetch_requests": [
+        {
+          "serial": 1,
+          "kind": "load",
+          "address": 49152,
+          "requested_cycle": 0,
+          "not_before_cycle": 3,
+          "first_observed_cycle": 0
+        }
+      ],
+      "fetch_completions": [
+        {
+          "serial": 1,
+          "kind": "load",
+          "cycle": 3,
+          "address": 49152,
+          "byte": 165,
+          "accepted": true
+        }
+      ],
+      "fetch_withdrawals": [],
+      "status_reads": [
+        {
+          "cycle": 4,
+          "label": "after_initial_fetch",
+          "open_bus": 0,
+          "value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false
+        }
+      ],
+      "observations": [
+        {
+          "cycle": 3000,
+          "label": "after_initial_silence_before_first_bit",
+          "output_level": 64,
+          "status_value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false,
+          "irq_line": "low"
+        }
+      ],
+      "irq_line_edges": [],
+      "final_state": {
+        "cycle": 6500,
+        "output_level": 64,
+        "status_value": 0,
+        "dmc_active": false,
+        "frame_irq": false,
+        "dmc_irq": false,
+        "irq_line": "low"
+      },
+      "digests": {
+        "output_level_events_sha256": "fddb089485c9648ca9a09b8dde6c96a8dc0cdc16a969cb03d0f6a5d1a92c58c0",
+        "fetch_requests_sha256": "9b84592fc8d4821d9d04e3ae34116fb5cf78529047f5361fe1a623fa9c13bd47",
+        "fetch_completions_sha256": "cc597652eb7346cead03b85703111f486bfcbe41e59c809932cdaa75890058d0",
+        "fetch_withdrawals_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "status_reads_sha256": "9a1d9244af5f75a82c2f9ba1269153e7bca2ba1d993050e1e81ac8d7fb80b54b",
+        "observations_sha256": "93ff8bccf840ef377ee79cdd9459f03af9e268f856a33d5b068a631579d03000",
+        "irq_line_edges_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "fetched_bytes_sha256": "6922e93e3827642ce4b883c756b31abf80036649d3614bf5fcb3adda43b8ea32"
+      }
+    },
+    {
+      "scenario": "delta_boundary_low_level1_byte00",
+      "scenario_description": "Conditional-delta lower boundary: $4011 level 1 and sample byte 0x00 (eight delta-0 attempts); output level remains 1 rather than saturating to 0.",
+      "region": "ntsc",
+      "end_cycle": 900,
+      "dmc_memory_base": 49152,
+      "dmc_memory_len": 1,
+      "dmc_memory_sha256": "c72a06c05a377236ec364a17f76dcaa49ecc292af7c0f901bab3b9921afe43b7",
+      "output_level_events": [
+        {
+          "cycle": 0,
+          "level": 1
+        }
+      ],
+      "fetch_requests": [
+        {
+          "serial": 1,
+          "kind": "load",
+          "address": 49152,
+          "requested_cycle": 0,
+          "not_before_cycle": 3,
+          "first_observed_cycle": 0
+        }
+      ],
+      "fetch_completions": [
+        {
+          "serial": 1,
+          "kind": "load",
+          "cycle": 3,
+          "address": 49152,
+          "byte": 0,
+          "accepted": true
+        }
+      ],
+      "fetch_withdrawals": [],
+      "status_reads": [
+        {
+          "cycle": 4,
+          "label": "after_fetch_active_clear",
+          "open_bus": 0,
+          "value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false
+        }
+      ],
+      "observations": [
+        {
+          "cycle": 500,
+          "label": "mid_byte_level_unchanged_at_1",
+          "output_level": 1,
+          "status_value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false,
+          "irq_line": "low"
+        },
+        {
+          "cycle": 850,
+          "label": "after_byte_level_unchanged_at_1",
+          "output_level": 1,
+          "status_value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false,
+          "irq_line": "low"
+        }
+      ],
+      "irq_line_edges": [],
+      "final_state": {
+        "cycle": 900,
+        "output_level": 1,
+        "status_value": 0,
+        "dmc_active": false,
+        "frame_irq": false,
+        "dmc_irq": false,
+        "irq_line": "low"
+      },
+      "digests": {
+        "output_level_events_sha256": "66d0761ccf51eeb26d1f9aaa53f850e898d98c2db2145c8757eaec83ab9fab32",
+        "fetch_requests_sha256": "9b84592fc8d4821d9d04e3ae34116fb5cf78529047f5361fe1a623fa9c13bd47",
+        "fetch_completions_sha256": "851055af726210a3d4a09379867683d5cd32c8bd0ab5a2184ec21f775a1e9f83",
+        "fetch_withdrawals_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "status_reads_sha256": "6cba5ec620c8c4cb8cfd7b67a011ceab63ce3ca1daffa8d8213098b3573db035",
+        "observations_sha256": "8ac6a3823ec512a35eff0ff1d00f5327de1567c7392d5f4f78bfb58ffe64157a",
+        "irq_line_edges_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "fetched_bytes_sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "scenario": "delta_boundary_low_level1_byte00",
+      "scenario_description": "Conditional-delta lower boundary: $4011 level 1 and sample byte 0x00 (eight delta-0 attempts); output level remains 1 rather than saturating to 0.",
+      "region": "pal",
+      "end_cycle": 900,
+      "dmc_memory_base": 49152,
+      "dmc_memory_len": 1,
+      "dmc_memory_sha256": "c72a06c05a377236ec364a17f76dcaa49ecc292af7c0f901bab3b9921afe43b7",
+      "output_level_events": [
+        {
+          "cycle": 0,
+          "level": 1
+        }
+      ],
+      "fetch_requests": [
+        {
+          "serial": 1,
+          "kind": "load",
+          "address": 49152,
+          "requested_cycle": 0,
+          "not_before_cycle": 3,
+          "first_observed_cycle": 0
+        }
+      ],
+      "fetch_completions": [
+        {
+          "serial": 1,
+          "kind": "load",
+          "cycle": 3,
+          "address": 49152,
+          "byte": 0,
+          "accepted": true
+        }
+      ],
+      "fetch_withdrawals": [],
+      "status_reads": [
+        {
+          "cycle": 4,
+          "label": "after_fetch_active_clear",
+          "open_bus": 0,
+          "value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false
+        }
+      ],
+      "observations": [
+        {
+          "cycle": 500,
+          "label": "mid_byte_level_unchanged_at_1",
+          "output_level": 1,
+          "status_value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false,
+          "irq_line": "low"
+        },
+        {
+          "cycle": 850,
+          "label": "after_byte_level_unchanged_at_1",
+          "output_level": 1,
+          "status_value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false,
+          "irq_line": "low"
+        }
+      ],
+      "irq_line_edges": [],
+      "final_state": {
+        "cycle": 900,
+        "output_level": 1,
+        "status_value": 0,
+        "dmc_active": false,
+        "frame_irq": false,
+        "dmc_irq": false,
+        "irq_line": "low"
+      },
+      "digests": {
+        "output_level_events_sha256": "66d0761ccf51eeb26d1f9aaa53f850e898d98c2db2145c8757eaec83ab9fab32",
+        "fetch_requests_sha256": "9b84592fc8d4821d9d04e3ae34116fb5cf78529047f5361fe1a623fa9c13bd47",
+        "fetch_completions_sha256": "851055af726210a3d4a09379867683d5cd32c8bd0ab5a2184ec21f775a1e9f83",
+        "fetch_withdrawals_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "status_reads_sha256": "6cba5ec620c8c4cb8cfd7b67a011ceab63ce3ca1daffa8d8213098b3573db035",
+        "observations_sha256": "8ac6a3823ec512a35eff0ff1d00f5327de1567c7392d5f4f78bfb58ffe64157a",
+        "irq_line_edges_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "fetched_bytes_sha256": "6e340b9cffb37a989ca544e6bb780a2c78901d3fb33738768511a30617afa01d"
+      }
+    },
+    {
+      "scenario": "delta_boundary_high_level126_byteff",
+      "scenario_description": "Conditional-delta upper boundary: $4011 level 126 and sample byte 0xFF (eight delta-1 attempts); output level remains 126 rather than clamping to 127 or saturating.",
+      "region": "ntsc",
+      "end_cycle": 900,
+      "dmc_memory_base": 49152,
+      "dmc_memory_len": 1,
+      "dmc_memory_sha256": "de93ece8ca03593a9e0660368caa1698301c3867b72d70793b032ed3e39228b2",
+      "output_level_events": [
+        {
+          "cycle": 0,
+          "level": 126
+        }
+      ],
+      "fetch_requests": [
+        {
+          "serial": 1,
+          "kind": "load",
+          "address": 49152,
+          "requested_cycle": 0,
+          "not_before_cycle": 3,
+          "first_observed_cycle": 0
+        }
+      ],
+      "fetch_completions": [
+        {
+          "serial": 1,
+          "kind": "load",
+          "cycle": 3,
+          "address": 49152,
+          "byte": 255,
+          "accepted": true
+        }
+      ],
+      "fetch_withdrawals": [],
+      "status_reads": [
+        {
+          "cycle": 4,
+          "label": "after_fetch_active_clear",
+          "open_bus": 0,
+          "value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false
+        }
+      ],
+      "observations": [
+        {
+          "cycle": 500,
+          "label": "mid_byte_level_unchanged_at_126",
+          "output_level": 126,
+          "status_value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false,
+          "irq_line": "low"
+        },
+        {
+          "cycle": 850,
+          "label": "after_byte_level_unchanged_at_126",
+          "output_level": 126,
+          "status_value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false,
+          "irq_line": "low"
+        }
+      ],
+      "irq_line_edges": [],
+      "final_state": {
+        "cycle": 900,
+        "output_level": 126,
+        "status_value": 0,
+        "dmc_active": false,
+        "frame_irq": false,
+        "dmc_irq": false,
+        "irq_line": "low"
+      },
+      "digests": {
+        "output_level_events_sha256": "af504b836669cfff52c6ccfaca9d40f887ea48e8eb6f9e0c6cd2d464ea27c152",
+        "fetch_requests_sha256": "9b84592fc8d4821d9d04e3ae34116fb5cf78529047f5361fe1a623fa9c13bd47",
+        "fetch_completions_sha256": "15c2765813fdf30359c071fdc40bbc6702436b32eb9a0be1e67c67017e411328",
+        "fetch_withdrawals_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "status_reads_sha256": "6cba5ec620c8c4cb8cfd7b67a011ceab63ce3ca1daffa8d8213098b3573db035",
+        "observations_sha256": "af59576a2f2e6b000929b5d0efcfe6a084b6f16f0029da16db8356b768c79458",
+        "irq_line_edges_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "fetched_bytes_sha256": "a8100ae6aa1940d0b663bb31cd466142ebbdbd5187131b92d93818987832eb89"
+      }
+    },
+    {
+      "scenario": "delta_boundary_high_level126_byteff",
+      "scenario_description": "Conditional-delta upper boundary: $4011 level 126 and sample byte 0xFF (eight delta-1 attempts); output level remains 126 rather than clamping to 127 or saturating.",
+      "region": "pal",
+      "end_cycle": 900,
+      "dmc_memory_base": 49152,
+      "dmc_memory_len": 1,
+      "dmc_memory_sha256": "de93ece8ca03593a9e0660368caa1698301c3867b72d70793b032ed3e39228b2",
+      "output_level_events": [
+        {
+          "cycle": 0,
+          "level": 126
+        }
+      ],
+      "fetch_requests": [
+        {
+          "serial": 1,
+          "kind": "load",
+          "address": 49152,
+          "requested_cycle": 0,
+          "not_before_cycle": 3,
+          "first_observed_cycle": 0
+        }
+      ],
+      "fetch_completions": [
+        {
+          "serial": 1,
+          "kind": "load",
+          "cycle": 3,
+          "address": 49152,
+          "byte": 255,
+          "accepted": true
+        }
+      ],
+      "fetch_withdrawals": [],
+      "status_reads": [
+        {
+          "cycle": 4,
+          "label": "after_fetch_active_clear",
+          "open_bus": 0,
+          "value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false
+        }
+      ],
+      "observations": [
+        {
+          "cycle": 500,
+          "label": "mid_byte_level_unchanged_at_126",
+          "output_level": 126,
+          "status_value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false,
+          "irq_line": "low"
+        },
+        {
+          "cycle": 850,
+          "label": "after_byte_level_unchanged_at_126",
+          "output_level": 126,
+          "status_value": 0,
+          "dmc_active": false,
+          "frame_irq": false,
+          "dmc_irq": false,
+          "irq_line": "low"
+        }
+      ],
+      "irq_line_edges": [],
+      "final_state": {
+        "cycle": 900,
+        "output_level": 126,
+        "status_value": 0,
+        "dmc_active": false,
+        "frame_irq": false,
+        "dmc_irq": false,
+        "irq_line": "low"
+      },
+      "digests": {
+        "output_level_events_sha256": "af504b836669cfff52c6ccfaca9d40f887ea48e8eb6f9e0c6cd2d464ea27c152",
+        "fetch_requests_sha256": "9b84592fc8d4821d9d04e3ae34116fb5cf78529047f5361fe1a623fa9c13bd47",
+        "fetch_completions_sha256": "15c2765813fdf30359c071fdc40bbc6702436b32eb9a0be1e67c67017e411328",
+        "fetch_withdrawals_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "status_reads_sha256": "6cba5ec620c8c4cb8cfd7b67a011ceab63ce3ca1daffa8d8213098b3573db035",
+        "observations_sha256": "af59576a2f2e6b000929b5d0efcfe6a084b6f16f0029da16db8356b768c79458",
+        "irq_line_edges_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "fetched_bytes_sha256": "a8100ae6aa1940d0b663bb31cd466142ebbdbd5187131b92d93818987832eb89"
+      }
+    }
+  ]
+}

@@ -18,6 +18,18 @@
 > below. See
 > `docs/implementation/milestone-1-remediation/00-owner-decisions.md`.
 
+> **Owner Milestone 2 direction (2026-12-22):** The M2 accuracy target is
+> deterministic digital behavior for the documented NTSC/PAL base APU profiles,
+> with no analog or physical-console identity claim. Correct DMC buffering,
+> output, IRQ, and disable behavior takes priority over prototype behavior. The
+> DMC observer is limited to explicitly documented APU-side sample-reader
+> fetches; it is not a complete DMA emulator. CPU bus arbitration, OAM-DMA
+> interaction, and game-cycle scheduling are deferred. M2 does not authorize a
+> complete CPU emulator, analog modeling, or production hardware certification.
+> ADR-006 remains provisional regarding production implementation selection;
+> Milestone 1 remains accepted and closed. These directions do not change any
+> ADR status.
+
 ## ADR-001 — Rust is the application language
 
 - **Status:** Accepted / mandatory

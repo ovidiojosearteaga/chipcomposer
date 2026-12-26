@@ -8,6 +8,8 @@
 
 mod controller;
 mod format;
+#[cfg(all(test, feature = "callback-probe"))]
+mod probe;
 
 pub use controller::CpalPlaybackController;
 pub use format::{AudioSampleFormat, DeviceFormatConverter, NegotiatedAudioFormat, OutputSample};
@@ -130,6 +132,8 @@ impl AudioStreamHandle {
         let error_code = Arc::new(AtomicU8::new(0));
         let error_flag = error_code.clone();
         let err_fn = move |_error| {
+            #[cfg(all(test, feature = "callback-probe"))]
+            crate::probe::record_error(&_error);
             error_flag.store(DeviceErrorCode::StreamError as u8, Ordering::Relaxed);
         };
 
@@ -258,10 +262,30 @@ where
     let mut commands = RingCommandSource {
         consumer: command_consumer,
     };
+    #[cfg(all(test, feature = "callback-probe"))]
+    let probe_channels = usize::from(format.channels);
+    #[cfg(all(test, feature = "callback-probe"))]
+    let probe_sample_rate = format.sample_rate;
     device
         .build_output_stream(
             *stream_config,
             move |data: &mut [T], _info: &cpal::OutputCallbackInfo| {
+                #[cfg(all(test, feature = "callback-probe"))]
+                {
+                    let latency_ns = _info
+                        .timestamp()
+                        .playback
+                        .saturating_duration_since(_info.timestamp().callback)
+                        .as_nanos()
+                        .min(u128::from(u64::MAX)) as u64;
+                    crate::probe::run_callback(
+                        data.len() / probe_channels,
+                        probe_sample_rate,
+                        latency_ns,
+                        || converter.render_into_with_commands(&mut *engine, data, &mut commands),
+                    );
+                }
+                #[cfg(not(all(test, feature = "callback-probe")))]
                 converter.render_into_with_commands(&mut *engine, data, &mut commands);
             },
             err_fn,

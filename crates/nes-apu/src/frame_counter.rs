@@ -40,6 +40,7 @@ pub(crate) struct FrameCounter {
     mode: FrameMode,
     irq_inhibit: bool,
     frame_irq: bool,
+    irq_assert_cycle: Option<u64>,
     base_cycle: u64,
     step: usize,
     pending: Option<PendingWrite>,
@@ -51,6 +52,7 @@ impl Default for FrameCounter {
             mode: FrameMode::FourStep,
             irq_inhibit: false,
             frame_irq: false,
+            irq_assert_cycle: None,
             base_cycle: 0,
             step: 0,
             pending: None,
@@ -86,7 +88,7 @@ impl FrameCounter {
         };
         self.irq_inhibit = pending.value & 0x40 != 0;
         if self.irq_inhibit {
-            self.frame_irq = false;
+            self.clear_irq();
         }
         self.base_cycle = cycle;
         self.step = 0;
@@ -107,14 +109,26 @@ impl FrameCounter {
         }
     }
 
-    pub(crate) fn assert_irq(&mut self) {
+    pub(crate) fn assert_irq(&mut self, cycle: u64) {
         if !self.irq_inhibit {
             self.frame_irq = true;
+            self.irq_assert_cycle = Some(cycle);
         }
     }
 
     pub(crate) fn clear_irq(&mut self) {
         self.frame_irq = false;
+        self.irq_assert_cycle = None;
+    }
+
+    /// Clear a pending frame IRQ after a `$4015` read at `cycle`.
+    ///
+    /// A frame IRQ asserted at the same cycle as the read is reported and left
+    /// pending; reads at later cycles clear it.
+    pub(crate) fn clear_irq_after_read(&mut self, cycle: u64) {
+        if self.irq_assert_cycle != Some(cycle) {
+            self.clear_irq();
+        }
     }
 
     pub(crate) fn frame_irq(&self) -> bool {
@@ -175,7 +189,7 @@ mod tests {
     #[test]
     fn irq_inhibit_clears_pending_irq_and_five_step_has_no_irq_events() {
         let mut counter = FrameCounter::default();
-        counter.assert_irq();
+        counter.assert_irq(0);
         assert!(counter.frame_irq());
         counter.write(0, 0x40, 1); // inhibit, 3-cycle delay
         counter.apply_pending(3);

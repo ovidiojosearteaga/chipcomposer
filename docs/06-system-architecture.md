@@ -81,7 +81,7 @@ chipcomposer/
 |---|---|---|
 | `nes-hardware` | NTSC/PAL constants, period tables, register/value types, hardware rule IDs, profile primitives | GUI, audio devices, Serde project documents, sequencer policy |
 | `nes-domain` | Entities/IDs, edit commands, instrument/effect structural data, shared driver-profile types, project format/migrations, static validation | APU implementation, effect execution algorithms, CPAL, MIDI, GUI |
-| `nes-apu` | APU state, cycle stepping, DMC memory trait, DMA notifications, nonlinear mixer, deterministic mono PCM rendering and band-limiting | Domain patterns/songs, GUI, filesystem, device streams, WAV file I/O, source-WAV-to-DPCM conversion |
+| `nes-apu` | APU state, cycle stepping, DMC memory trait, modeled APU-side reader-fetch events (no CPU stall timing), nonlinear mixer, deterministic mono PCM rendering and band-limiting | Domain patterns/songs, GUI, filesystem, device streams, WAV file I/O, source-WAV-to-DPCM conversion |
 | `nes-engine` | Effect/tick semantics, playback compiler/snapshot, transport, live commands, headless `EngineContext`, offline rendering, engine diagnostics | GUI, OS audio/MIDI, native project UI |
 | `nes-audio-output` | Adapts `nes-engine::EngineContext` to CPAL; stream configuration, RT queue ownership, non-RT snapshot destruction, underrun/device reporting | Domain editing, GUI widgets, offline-renderer ownership |
 | `nes-midi` | Device discovery, callback timestamping/enqueue, input mapping | APU registers, GUI widgets, project serialization |

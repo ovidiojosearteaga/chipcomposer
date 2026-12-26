@@ -1,0 +1,19 @@
+[package]
+name = "m2-rsemu-dmc"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+
+[workspace]
+
+[dependencies]
+hex = "=0.4.3"
+rsemu-core = { version = "=0.2.3", default-features = false, features = ["std"] }
+rsemu-dev-nes = { version = "=0.2.2", default-features = false, features = ["std", "dev-nes"] }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.154"
+sha2 = "=0.11.3"
+
+[lints.rust]
+unsafe_code = "forbid"

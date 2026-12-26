@@ -161,6 +161,8 @@ impl CpalPlaybackController {
         let device_error = Arc::new(AtomicU8::new(0));
         let error_flag = device_error.clone();
         let err_fn = move |_error| {
+            #[cfg(all(test, feature = "callback-probe"))]
+            crate::probe::record_error(&_error);
             error_flag.store(DeviceErrorCode::StreamError as u8, Ordering::Relaxed);
         };
         let shared = ControllerShared {
@@ -421,10 +423,30 @@ fn build_controller_stream<T: cpal::SizedSample + OutputSample + 'static>(
     mut shared: ControllerShared,
     err_fn: impl FnMut(cpal::Error) + Send + 'static,
 ) -> Result<cpal::Stream, AudioOutputError> {
+    #[cfg(all(test, feature = "callback-probe"))]
+    let probe_channels = usize::from(stream_config.channels);
+    #[cfg(all(test, feature = "callback-probe"))]
+    let probe_sample_rate = stream_config.sample_rate;
     device
         .build_output_stream(
             *stream_config,
             move |data: &mut [T], _info: &cpal::OutputCallbackInfo| {
+                #[cfg(all(test, feature = "callback-probe"))]
+                {
+                    let latency_ns = _info
+                        .timestamp()
+                        .playback
+                        .saturating_duration_since(_info.timestamp().callback)
+                        .as_nanos()
+                        .min(u128::from(u64::MAX)) as u64;
+                    crate::probe::run_callback(
+                        data.len() / probe_channels,
+                        probe_sample_rate,
+                        latency_ns,
+                        || shared.process(data),
+                    );
+                }
+                #[cfg(not(all(test, feature = "callback-probe")))]
                 shared.process(data);
             },
             err_fn,

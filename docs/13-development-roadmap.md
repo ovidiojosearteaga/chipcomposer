@@ -118,7 +118,7 @@ Work APU primitives and musical sequencing as separable increments.
 - Pulse units/duty/timers/envelope/length/sweep.
 - Triangle counters/timer/held DAC.
 - Noise LFSR/tables/modes.
-- DMC output/reader/loop/IRQ/rates/DMA observer and memory trait.
+- DMC output/reader/loop/IRQ/rates, modeled reader-fetch observer, and memory trait.
 - Nonlinear mixer, band-limit/resample/output integer conversion.
 - ROM/trace conformance harness and reference differential tests.
 
@@ -142,6 +142,45 @@ Native Rust Audio Core independently executes register sequences and representat
 - Offline and manually stepped RT output identical across block partitions.
 - Steady-state callback allocation guard reports zero; initial latency/CPU/xrun baseline approved.
 - Representative composition render matches established reference under documented digital/filter comparison.
+
+> **Milestone 2 remediation status (2026-12-22): BLOCKED.** The local APU
+> corrections and NTSC/PAL regression coverage are recorded in the remediation
+> report. The pinned MesenCE pulse-only differential matches local pulse DAC
+> outputs at five exact checkpoints in both regions; it does not establish full
+> APU/composition parity. The isolated test-only rsemu DMC oracle remains
+> reproducible, while the exact comparator still fails with 115 output/status/
+> fetch records. The owner has accepted the 18 service-policy, 90 reset/output-
+> unit phase, and 7 fixture-horizon records as non-tracker-critical limitations/
+> insufficient evidence within the approved APU-side scope. All records remain
+> visible; this is not a comparator pass or hardware-conformance claim.
+>
+> The owner approved direct APU-level replay of the unchanged v1 composition
+> schedule; CPU-emittability is not required for this comparison. The owner
+> also authorized a bounded independent-reference feasibility study, but not
+> integration. v1 and v2 local own-goldens remain regression evidence only.
+> v2 remains local-only; its schedule includes distinct-address writes
+> `$4017=0x40` at cycle 13 and `$4011=0x40` at cycle 14, which cannot be emitted
+> on adjacent cycles by a 6502 instruction stream
+> (`crates/nes-engine/tests/fixtures/m2_representative_composition_v2/composition.json:84–94`).
+> Criterion 5 requires an
+> independent comparison of all five channels and the combined nonlinear
+> mixer, plus reproducible PCM/filter comparison with justified fixture-specific
+> tolerances. A bounded source-only study identified TetaNES and RustyNES as
+> unvalidated harness options; neither is selected or demonstrated to meet
+> COMP-3. Reviewers reported conflicting Git commit identifiers for both, which
+> must be reconciled before further evaluation. No PCM tolerance is established.
+> `BandLimitedBox4` remains provisional. See
+> `implementation/milestone-2-independent-reference-feasibility.md`; its
+> bounded QA and Hardware Research reviews are complete; no existing reference
+> path satisfies Criterion 5.
+>
+> The final no-fail-fast workspace run reported 286 passed, 1 failed, and
+> 1 ignored; the only failure was the exact rsemu comparator. The limited
+> two-run optimized 48 kHz actual-CPAL baseline remains approved only for its
+> documented workload/environment. See `review/milestone-2-remediation-report.md`
+> and `implementation/milestone-2-owner-decisions.md`. Milestone 1 remains
+> accepted and closed; ADR-006 remains provisional. M2 is not accepted. Do not
+> start or extend Mandatory Milestone 3 until M2 owner acceptance is recorded.
 
 ## 5. Phase 3 — Audio Core and Domain integration
 

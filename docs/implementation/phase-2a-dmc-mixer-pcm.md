@@ -93,3 +93,24 @@ New/updated:
 
 Phase 2B: headless sequencer/renderer and a bounded real-time context, followed
 by the CPAL adapter only after dependency/device gates are reviewed.
+
+## 6. Milestone 2 remediation addendum (2026-12-22)
+
+The original report above records the 2026-12-03 prototype state; its DMC IRQ,
+output-unit, and fixed-stall-observer descriptions are historical and are
+superseded by the bounded remediation described in
+[`../review/milestone-2-remediation-report.md`](../review/milestone-2-remediation-report.md).
+The remediation corrected DMC eight-bit LSB-first consumption, status-read and
+IRQ-clear behavior, buffered output on disable/re-enable, and observer scope.
+It added regression tests for fetch-event timestamps under batched advancement,
+empty-buffer intervals, address wrap, and NTSC/PAL edges. The observer now
+reports modeled APU-side sample-reader fetches only; it is not a CPU/DMA stall
+model. A subsequent owner-authorized correction clocks the DMC timer only on
+the existing every-second-CPU-cycle APU phase grid and preserves the current
+countdown on `$4010` writes; focused odd/even phase and rate-change tests pass.
+The exact rsemu comparison still reports 115 discrepancies. The owner
+authorized a complete exact refresh of the v1/v2 engine composition PCM,
+checkpoint, and provisional Box4 own-goldens without changing their schedules;
+the refreshed tests pass locally and are not an independent reference. The M2
+independent digital-reference and representative-composition gates remain
+unresolved; no hardware-conformance or analog/console-identity claim is made.

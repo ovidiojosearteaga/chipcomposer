@@ -60,7 +60,7 @@ Core correctness never depends solely on a screenshot, listening test, or WAV ha
 - Start/length formulas including 1/17/4081 and wrap `$FFFF→$8000`.
 - Empty buffer eight-clock silence, output/memory reader independence.
 - Loop/final-fetch IRQ/`$4015` stop/restart/status semantics.
-- DMA 3/4-cycle ordinary cases and each special case included in declared accuracy scope.
+- For the M2 APU-only observer, verify the modeled DMC sample-reader fetch address/count/cycle events and their partition invariance; do not infer CPU stall duration from them. Normal 3/4-cycle stalls and special DMA cases require a separately defined CPU read/write schedule and remain outside the M2 observer scope, along with OAM-DMA arbitration and game-cycle timing.
 
 ### 2.3 Global/mixer
 

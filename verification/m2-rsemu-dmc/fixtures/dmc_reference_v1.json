@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "fixture_id": "m2-rsemu-dmc-reference-v1",
+  "description": "Cycle-stamped DMC-only fixture set for the pinned rsemu reference oracle: direct $4011 levels, a single fixed byte through all eight LSB-first output clocks, explicit APU-side fetch request/completion schedule, $4015 status/DMC IRQ clear behavior, loop reload, rate-index boundaries 0 and 15, and conditional-delta level boundaries 1/0x00 and 126/0xFF, for NTSC and PAL.",
+  "scenarios": [
+    {
+      "id": "direct_load_levels",
+      "description": "Direct $4011 7-bit output-level loads (64, 1, 126, 127, 0) with automatic DMC playback disabled; $4015 bit 4 and bit 7 remain clear.",
+      "dmc_memory": { "base": 49152, "bytes": [0] },
+      "end_cycle": 60,
+      "ops": [
+        { "cycle": 0, "kind": "write", "address": 16407, "value": 128 },
+        { "cycle": 0, "kind": "write", "address": 16400, "value": 15 },
+        { "cycle": 0, "kind": "write", "address": 16401, "value": 64 },
+        { "cycle": 0, "kind": "read", "address": 16405, "open_bus": 0, "label": "after_load_64" },
+        { "cycle": 10, "kind": "write", "address": 16401, "value": 1 },
+        { "cycle": 10, "kind": "read", "address": 16405, "open_bus": 0, "label": "after_load_1" },
+        { "cycle": 20, "kind": "write", "address": 16401, "value": 126 },
+        { "cycle": 20, "kind": "read", "address": 16405, "open_bus": 0, "label": "after_load_126" },
+        { "cycle": 30, "kind": "write", "address": 16401, "value": 127 },
+        { "cycle": 30, "kind": "read", "address": 16405, "open_bus": 0, "label": "after_load_127" },
+        { "cycle": 40, "kind": "write", "address": 16401, "value": 0 },
+        { "cycle": 40, "kind": "read", "address": 16405, "open_bus": 0, "label": "after_load_0" },
+        { "cycle": 50, "kind": "observe", "label": "after_final_load_hold_check" }
+      ]
+    },
+    {
+      "id": "single_byte_lsb_first_irq_status",
+      "description": "One-byte sample 0xA5 at rate index 15 with DMC IRQ enabled and loop off: final-byte fetch IRQ, $4015 read reports without clearing, $4015 write clears, and all eight LSB-first output clocks update the DMC level.",
+      "dmc_memory": { "base": 49152, "bytes": [165] },
+      "end_cycle": 900,
+      "ops": [
+        { "cycle": 0, "kind": "write", "address": 16407, "value": 128 },
+        { "cycle": 0, "kind": "write", "address": 16400, "value": 143 },
+        { "cycle": 0, "kind": "write", "address": 16401, "value": 64 },
+        { "cycle": 0, "kind": "write", "address": 16402, "value": 0 },
+        { "cycle": 0, "kind": "write", "address": 16403, "value": 0 },
+        { "cycle": 0, "kind": "read", "address": 16405, "open_bus": 0, "label": "before_enable" },
+        { "cycle": 0, "kind": "write", "address": 16405, "value": 16 },
+        { "cycle": 0, "kind": "read", "address": 16405, "open_bus": 0, "label": "after_enable_active" },
+        { "cycle": 4, "kind": "read", "address": 16405, "open_bus": 0, "label": "after_final_fetch_irq" },
+        { "cycle": 10, "kind": "read", "address": 16405, "open_bus": 0, "label": "read_does_not_clear_dmc_irq" },
+        { "cycle": 20, "kind": "write", "address": 16405, "value": 0 },
+        { "cycle": 21, "kind": "read", "address": 16405, "open_bus": 0, "label": "after_4015_write_clears_irq" },
+        { "cycle": 500, "kind": "observe", "label": "during_byte_output" },
+        { "cycle": 850, "kind": "observe", "label": "after_byte_clock_out" }
+      ]
+    },
+    {
+      "id": "irq_clear_via_4010_control",
+      "description": "DMC IRQ raised by final-byte fetch is cleared by clearing $4010 bit 7; re-enabling bit 7 does not reassert the flag.",
+      "dmc_memory": { "base": 49152, "bytes": [165] },
+      "end_cycle": 30,
+      "ops": [
+        { "cycle": 0, "kind": "write", "address": 16407, "value": 128 },
+        { "cycle": 0, "kind": "write", "address": 16400, "value": 143 },
+        { "cycle": 0, "kind": "write", "address": 16401, "value": 64 },
+        { "cycle": 0, "kind": "write", "address": 16402, "value": 0 },
+        { "cycle": 0, "kind": "write", "address": 16403, "value": 0 },
+        { "cycle": 0, "kind": "write", "address": 16405, "value": 16 },
+        { "cycle": 4, "kind": "read", "address": 16405, "open_bus": 0, "label": "irq_set_after_final_fetch" },
+        { "cycle": 10, "kind": "write", "address": 16400, "value": 15 },
+        { "cycle": 11, "kind": "read", "address": 16405, "open_bus": 0, "label": "after_clear_irq_enable_bit" },
+        { "cycle": 20, "kind": "write", "address": 16400, "value": 143 },
+        { "cycle": 21, "kind": "read", "address": 16405, "open_bus": 0, "label": "irq_enable_reenabled_does_not_reassert" }
+      ]
+    },
+    {
+      "id": "loop_reload_no_irq",
+      "description": "One-byte 0x00 sample with loop and IRQ enable set at rate index 15: repeated fetch requests and completions at the sample address, loop inhibits DMC IRQ, and three byte cycles play.",
+      "dmc_memory": { "base": 49152, "bytes": [0] },
+      "end_cycle": 1700,
+      "ops": [
+        { "cycle": 0, "kind": "write", "address": 16407, "value": 128 },
+        { "cycle": 0, "kind": "write", "address": 16400, "value": 207 },
+        { "cycle": 0, "kind": "write", "address": 16401, "value": 64 },
+        { "cycle": 0, "kind": "write", "address": 16402, "value": 0 },
+        { "cycle": 0, "kind": "write", "address": 16403, "value": 0 },
+        { "cycle": 0, "kind": "write", "address": 16405, "value": 16 },
+        { "cycle": 5, "kind": "read", "address": 16405, "open_bus": 0, "label": "after_initial_fetch_loop_active_no_irq" },
+        { "cycle": 400, "kind": "read", "address": 16405, "open_bus": 0, "label": "after_first_reload_fetch" },
+        { "cycle": 1250, "kind": "read", "address": 16405, "open_bus": 0, "label": "after_third_reload_fetch" }
+      ]
+    },
+    {
+      "id": "rate_index_0_single_byte",
+      "description": "Rate-index lower boundary 0 with one-byte 0xA5 sample, IRQ disabled: initial fetch and all eight LSB-first output clocks occur at the region's rate-0 period; PAL and NTSC share the fixture end cycle.",
+      "dmc_memory": { "base": 49152, "bytes": [165] },
+      "end_cycle": 6500,
+      "ops": [
+        { "cycle": 0, "kind": "write", "address": 16407, "value": 128 },
+        { "cycle": 0, "kind": "write", "address": 16400, "value": 0 },
+        { "cycle": 0, "kind": "write", "address": 16401, "value": 64 },
+        { "cycle": 0, "kind": "write", "address": 16402, "value": 0 },
+        { "cycle": 0, "kind": "write", "address": 16403, "value": 0 },
+        { "cycle": 0, "kind": "write", "address": 16405, "value": 16 },
+        { "cycle": 4, "kind": "read", "address": 16405, "open_bus": 0, "label": "after_initial_fetch" },
+        { "cycle": 3000, "kind": "observe", "label": "after_initial_silence_before_first_bit" }
+      ]
+    },
+    {
+      "id": "delta_boundary_low_level1_byte00",
+      "description": "Conditional-delta lower boundary: $4011 level 1 and sample byte 0x00 (eight delta-0 attempts); output level remains 1 rather than saturating to 0.",
+      "dmc_memory": { "base": 49152, "bytes": [0] },
+      "end_cycle": 900,
+      "ops": [
+        { "cycle": 0, "kind": "write", "address": 16407, "value": 128 },
+        { "cycle": 0, "kind": "write", "address": 16400, "value": 15 },
+        { "cycle": 0, "kind": "write", "address": 16401, "value": 1 },
+        { "cycle": 0, "kind": "write", "address": 16402, "value": 0 },
+        { "cycle": 0, "kind": "write", "address": 16403, "value": 0 },
+        { "cycle": 0, "kind": "write", "address": 16405, "value": 16 },
+        { "cycle": 4, "kind": "read", "address": 16405, "open_bus": 0, "label": "after_fetch_active_clear" },
+        { "cycle": 500, "kind": "observe", "label": "mid_byte_level_unchanged_at_1" },
+        { "cycle": 850, "kind": "observe", "label": "after_byte_level_unchanged_at_1" }
+      ]
+    },
+    {
+      "id": "delta_boundary_high_level126_byteff",
+      "description": "Conditional-delta upper boundary: $4011 level 126 and sample byte 0xFF (eight delta-1 attempts); output level remains 126 rather than clamping to 127 or saturating.",
+      "dmc_memory": { "base": 49152, "bytes": [255] },
+      "end_cycle": 900,
+      "ops": [
+        { "cycle": 0, "kind": "write", "address": 16407, "value": 128 },
+        { "cycle": 0, "kind": "write", "address": 16400, "value": 15 },
+        { "cycle": 0, "kind": "write", "address": 16401, "value": 126 },
+        { "cycle": 0, "kind": "write", "address": 16402, "value": 0 },
+        { "cycle": 0, "kind": "write", "address": 16403, "value": 0 },
+        { "cycle": 0, "kind": "write", "address": 16405, "value": 16 },
+        { "cycle": 4, "kind": "read", "address": 16405, "open_bus": 0, "label": "after_fetch_active_clear" },
+        { "cycle": 500, "kind": "observe", "label": "mid_byte_level_unchanged_at_126" },
+        { "cycle": 850, "kind": "observe", "label": "after_byte_level_unchanged_at_126" }
+      ]
+    }
+  ]
+}

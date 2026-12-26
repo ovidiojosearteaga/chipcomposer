@@ -106,8 +106,14 @@ fn frame_counter_event_positions_and_irq_clear() {
     let status = apu.read_register(29_828, 0x4015, 0x00).unwrap();
     assert_eq!(status & 0x40, 0x40);
     assert!(
+        apu.digital_state().frame.frame_irq,
+        "same-cycle assertion read reports but leaves frame IRQ pending"
+    );
+    let later = apu.read_register(29_829, 0x4015, 0x00).unwrap();
+    assert_eq!(later & 0x40, 0x40);
+    assert!(
         !apu.digital_state().frame.frame_irq,
-        "read clears frame IRQ"
+        "ordinary later read clears frame IRQ"
     );
 
     apu.advance_to(29_829).unwrap();

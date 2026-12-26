@@ -327,10 +327,23 @@ pub trait DmcMemory {
     fn read_dmc(&mut self, cpu_address: u16) -> u8;
 }
 
-pub trait DmaObserver {
-    /// Notification/timing accounting; no blocking or arbitrary UI work in RT builds.
-    fn dmc_dma(&mut self, start_cycle: u64, stalled_cpu_cycles: u8);
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct DmcFetch {
+    /// Modeled APU reader request/service cycle; not a CPU DMA get-cycle.
+    pub cpu_cycle: u64,
+    /// CPU address supplied to `DmcMemory::read_dmc`.
+    pub address: u16,
 }
+
+pub trait DmcFetchObserver {
+    /// Observe one APU-side reader-fetch event (cycle/address only).
+    fn dmc_fetch(&mut self, fetch: DmcFetch);
+}
+
+/// Historical trait name remains re-exported; implementations must use the
+/// `dmc_fetch` method and the new fetch-only semantics.
+pub use DmcFetchObserver as DmaObserver;
 
 pub struct ApuConfig {
     pub region: Region,
@@ -344,12 +357,12 @@ pub enum ApuTimelineError {
 
 pub struct Apu<M, D> {
     memory: M,
-    dma: D,
+    observer: D,
     // private channel/timing/mixer state
 }
 
-impl<M: DmcMemory, D: DmaObserver> Apu<M, D> {
-    pub fn new(config: ApuConfig, memory: M, dma: D) -> Self;
+impl<M: DmcMemory, D: DmcFetchObserver> Apu<M, D> {
+    pub fn new(config: ApuConfig, memory: M, observer: D) -> Self;
     pub fn reset(&mut self, reset: ResetKind);
     pub fn write_register(
         &mut self, cycle: u64, address: u16, value: u8,
@@ -366,7 +379,9 @@ impl<M: DmcMemory, D: DmaObserver> Apu<M, D> {
 
 - `cycle` is monotonically nondecreasing CPU-cycle time in the selected region. Same-cycle operations preserve caller order. A timestamp lower than the last processed cycle returns `ApuTimelineError::NonMonotonicCycle`; the APU never silently reorders or wraps time. External traces are validated before playback. The real-time engine only submits compiler-validated timelines.
 - The implementation advances state deterministically to each operation. Register behavior and write timing follow cited NESdev documentation and the declared accuracy profile.
-- `$4015` read side effects and status bits are implemented in the APU, not inferred by the sequencer. The caller supplies the pre-read CPU open-bus byte; the APU returns documented status bits and the open-bus value on bit 5.
+- `$4015` read side effects and status bits are implemented in the APU, not inferred by the sequencer. The caller supplies the pre-read CPU open-bus byte; the APU returns documented status bits and the open-bus value on bit 5. A status read clears frame IRQ except when its timestamp is the same cycle the frame IRQ is asserted; in that race it returns bit 6 set and leaves the IRQ pending. A status read does not clear DMC IRQ. DMC IRQ clears on any `$4015` write or when `$4010` IRQ enable is cleared.
+- The M2 DMC observer reports only the APU model's sample-reader fetch request: modeled request/service cycle and CPU address. That timestamp is not a CPU-bus DMA get-cycle, and the observer does not report stall duration or model CPU read/write arbitration, OAM-DMA interaction, register conflicts, or game-cycle timing. Implementations used during real-time rendering must remain bounded, nonblocking, and allocation-free.
+- `DmaObserver` is a historical re-export name only. Existing implementations of the former `dmc_dma(start_cycle, stalled_cpu_cycles)` method are not source-compatible with `DmcFetchObserver::dmc_fetch`; they must migrate to the fetch-only event. The complete Rust API remains proposed/pre-gate, with no source-compatibility freeze.
 - `DmcMemory` returns from preloaded immutable memory in RT. File/device-backed implementations are forbidden in the callback adapter.
 - `render_mono_frames` is allocation-free and writes exactly one signed-16-bit sample per mono output frame. It is bounded by the requested frame count plus pending DMC requests. Rendering configuration errors are rejected at initialization, never as partial ambiguous output.
 - `ApuDigitalState` is a test/debug snapshot with a stable schema, not a GUI mutable state reference.
