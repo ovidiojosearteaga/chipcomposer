@@ -10,6 +10,8 @@
 
 pub mod app;
 pub mod editor;
+pub mod new_project;
+pub mod piano_roll;
 pub mod tracker;
 pub mod workspace;
 
@@ -18,5 +20,6 @@ pub use editor::{
     BETA_DRIVER_ID, BETA_DRIVER_VERSION, EditorError, EditorState, StatusKind, StatusMessage,
     beta_driver_provider, beta_driver_ref,
 };
+pub use piano_roll::PianoRollState;
 pub use tracker::TrackerState;
 pub use workspace::{PanelTab, WorkspaceLayout};

@@ -1217,7 +1217,7 @@ pub fn show_tracker(
     );
 
     let Some(project) = editor.project() else {
-        ui.label("No project open. Use Open in the top bar with a .chipcomposer package path.");
+        ui.label("No project open. Use New Project or Open in the top bar.");
         return;
     };
     tracker.sync_to_project(project);

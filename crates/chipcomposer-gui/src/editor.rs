@@ -23,6 +23,8 @@ use nes_domain::{
 };
 use nes_hardware::{Channel, Region};
 
+use crate::new_project::new_empty_project;
+
 /// Clearly non-production driver identifier used only by the internal Beta editor.
 ///
 /// No production driver profile is approved. This injected profile exists so the
@@ -118,7 +120,7 @@ impl StatusMessage {
     }
 }
 
-/// Result of a successful open operation.
+/// Result of a successful open or new-project operation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpenOutcome {
     /// Format migration report when a historical package was loaded and migrated.
@@ -212,6 +214,52 @@ impl EditorState {
             diagnostics: Vec::new(),
             status: StatusMessage::info("No project open"),
         }
+    }
+
+    /// Create a fresh valid empty Project JSON v2 project and open it.
+    ///
+    /// The new-project template is initialized as a fresh `DomainSession`
+    /// before it replaces active state. A rejected template leaves the active
+    /// project, revision/history, concrete asset store, and diagnostics
+    /// unchanged apart from reporting the failure status.
+    pub fn new_project(&mut self) -> Result<OpenOutcome, EditorError> {
+        let project = new_empty_project(beta_driver_ref());
+        let session = match DomainSession::new(project, self.drivers.clone()) {
+            Ok(session) => session,
+            Err(error) => {
+                let details = diagnostics_for_domain_error(&error);
+                let detail_text = details
+                    .iter()
+                    .map(|diagnostic| format!("{}: {}", diagnostic.rule_id.0, diagnostic.message))
+                    .collect::<Vec<_>>()
+                    .join("; ");
+                let message = if detail_text.is_empty() {
+                    format!(
+                        "New project failed: session initialization rejected the project: {error}"
+                    )
+                } else {
+                    format!(
+                        "New project failed: session initialization rejected the project: {error} ({detail_text})"
+                    )
+                };
+                self.status = StatusMessage::error(message);
+                return Err(EditorError::SessionInit(error));
+            }
+        };
+        let revision = session.revision();
+        self.active = Some(ActiveProject {
+            store: FileProjectStore::new(),
+            session,
+            source_path: None,
+            saved_revision: revision,
+        });
+        self.diagnostics = Vec::new();
+        self.status = StatusMessage::info(format!("Created new project (revision {revision})"));
+        Ok(OpenOutcome {
+            migration: None,
+            warning_count: 0,
+            revision,
+        })
     }
 
     /// Load a native `.chipcomposer` package from a file path.

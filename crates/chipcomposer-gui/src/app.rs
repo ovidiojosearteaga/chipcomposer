@@ -12,6 +12,7 @@ use nes_domain::{
 use nes_hardware::Channel;
 
 use crate::editor::{EditorState, StatusKind};
+use crate::piano_roll::PianoRollState;
 use crate::tracker::{self, CellField, TrackerState};
 use crate::workspace::{LayoutError, PanelTab, WorkspaceLayout, default_layout_path};
 
@@ -56,6 +57,8 @@ pub struct ControlState {
     pub pending_layout_action: Option<LayoutAction>,
     /// Last workspace-layout notice.
     pub layout_notice: Option<String>,
+    /// Whether replacing a dirty project with a new project awaits confirmation.
+    pub pending_new_project_confirmation: bool,
 }
 
 impl Default for ControlState {
@@ -71,6 +74,7 @@ impl Default for ControlState {
             selected_instrument: None,
             pending_layout_action: None,
             layout_notice: None,
+            pending_new_project_confirmation: false,
         }
     }
 }
@@ -82,6 +86,8 @@ pub struct PanelsState {
     pub editor: EditorState,
     /// Tracker selection and input state.
     pub tracker: TrackerState,
+    /// Piano-roll selection, zoom, scroll, and drag state.
+    pub piano_roll: PianoRollState,
     /// GUI form/control state.
     pub controls: ControlState,
     /// Requested appearance settings.
@@ -171,6 +177,7 @@ pub fn render_app(ui: &mut egui::Ui, state: &mut AppState) {
             .show_add_buttons(false)
             .show_inside(ui, &mut viewer);
     });
+    render_new_project_confirmation(ui.ctx(), &mut state.panels);
 }
 
 fn apply_appearance(ctx: &egui::Context, panels: &mut PanelsState) {
@@ -264,10 +271,80 @@ fn process_layout_action(ctx: &egui::Context, state: &mut AppState) {
     ctx.request_repaint();
 }
 
+fn start_new_project(
+    editor: &mut EditorState,
+    tracker: &mut TrackerState,
+    piano_roll: &mut PianoRollState,
+    controls: &mut ControlState,
+) -> bool {
+    if editor.new_project().is_err() {
+        return false;
+    }
+    tracker.selection = Default::default();
+    tracker.entry = None;
+    piano_roll.reset_for_open();
+    if let Some(project) = editor.project() {
+        tracker.sync_to_project(project);
+        piano_roll.sync_to_project(tracker, project);
+    }
+    tracker.pending_scroll_to_row = Some(tracker.selection.row);
+    tracker.focus_requested = true;
+    controls.selected_instrument = None;
+    controls.open_path.clear();
+    controls.save_path.clear();
+    controls.resize_pattern_rows.clear();
+    controls.rename_pattern.clear();
+    controls.pending_new_project_confirmation = false;
+    true
+}
+
+fn render_new_project_confirmation(ctx: &egui::Context, panels: &mut PanelsState) {
+    let PanelsState {
+        editor,
+        tracker,
+        piano_roll,
+        controls,
+        ..
+    } = panels;
+    if !controls.pending_new_project_confirmation {
+        return;
+    }
+    let mut cancel = false;
+    let mut discard = false;
+    let modal = egui::Modal::new(Id::unique(
+        "chipcomposer_beta_new_project_confirmation",
+    ))
+    .show(
+        ctx,
+        |ui| {
+            ui.set_max_width(460.0);
+            ui.heading("Unsaved changes");
+            ui.label(
+                "The current project has unsaved changes. Creating a new project will discard them.",
+            );
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("Cancel").clicked() {
+                    cancel = true;
+                }
+                if ui.button("Discard and create new project").clicked() {
+                    discard = true;
+                }
+            });
+        },
+    );
+    if modal.should_close() || cancel {
+        controls.pending_new_project_confirmation = false;
+    }
+    if discard {
+        start_new_project(editor, tracker, piano_roll, controls);
+    }
+}
+
 fn render_top_bar(ui: &mut Ui, panels: &mut PanelsState) {
     let PanelsState {
         editor,
         tracker,
+        piano_roll,
         controls,
         settings,
         ..
@@ -277,6 +354,14 @@ fn render_top_bar(ui: &mut Ui, panels: &mut PanelsState) {
         ui.label("Internal prototype — no audible playback, MIDI, or musical export");
     });
     ui.horizontal_wrapped(|ui| {
+        if ui.button("New Project").clicked() {
+            if editor.is_dirty() {
+                controls.pending_new_project_confirmation = true;
+            } else {
+                start_new_project(editor, tracker, piano_roll, controls);
+            }
+        }
+        ui.separator();
         let path_label = ui.label("Project package path");
         let open_response = ui
             .add(
@@ -292,8 +377,10 @@ fn render_top_bar(ui: &mut Ui, panels: &mut PanelsState) {
             if path.is_empty() {
                 editor.report_ui_error("Enter a project package path to open.");
             } else if editor.open_path(&path).is_ok() {
+                piano_roll.reset_for_open();
                 if let Some(project) = editor.project() {
                     tracker.sync_to_project(project);
+                    piano_roll.sync_to_project(tracker, project);
                 }
                 tracker.entry = None;
                 tracker.pending_scroll_to_row = Some(tracker.selection.row);
@@ -351,6 +438,7 @@ fn render_top_bar(ui: &mut Ui, panels: &mut PanelsState) {
             && let Some(project) = editor.project()
         {
             tracker.sync_to_project(project);
+            piano_roll.sync_to_project(tracker, project);
         }
         if ui
             .add_enabled(editor.can_redo(), egui::Button::new("Redo"))
@@ -359,6 +447,7 @@ fn render_top_bar(ui: &mut Ui, panels: &mut PanelsState) {
             && let Some(project) = editor.project()
         {
             tracker.sync_to_project(project);
+            piano_roll.sync_to_project(tracker, project);
         }
         ui.separator();
         ui.checkbox(&mut settings.high_contrast, "High contrast");
@@ -417,6 +506,7 @@ impl TabViewer for PanelViewer<'_> {
     fn ui(&mut self, ui: &mut Ui, tab: &mut Self::Tab) {
         match tab {
             PanelTab::Arrangement => show_arrangement_panel(ui, self.panels),
+            PanelTab::PianoRoll => show_piano_roll_panel(ui, self.panels),
             PanelTab::Tracker => show_tracker_panel(ui, self.panels),
             PanelTab::Inspector => show_inspector_panel(ui, self.panels),
             PanelTab::Diagnostics => show_diagnostics_panel(ui, self.panels),
@@ -436,6 +526,17 @@ fn show_tracker_panel(ui: &mut Ui, panels: &mut PanelsState) {
         ..
     } = panels;
     tracker::show_tracker(ui, editor, tracker, settings.high_contrast);
+}
+
+fn show_piano_roll_panel(ui: &mut Ui, panels: &mut PanelsState) {
+    let PanelsState {
+        editor,
+        tracker,
+        piano_roll,
+        settings,
+        ..
+    } = panels;
+    crate::piano_roll::show_piano_roll(ui, editor, tracker, piano_roll, settings.high_contrast);
 }
 
 enum SelectionRequest {
@@ -501,6 +602,7 @@ fn apply_selection_request(
 fn apply_commands(
     editor: &mut EditorState,
     tracker: &mut TrackerState,
+    piano_roll: &mut PianoRollState,
     commands: Vec<DomainCommand>,
 ) {
     for command in commands {
@@ -508,6 +610,7 @@ fn apply_commands(
             && let Some(project) = editor.project()
         {
             tracker.sync_to_project(project);
+            piano_roll.sync_to_project(tracker, project);
         }
     }
 }
@@ -516,11 +619,12 @@ fn show_arrangement_panel(ui: &mut Ui, panels: &mut PanelsState) {
     let PanelsState {
         editor,
         tracker,
+        piano_roll,
         controls,
         ..
     } = panels;
     let Some(project) = editor.project() else {
-        ui.label("No project open. Use Open in the top bar with a .chipcomposer package path.");
+        ui.label("No project open. Use New Project or Open in the top bar.");
         return;
     };
     let mut selection_request: Option<SelectionRequest> = None;
@@ -756,7 +860,7 @@ fn show_arrangement_panel(ui: &mut Ui, panels: &mut PanelsState) {
     if let Some(request) = selection_request {
         apply_selection_request(tracker, editor, request);
     }
-    apply_commands(editor, tracker, commands);
+    apply_commands(editor, tracker, piano_roll, commands);
     if let Some(message) = ui_error {
         editor.report_ui_error(message);
     }
@@ -766,11 +870,12 @@ fn show_inspector_panel(ui: &mut Ui, panels: &mut PanelsState) {
     let PanelsState {
         editor,
         tracker,
+        piano_roll,
         controls,
         ..
     } = panels;
     let Some(project) = editor.project() else {
-        ui.label("No project open.");
+        ui.label("No project open. Use New Project or Open in the top bar.");
         return;
     };
     ui.heading("Selected cell");
@@ -844,7 +949,7 @@ fn show_inspector_panel(ui: &mut Ui, panels: &mut PanelsState) {
     }
 
     if let Some(command) = pending_command {
-        apply_commands(editor, tracker, vec![command]);
+        apply_commands(editor, tracker, piano_roll, vec![command]);
     }
     if let Some(message) = ui_error {
         editor.report_ui_error(message);

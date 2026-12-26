@@ -16,6 +16,8 @@ use serde::{Deserialize, Serialize};
 pub enum PanelTab {
     /// Song/section/order matrix and pattern actions.
     Arrangement,
+    /// Accessible pitch-by-time piano roll for the active channel pattern.
+    PianoRoll,
     /// Virtualized five-channel tracker.
     Tracker,
     /// Selected cell/project/instrument information.
@@ -26,8 +28,9 @@ pub enum PanelTab {
 
 impl PanelTab {
     /// All panels in default-tab order.
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::Arrangement,
+        Self::PianoRoll,
         Self::Tracker,
         Self::Inspector,
         Self::Diagnostics,
@@ -37,6 +40,7 @@ impl PanelTab {
     pub const fn title(self) -> &'static str {
         match self {
             Self::Arrangement => "Arrangement",
+            Self::PianoRoll => "Piano Roll",
             Self::Tracker => "Tracker",
             Self::Inspector => "Inspector",
             Self::Diagnostics => "Diagnostics",
@@ -91,16 +95,18 @@ impl Default for WorkspaceLayout {
 }
 
 impl WorkspaceLayout {
-    /// Construct the default four-panel layout.
+    /// Construct the default five-panel layout with the piano roll as the
+    /// primary editor and the tracker and diagnostics kept visible below.
     pub fn default_layout() -> Self {
-        let mut dock = DockState::new(vec![PanelTab::Tracker]);
+        let mut dock = DockState::new(vec![PanelTab::PianoRoll]);
         let main = dock.main_surface_mut();
-        let [tracker_after_left, _arrangement] =
+        let [center_after_left, _arrangement] =
             main.split_left(NodeIndex::root(), 0.22, vec![PanelTab::Arrangement]);
-        let [tracker_after_right, _inspector] =
-            main.split_right(tracker_after_left, 0.76, vec![PanelTab::Inspector]);
-        let [_tracker, _diagnostics] =
-            main.split_below(tracker_after_right, 0.72, vec![PanelTab::Diagnostics]);
+        let [center_after_right, _inspector] =
+            main.split_right(center_after_left, 0.76, vec![PanelTab::Inspector]);
+        let [_piano_roll, bottom] =
+            main.split_below(center_after_right, 0.74, vec![PanelTab::Tracker]);
+        let [_tracker, _diagnostics] = main.split_right(bottom, 0.5, vec![PanelTab::Diagnostics]);
         Self { dock }
     }
 
