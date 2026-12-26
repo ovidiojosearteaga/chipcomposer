@@ -1,8 +1,19 @@
 # Parallel Beta Development Track
 
+> **Owner execution authorization addendum (2026-12-26):** The project owner
+> explicitly authorized execution of BETA-01 together with the first mock-backed
+> editor slice (supported Music Domain commands plus native Project JSON v2
+> open/save), internal-only. The original planning status below remains as the
+> historical 2026-12-24 record. This execution does not change formal milestone
+> status, ADR status, Phase 0 exit, framework adoption, or M2/M3 gates, and is
+> not milestone acceptance evidence. Results and limitations are recorded in
+> [`beta-gui-framework-spike-report.md`](beta-gui-framework-spike-report.md).
+
 **Status:** The track boundaries and first-slice scope are owner-approved
 (2026-12-24). The specific GUI implementation task, crate/dependency creation,
-and framework adoption are **not approved**. See the separately authorized
+and framework adoption are **not approved** by the original 2026-12-24 record;
+execution was separately authorized on 2026-12-26 as an internal-only prototype
+without framework adoption. See the separately authorized
 [GUI spike task packet](beta-gui-spike-task.md). This document is a development
 plan, not a product specification, ADR, milestone acceptance record, or
 authorization to change shared contracts.
@@ -85,6 +96,12 @@ wait for M2 owner acceptance and separate authorization for the relevant work;
 Beta status cannot waive either gate or make that work M2/M3 evidence.
 
 ## 4. Current capability inventory
+
+> **Historical inventory note (updated 2026-12-26):** This section records the
+> pre-execution state as of 2026-12-24. The owner-authorized 2026-12-26 slice
+> added the internal GUI prototype described in
+> [`beta-gui-framework-spike-report.md`](beta-gui-framework-spike-report.md);
+> the table below is preserved as the historical baseline, not current status.
 
 This is an inventory of bounded components, not a declaration that the desktop
 application is Beta-ready.

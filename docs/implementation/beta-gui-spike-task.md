@@ -1,9 +1,13 @@
 # BETA-01 — GUI Crate and Framework Spike
 
 **Status:** Task packet prepared under owner authorization dated 2026-12-24.
-**Execution is not authorized.** The owner authorized preparing this bounded
-packet, not creating a workspace member, adding dependencies, or implementing
-the spike.
+**Execution authorized by the project owner on 2026-12-26** for the internal-only
+spike and the owner-authorized mock-backed editor/domain-persistence slice
+(supported Music Domain commands and native Project JSON v2 open/save).
+Execution results, provisional dependency pins, and remaining gates are in
+[`beta-gui-framework-spike-report.md`](beta-gui-framework-spike-report.md).
+Formal milestone status, ADR status, framework adoption, and Phase 0 exit are
+unchanged.
 
 ## 1. Task contract
 
@@ -13,8 +17,8 @@ the spike.
 | Accountable owner | `chipcomposer-gui` specialist. |
 | Reviewers | Rust Architect (crate/dependency boundary and ADR gate); QA & Verification (evidence and testability); project owner (scope, exact dependency/candidate authorization, and eventual framework decision). |
 | Skills | `chipcomposer-rust-architecture` for crate/dependency/decision-status review. No GUI-specific Skill is available; the GUI specialist profile owns UI implementation. If scope expands to domain integration, stop and prepare a revised task requiring `chipcomposer-music-domain` review. |
-| Authorization currently granted | Preparation of this task packet only. |
-| Authorization not granted | Workspace changes, crate creation, dependency/version selection, framework adoption, Phase 0 exit, M3 work, or external distribution. |
+| Authorization currently granted | Preparation of this task packet (2026-12-24) and, per explicit owner authorization dated 2026-12-26, internal-only execution of the bounded spike and the owner-authorized mock-backed editor/domain-persistence slice. See the report. |
+| Authorization not granted | Framework adoption/selection, irreversible dependency adoption, Phase 0 exit, M3 work, external distribution, audible playback, MIDI, musical export, New Project, or production driver/APU claims. |
 | Formal milestone status | M1 accepted/closed within its stated limits; M2 **BLOCKED**; ADR-006 provisional; Phase 0 **NOT EXITED**; no M3 start/extension. No spike result is milestone evidence. |
 
 The approved Beta boundary is an internal mock-backed tracker editor using
@@ -22,6 +26,19 @@ currently supported domain commands and native Project JSON v2 open/save, with
 no audible playback, MIDI, or musical export. “New Project” is deferred. This
 spike evaluates GUI feasibility only; a later BETA-02 editor implementation
 requires its own explicit task approval.
+
+> **Execution addendum (2026-12-26):** The owner's execution authorization
+> explicitly includes domain-command editing and native Project JSON v2
+> open/save in the internal mock-backed first slice. Those results are recorded
+> in the report as owner-authorized combined execution, not as BETA-01-only
+> spike evidence or as a new formal task-packet approval. Execution added the
+> GUI-local modules `src/editor.rs` and `src/workspace.rs` inside the new crate
+> for the authorized persistence/domain and workspace-layout work, and used the
+> available compatible 0.38.1/0.23.0 candidate tier because the 0.37/0.22
+> research tier was unavailable; exact tier approval remains an owner gate.
+> Deterministic fixture data is test-only in `tests/common/fixture.rs` (rather
+> than the proposed `src/spike_fixture.rs`) and is not exported by the
+> production library.
 
 ## 2. Scope for a future approved execution
 

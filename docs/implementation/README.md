@@ -7,9 +7,14 @@ The separate [Beta development track plan](beta-development-track.md) records
 the parallel-track boundaries, approved first-slice scope, and proposed
 follow-on work; it does not change formal milestone status or authorize
 implementation.
-The [BETA-01 GUI spike task packet](beta-gui-spike-task.md) is prepared for
-owner review; execution, crate creation, and dependency addition are not
-authorized.
+The [BETA-01 GUI spike task packet](beta-gui-spike-task.md) was executed under
+explicit owner authorization dated 2026-12-26 as an internal-only mock-backed
+tracker editor prototype using supported Music Domain commands and native
+Project JSON v2 open/save. Framework evaluation, tests, license findings, and
+remaining gates are in
+[beta-gui-framework-spike-report.md](beta-gui-framework-spike-report.md).
+Framework adoption, Phase 0 exit, ADR statuses, and M2/M3 status remain
+unchanged.
 
 ## Milestone status
 
@@ -25,6 +30,7 @@ authorized.
 | Phase 2B: Headless engine and CPAL adapter | **Complete for the declared prototype scope** (pre-gate) | [phase-2b-headless-engine-audio-output.md](phase-2b-headless-engine-audio-output.md) |
 | Milestone 2 remediation (2026-12-22) | **BLOCKED; 115 exact DMC mismatches remain visible and are owner-classified non-tracker-critical within the approved APU-side scope (comparator still fails); direct APU replay of unchanged v1 approved; source-only reference feasibility and bounded QA/Hardware Research reviews complete (TetaNES and RustyNES remain unvalidated options; no candidate selected); no existing Criterion 5 path; M2 not accepted; no M3** (callback baseline remains limited) | [owner decisions](milestone-2-owner-decisions.md); [reference feasibility study](milestone-2-independent-reference-feasibility.md); [remediation report](../review/milestone-2-remediation-report.md) |
 | Phase 3: Domain→engine compiler, macros, loops, checkpoint, mock/CPAL controllers, consumer workflow | **Pre-existing prototype integration; Mandatory Milestone 3 not accepted. No new M3 work is authorized before M2 owner acceptance.** | [phase-3-domain-engine-integration.md](phase-3-domain-engine-integration.md) |
+| Beta GUI prototype (BETA-01 + authorized first editor slice) | **Internal-only prototype executed 2026-12-26; framework not adopted, Phase 0 NOT EXITED, M2 BLOCKED/M1 closed unchanged; `cargo deny` license/advisory gate failed** | [beta-gui-framework-spike-report.md](beta-gui-framework-spike-report.md) |
 | Phase 1F: Owner-decision remediation (Strict Target static hardware, historical v1 golden, typed package errors, preset extensions, API/status reconciliation) | **Prior remediation record; later Milestone 1 closure and scoped Record A approval are recorded below** | [phase-1f-owner-decision-remediation.md](phase-1f-owner-decision-remediation.md) |
 | Milestone 1 closure: Project JSON v2 scope, exact inventory, package/store boundaries | **Record A APPROVED; Record B/Milestone 1 ACCEPTED within stated scope; Phase 0 NOT EXITED** | [closure packet](milestone-1-remediation/13-milestone-1-acceptance-preparation.md) |
 

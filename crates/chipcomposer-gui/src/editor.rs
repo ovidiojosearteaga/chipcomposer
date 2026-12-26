@@ -1,0 +1,495 @@
+//! Headless Beta editor state: native package persistence and domain transactions.
+//!
+//! This module owns no GUI state. It constructs a candidate concrete store and
+//! `DomainSession` on open, swaps them into active state only after both succeed,
+//! applies supported `DomainCommand` transactions, and saves through the same
+//! concrete store that holds the active package assets. It does not compile,
+//! render, or touch the audio engine.
+//!
+//! Load and save are synchronous on the calling (UI) thread in this internal
+//! prototype. `docs/16-api-contracts.md` expects file-backed persistence on a
+//! background job; that deviation is recorded as an unresolved prototype
+//! limitation in the Beta GUI report rather than treated as approved design.
+
+use std::collections::BTreeSet;
+use std::fmt;
+use std::path::{Path, PathBuf};
+
+use nes_domain::{
+    ChangeSet, Diagnostic, DomainCommand, DomainError, DomainSession, DriverLimits, DriverProfile,
+    DriverRef, EffectRegistry, FileProjectStore, HistoryError, LoadSource, LoadedProject,
+    MigrationReport, Project, ProjectLoadError, ProjectSaveError, ProjectSession, ProjectStore,
+    SaveReceipt, SaveTarget, StaticDriverProvider,
+};
+use nes_hardware::{Channel, Region};
+
+/// Clearly non-production driver identifier used only by the internal Beta editor.
+///
+/// No production driver profile is approved. This injected profile exists so the
+/// Composer-mode prototype can initialize sessions and report driver diagnostics
+/// without inferring capabilities from project data.
+pub const BETA_DRIVER_ID: &str = "chipcomposer-beta-provisional";
+/// Clearly non-production driver version used only by the internal Beta editor.
+pub const BETA_DRIVER_VERSION: &str = "0";
+
+/// Return the Beta-only injected driver reference.
+pub fn beta_driver_ref() -> DriverRef {
+    DriverRef {
+        id: BETA_DRIVER_ID.to_owned(),
+        version: BETA_DRIVER_VERSION.to_owned(),
+    }
+}
+
+/// Build the Beta-only provisional driver profile.
+///
+/// This is an internal prototype composition profile, not a production driver
+/// capability claim. It permits both regions, all five base channels, and the
+/// provisional built-in effects so the GUI can report diagnostics through the
+/// existing domain transaction layer.
+pub fn beta_driver_profile() -> DriverProfile {
+    let effects = EffectRegistry::with_provisional_builtins()
+        .specs()
+        .map(|spec| spec.id.clone())
+        .collect::<BTreeSet<_>>();
+    let regions = BTreeSet::from([Region::Ntsc, Region::Pal]);
+    let channels = Channel::ALL.into_iter().collect::<BTreeSet<_>>();
+    DriverProfile::new(
+        beta_driver_ref(),
+        1,
+        regions,
+        channels,
+        true,
+        None,
+        effects,
+        DriverLimits::new(256, 1024, 65_536, 1024, 1024),
+    )
+}
+
+/// Build the static provider injected into every Beta session.
+pub fn beta_driver_provider() -> StaticDriverProvider {
+    let mut provider = StaticDriverProvider::new();
+    provider.insert(beta_driver_profile());
+    provider
+}
+
+/// Severity of a non-domain UI status message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StatusKind {
+    /// Informational operation result.
+    Info,
+    /// Non-fatal UI warning.
+    Warning,
+    /// Failed operation or rejected edit.
+    Error,
+}
+
+/// Human-readable operation status displayed by the GUI.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StatusMessage {
+    /// Message severity.
+    pub kind: StatusKind,
+    /// Message text.
+    pub text: String,
+}
+
+impl StatusMessage {
+    /// Create an informational message.
+    pub fn info(text: impl Into<String>) -> Self {
+        Self {
+            kind: StatusKind::Info,
+            text: text.into(),
+        }
+    }
+
+    /// Create a warning message.
+    pub fn warning(text: impl Into<String>) -> Self {
+        Self {
+            kind: StatusKind::Warning,
+            text: text.into(),
+        }
+    }
+
+    /// Create an error message.
+    pub fn error(text: impl Into<String>) -> Self {
+        Self {
+            kind: StatusKind::Error,
+            text: text.into(),
+        }
+    }
+}
+
+/// Result of a successful open operation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpenOutcome {
+    /// Format migration report when a historical package was loaded and migrated.
+    pub migration: Option<MigrationReport>,
+    /// Count of non-blocking load warnings.
+    pub warning_count: usize,
+    /// Loaded/committed project revision.
+    pub revision: u64,
+}
+
+/// Result of a successful save operation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SaveOutcome {
+    /// Persistence receipt from the existing project store.
+    pub receipt: SaveReceipt,
+    /// Destination package path.
+    pub path: PathBuf,
+}
+
+/// Failures returned by [`EditorState`] operations.
+#[derive(Debug)]
+#[non_exhaustive]
+pub enum EditorError {
+    /// An operation needed an active project but none is open.
+    NoProject,
+    /// Native package load failed.
+    Load(ProjectLoadError),
+    /// Package load succeeded but session initialization rejected it.
+    SessionInit(DomainError),
+    /// Native package save failed.
+    Save(ProjectSaveError),
+    /// A domain command transaction failed.
+    Domain(DomainError),
+    /// Undo/redo failed.
+    History(HistoryError),
+}
+
+impl fmt::Display for EditorError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoProject => formatter.write_str("no project is open"),
+            Self::Load(error) => write!(formatter, "{error}"),
+            Self::SessionInit(error) => write!(formatter, "{error}"),
+            Self::Save(error) => write!(formatter, "{error}"),
+            Self::Domain(error) => write!(formatter, "{error}"),
+            Self::History(error) => write!(formatter, "{error}"),
+        }
+    }
+}
+
+impl std::error::Error for EditorError {}
+
+struct ActiveProject {
+    store: FileProjectStore,
+    session: DomainSession,
+    source_path: Option<PathBuf>,
+    saved_revision: u64,
+}
+
+/// Headless Beta editor state.
+///
+/// Open operations use a separate candidate store and candidate session. Only a
+/// fully successful load plus session initialization replaces active state. A
+/// failed open, session initialization, edit, history move, or save leaves the
+/// active project, revision/history, concrete asset store, and UI-facing state
+/// untouched apart from reporting the operation failure.
+pub struct EditorState {
+    drivers: StaticDriverProvider,
+    active: Option<ActiveProject>,
+    diagnostics: Vec<Diagnostic>,
+    status: StatusMessage,
+}
+
+impl Default for EditorState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl EditorState {
+    /// Create an empty editor with the Beta-only injected driver provider.
+    pub fn new() -> Self {
+        Self::with_driver_provider(beta_driver_provider())
+    }
+
+    /// Create an empty editor with an explicit injected driver provider.
+    pub fn with_driver_provider(drivers: StaticDriverProvider) -> Self {
+        Self {
+            drivers,
+            active: None,
+            diagnostics: Vec::new(),
+            status: StatusMessage::info("No project open"),
+        }
+    }
+
+    /// Load a native `.chipcomposer` package from a file path.
+    ///
+    /// Load uses a fresh concrete store and a fresh session. If either step
+    /// fails, both candidates are discarded and active state is unchanged.
+    pub fn open_path(&mut self, path: impl Into<PathBuf>) -> Result<OpenOutcome, EditorError> {
+        let path = path.into();
+        let mut candidate = FileProjectStore::new();
+        let loaded = match candidate.load(LoadSource::File(path.clone())) {
+            Ok(loaded) => loaded,
+            Err(error) => {
+                self.status = StatusMessage::error(format!("Open failed: {error}"));
+                return Err(EditorError::Load(error));
+            }
+        };
+        let LoadedProject {
+            project,
+            migration,
+            warnings,
+        } = loaded;
+        let session = match DomainSession::new(project, self.drivers.clone()) {
+            Ok(session) => session,
+            Err(error) => {
+                let details = diagnostics_for_domain_error(&error);
+                let detail_text = details
+                    .iter()
+                    .map(|diagnostic| format!("{}: {}", diagnostic.rule_id.0, diagnostic.message))
+                    .collect::<Vec<_>>()
+                    .join("; ");
+                let message = if detail_text.is_empty() {
+                    format!("Open failed: session initialization rejected the project: {error}")
+                } else {
+                    format!(
+                        "Open failed: session initialization rejected the project: {error} ({detail_text})"
+                    )
+                };
+                // Keep the active session's diagnostics; the rejected
+                // candidate's location must not be navigated against the
+                // still-active project. The initialization error is reported
+                // in the status message with its rule details.
+                self.status = StatusMessage::error(message);
+                return Err(EditorError::SessionInit(error));
+            }
+        };
+        let revision = session.revision();
+        let warning_count = warnings.len();
+        self.active = Some(ActiveProject {
+            store: candidate,
+            session,
+            source_path: Some(path.clone()),
+            saved_revision: revision,
+        });
+        self.diagnostics = warnings;
+        self.status = StatusMessage::info(match &migration {
+            Some(report) => format!(
+                "Opened {} (migrated format v{} -> v{}, revision {revision})",
+                path.display(),
+                report.from_version,
+                report.to_version
+            ),
+            None => format!("Opened {} (revision {revision})", path.display()),
+        });
+        Ok(OpenOutcome {
+            migration,
+            warning_count,
+            revision,
+        })
+    }
+
+    /// Save the active project to a native package path using the active store.
+    pub fn save_path(&mut self, path: impl Into<PathBuf>) -> Result<SaveOutcome, EditorError> {
+        let path = path.into();
+        let Some(active) = self.active.as_mut() else {
+            self.status = StatusMessage::error("Save failed: no project is open");
+            return Err(EditorError::NoProject);
+        };
+        let result = {
+            let ActiveProject {
+                store,
+                session,
+                source_path,
+                saved_revision,
+            } = active;
+            let revision = session.revision();
+            match store.save(session.project(), SaveTarget::File(path.clone())) {
+                Ok(receipt) => {
+                    *source_path = Some(path.clone());
+                    *saved_revision = revision;
+                    Ok(receipt)
+                }
+                Err(error) => Err(error),
+            }
+        };
+        match result {
+            Ok(receipt) => {
+                self.status = StatusMessage::info(format!(
+                    "Saved {} ({} bytes, revision {})",
+                    path.display(),
+                    receipt.bytes_written,
+                    self.revision().unwrap_or_default()
+                ));
+                Ok(SaveOutcome { receipt, path })
+            }
+            Err(error) => {
+                self.status = StatusMessage::error(format!("Save failed: {error}"));
+                Err(EditorError::Save(error))
+            }
+        }
+    }
+
+    /// Apply one supported domain command to the active session.
+    pub fn apply(&mut self, command: DomainCommand) -> Result<ChangeSet, EditorError> {
+        let Some(active) = self.active.as_mut() else {
+            self.status = StatusMessage::error("Edit rejected: no project is open");
+            return Err(EditorError::NoProject);
+        };
+        match active.session.apply(command) {
+            Ok(change) => {
+                self.diagnostics = change.diagnostics.clone();
+                self.status = StatusMessage::info(format!(
+                    "Committed revision {} ({} diagnostics)",
+                    change.after_revision,
+                    change.diagnostics.len()
+                ));
+                Ok(change)
+            }
+            Err(error) => {
+                self.diagnostics = diagnostics_for_domain_error(&error);
+                self.status = StatusMessage::error(format!("Edit rejected: {error}"));
+                Err(EditorError::Domain(error))
+            }
+        }
+    }
+
+    /// Undo one committed transaction.
+    pub fn undo(&mut self) -> Result<ChangeSet, EditorError> {
+        let Some(active) = self.active.as_mut() else {
+            self.status = StatusMessage::error("Undo failed: no project is open");
+            return Err(EditorError::NoProject);
+        };
+        match active.session.undo() {
+            Ok(change) => {
+                self.diagnostics = change.diagnostics.clone();
+                self.status =
+                    StatusMessage::info(format!("Undone; now revision {}", change.after_revision));
+                Ok(change)
+            }
+            Err(error) => {
+                self.diagnostics = diagnostics_for_history_error(&error);
+                self.status = StatusMessage::error(format!("Undo failed: {error}"));
+                Err(EditorError::History(error))
+            }
+        }
+    }
+
+    /// Redo one undone transaction.
+    pub fn redo(&mut self) -> Result<ChangeSet, EditorError> {
+        let Some(active) = self.active.as_mut() else {
+            self.status = StatusMessage::error("Redo failed: no project is open");
+            return Err(EditorError::NoProject);
+        };
+        match active.session.redo() {
+            Ok(change) => {
+                self.diagnostics = change.diagnostics.clone();
+                self.status =
+                    StatusMessage::info(format!("Redone; now revision {}", change.after_revision));
+                Ok(change)
+            }
+            Err(error) => {
+                self.diagnostics = diagnostics_for_history_error(&error);
+                self.status = StatusMessage::error(format!("Redo failed: {error}"));
+                Err(EditorError::History(error))
+            }
+        }
+    }
+
+    /// Report a GUI-local input error without changing project or history.
+    pub fn report_ui_error(&mut self, message: impl Into<String>) {
+        self.status = StatusMessage::error(message);
+    }
+
+    /// Report a GUI-local informational message without changing project or history.
+    pub fn report_ui_info(&mut self, message: impl Into<String>) {
+        self.status = StatusMessage::info(message);
+    }
+
+    /// Active canonical project, if one is open.
+    pub fn project(&self) -> Option<&Project> {
+        self.active
+            .as_ref()
+            .map(|active| ProjectSession::project(&active.session))
+    }
+
+    /// Active committed revision, if a project is open.
+    pub fn revision(&self) -> Option<u64> {
+        self.active
+            .as_ref()
+            .map(|active| ProjectSession::revision(&active.session))
+    }
+
+    /// Revision last saved or opened.
+    pub fn saved_revision(&self) -> Option<u64> {
+        self.active.as_ref().map(|active| active.saved_revision)
+    }
+
+    /// Whether the active project has committed changes since last open/save.
+    pub fn is_dirty(&self) -> bool {
+        self.active.as_ref().is_some_and(|active| {
+            ProjectSession::revision(&active.session) != active.saved_revision
+        })
+    }
+
+    /// Whether an undo entry exists.
+    pub fn can_undo(&self) -> bool {
+        self.active
+            .as_ref()
+            .is_some_and(|active| active.session.can_undo())
+    }
+
+    /// Whether a redo entry exists.
+    pub fn can_redo(&self) -> bool {
+        self.active
+            .as_ref()
+            .is_some_and(|active| active.session.can_redo())
+    }
+
+    /// Active project source/save path, if known.
+    pub fn source_path(&self) -> Option<&Path> {
+        self.active
+            .as_ref()
+            .and_then(|active| active.source_path.as_deref())
+    }
+
+    /// Latest load warnings or command-result diagnostics.
+    pub fn diagnostics(&self) -> &[Diagnostic] {
+        &self.diagnostics
+    }
+
+    /// Latest operation status.
+    pub fn status(&self) -> &StatusMessage {
+        &self.status
+    }
+
+    /// Read one asset byte slice from the active concrete store.
+    pub fn store_asset(&self, path: &str) -> Option<&[u8]> {
+        self.active
+            .as_ref()
+            .and_then(|active| active.store.asset(path))
+    }
+
+    /// Read all active asset paths and bytes for tests/inspection.
+    pub fn active_asset_snapshot(&self) -> Vec<(String, Vec<u8>)> {
+        let Some(active) = self.active.as_ref() else {
+            return Vec::new();
+        };
+        nes_domain::project_asset_paths(ProjectSession::project(&active.session))
+            .into_iter()
+            .map(|path| {
+                let bytes = active.store.asset(&path).map(<[u8]>::to_vec);
+                (path, bytes.unwrap_or_default())
+            })
+            .collect()
+    }
+}
+
+fn diagnostics_for_domain_error(error: &DomainError) -> Vec<Diagnostic> {
+    match error {
+        DomainError::Integrity { report } | DomainError::StrictTarget { report } => {
+            report.diagnostics.clone()
+        }
+        _ => Vec::new(),
+    }
+}
+
+fn diagnostics_for_history_error(error: &HistoryError) -> Vec<Diagnostic> {
+    match error {
+        HistoryError::Validation(domain) => diagnostics_for_domain_error(domain),
+        _ => Vec::new(),
+    }
+}

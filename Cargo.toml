@@ -5,6 +5,7 @@ members = [
     "crates/nes-apu",
     "crates/nes-engine",
     "crates/nes-audio-output",
+    "crates/chipcomposer-gui",
 ]
 resolver = "3"
 
@@ -30,6 +31,12 @@ nes-domain = { version = "0.1.0", path = "crates/nes-domain" }
 nes-engine = { version = "0.1.0", path = "crates/nes-engine" }
 cpal = "0.18.2"
 rtrb = "0.4.1"
+
+# BETA-01 GUI framework candidates (internal evaluation tier only).
+# These pins are provisional and do not select a framework or exit Phase 0.
+eframe = { version = "=0.38.1", default-features = false, features = ["accesskit", "default_fonts", "glow", "wayland", "x11"] }
+egui_dock = { version = "=0.23.0", features = ["serde"] }
+egui_kittest = "=0.38.1"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

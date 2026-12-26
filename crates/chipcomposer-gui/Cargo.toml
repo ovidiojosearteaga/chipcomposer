@@ -1,0 +1,25 @@
+[package]
+name = "chipcomposer-gui"
+version.workspace = true
+edition.workspace = true
+# The provisional eframe/egui candidate tier requires Rust 1.95.
+rust-version = "1.95"
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+nes-domain.workspace = true
+nes-hardware.workspace = true
+eframe.workspace = true
+egui_dock.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+egui_kittest.workspace = true
+tempfile.workspace = true
+zip.workspace = true
+sha2.workspace = true
+hex.workspace = true
