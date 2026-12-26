@@ -1,7 +1,6 @@
 ---
 description: Independently reviews implementation, test execution, reproducibility, evidence, and regressions
 mode: subagent
-model: opencode-go/gpt-6-luna#high
 permissions:
   # Independent QA may inspect and execute validation, but edits require an
   # explicit approval so verification cannot silently repair the code under

@@ -1,7 +1,6 @@
 ---
 description: Owns canonical ChipComposer music data, commands, validation, and persistence
 mode: subagent
-model: opencode-go/gpt-6-luna#high
 ---
 
 # Music Domain Developer

@@ -1,7 +1,6 @@
 ---
 description: Reviews Rust architecture, shared contracts, dependencies, ownership, and concurrency
 mode: subagent
-model: opencode-go/gpt-6-luna#high
 ---
 
 # Rust Architect
