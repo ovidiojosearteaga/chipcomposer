@@ -1,0 +1,102 @@
+=== QA env before hardware 2026-12-26T19:09:03-05:00 ===
+HEAD da1496386ea4bda546d2967a808435677fedefff5e3150071c1e952af8a4ab3d
+tracked_diff_sha256 5809b784e4aab78ba05e8ca311948a678e2c9209f16591525c8e5309f33ada2e
+820362da1665ef97c5cdd51320d9ff1691d319997900e320fa3fb028dde76cce  crates/nes-audio-output/src/controller.rs
+44ff42a0abd7c875d3b58b2b9ee2ae6775be4e93a7339479c6735831b550d08c  crates/nes-audio-output/src/lib.rs
+d327f92a9cec01117b913a601612bf268ea13d37fa45c2012850acef99d99338  crates/nes-audio-output/src/probe.rs
+6a402f678d14ed0776a7a02c18a1a61c35ad1eb33ad846c9dd57679947e00c8a  crates/nes-audio-output/src/test_alloc.rs
+a6056d7cd8b848f0957ce481f5a91a6b513c5e1c01bc7f3ef577eb2b28d446f5  crates/nes-audio-output/src/test_workloads.rs
+bc3f1fa356dae4d2004b89de49df027cd9f7bdbe3fcaa5d7f5190943a5799bb5  crates/nes-audio-output/src/controller_c4_tests.rs
+beb556c3b37003c3c6d88a509cc64aae3658f133bcf17a31f9b3221bc4c446b8  crates/nes-audio-output/tests/output.rs
+0e626a18902cc5eb21eba52202131e78cf4ff0841b7dc7948ca0f29a4e40b550  crates/nes-audio-output/tests/c4_seek.rs
+b16422b9d8e6a74a6daa5be07e31fc77309ec9e84aff8bc4f1d427247f869db7  crates/nes-audio-output/tests/c4_workloads.rs
+cf616f6aa6095cf8e21986ce34e5cec45878e29f54c5770d376354ca5e9b9261  crates/nes-audio-output/tests/hardware.rs
+21da0a99af8938fad88be4b9612255446d69eacc62c662c7ccb42ee9bd16ae5f  crates/nes-audio-output/tests/common/mod.rs
+1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78  crates/nes-audio-output/tests/fixtures/c4/stress_project.json
+fc42dc3695602e1401d44b4905bdd5867855262073c50c13236aef9b1cf5879c  crates/nes-engine/src/context.rs
+fe2d557bc1337e382b60c44be71fe624805467303c61af079a2d36b987f557dc  Cargo.lock
+rustc rustc 1.101.0 (4fe83d837 2026-12-22) (Arch Linux rust 1:1.101.0-1)
+cargo cargo 1.101.0 (6b5fa4792 2026-12-16) (Arch Linux rust 1:1.101.0-1)
+kernel 7.3.10-rt2-arch1-1-rt
+cpu model name	: AMD Ryzen 7 5700U with Radeon Graphics
+logical_cpus 16
+governor powersave
+loadavg 1.89 1.43 1.57 7/1367 224888
+--- audio processes ---
+    982 ovidio    TS      -  30 pipewire        /usr/bin/pipewire
+    983 ovidio    TS      -  30 wireplumber     /usr/bin/wireplumber
+   1023 ovidio    TS      -  30 pulseaudio      /usr/bin/pulseaudio --daemonize=no --log-target=journal
+   1402 ovidio    TS      -  19 jackd           /usr/bin/jackd -dalsa -dhw:Gen -r48000 -p512 -n2
+--- chrt jackd ---
+pid 1402's current scheduling policy: SCHED_OTHER
+pid 1402's current scheduling priority: 0
+pid 1402's current runtime parameter: 2800000
+--- chrt pulseaudio ---
+pid 1023's current scheduling policy: SCHED_OTHER
+pid 1023's current scheduling priority: 0
+pid 1023's current runtime parameter: 2800000
+--- cards ---
+ 0 [Gen            ]: USB-Audio - Scarlett Solo 4th Gen
+                      Focusrite Scarlett Solo 4th Gen at usb-0000:04:00.3-1, high speed
+ 1 [Generic        ]: HDA-Intel - HD-Audio Generic
+                      HD-Audio Generic at 0xfd4c8000 irq 80
+ 2 [Generic_1      ]: HDA-Intel - HD-Audio Generic
+                      HD-Audio Generic at 0xfd4c0000 irq 81
+ 3 [L88            ]: USB-Audio - Launchkey MK3 88
+                      Focusrite - Novation Launchkey MK3 88 at usb-0000:04:00.3-2, full speed
+--- pactl info ---
+Server String: /run/user/1000/pulse/native
+Library Protocol Version: 35
+Server Protocol Version: 35
+Is Local: yes
+Client Index: 295
+Tile Size: 65472
+User Name: ovidio
+Host Name: ovidiomusic
+Server Name: pulseaudio
+Server Version: 17.0-134-g77d25
+Default Sample Specification: s16le 2ch 44100Hz
+Default Channel Map: front-left,front-right
+Default Sink: jack_out
+Default Source: alsa_input.usb-Focusrite_Scarlett_Solo_4th_Gen_S158N0P594429F-00.HiFi__Mic1__source
+Cookie: 46d7:e885
+--- pactl sinks ---
+0	alsa_output.usb-Focusrite_Scarlett_Solo_4th_Gen_S158N0P594429F-00.HiFi__Line1__sink	module-alsa-card.c	s32le 2ch 48000Hz	SUSPENDED
+1	alsa_output.pci-0000_04_00.6.analog-stereo	module-alsa-card.c	s16le 2ch 44100Hz	SUSPENDED
+3	alsa_output.pci-0000_04_00.1.hdmi-stereo	module-alsa-card.c	s16le 2ch 44100Hz	SUSPENDED
+4	jack_out	module-jack-sink.c	float32le 2ch 48000Hz	SUSPENDED
+--- jack_lsp -c ---
+system:capture_1
+system:capture_2
+system:capture_3
+system:capture_4
+system:playback_1
+   PulseAudio JACK Sink:front-left
+system:playback_2
+   PulseAudio JACK Sink:front-right
+a2j:Midi Through [14] (capture): Midi Through Port-0
+a2j:Midi Through [14] (playback): Midi Through Port-0
+a2j:Launchkey MK3 88 [28] (capture): Launchkey MK3 88 LKMK3 MIDI In
+a2j:Launchkey MK3 88 [28] (playback): Launchkey MK3 88 LKMK3 MIDI In
+a2j:Launchkey MK3 88 [28] (capture): Launchkey MK3 88 LKMK3 DAW In
+a2j:Launchkey MK3 88 [28] (playback): Launchkey MK3 88 LKMK3 DAW In
+PulseAudio JACK Sink:front-left
+   system:playback_1
+PulseAudio JACK Sink:front-right
+   system:playback_2
+--- card0 hw_params ---
+access: MMAP_INTERLEAVED
+format: S32_LE
+subformat: STD
+channels: 2
+rate: 48000 (48000/1)
+period_size: 512
+buffer_size: 1024
+=== prebuild probe lib release ===
+    Finished `release` profile [optimized] target(s) in 0.09s
+  Executable unittests src/lib.rs (target/release/build/nes-audio-output/d6eb88bc15faa463/out/nes_audio_output-d6eb88bc15faa463)
+PREBUILD_PROBE_EXIT=0
+=== prebuild hardware test release ===
+    Finished `release` profile [optimized] target(s) in 0.08s
+  Executable tests/hardware.rs (target/release/build/nes-audio-output/164c02287f21712d/out/hardware-164c02287f21712d)
+PREBUILD_HARDWARE_EXIT=0

@@ -1,0 +1,7 @@
+QA run: 2026-12-26T19:08:28-05:00
+=== cargo clippy --workspace --all-targets --locked -- -D warnings ===
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.23s
+CLIPPY_EXIT=0
+=== cargo clippy -p nes-audio-output --all-targets --features callback-probe --locked -- -D warnings ===
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.09s
+CLIPPY_PROBE_EXIT=0

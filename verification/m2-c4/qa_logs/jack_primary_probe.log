@@ -1,0 +1,945 @@
+QA_RAW_LOG=jack_primary_probe
+STARTED_AT 2026-12-26T19:09:11-05:00
+EXACT_COMMAND: CHIPCOMPOSER_PROBE_DEVICES='JACK Audio Connection Kit' CHIPCOMPOSER_PROBE_WORKLOADS='strict,stress' CHIPCOMPOSER_PROBE_PATHS='controller,stream' CHIPCOMPOSER_PROBE_SAMPLE_RATE=48000 CHIPCOMPOSER_PROBE_BUFFER_FRAMES=512 CHIPCOMPOSER_PROBE_REPETITIONS=10 CHIPCOMPOSER_PROBE_DURATION_MS=10000 CHIPCOMPOSER_PROBE_WARMUP_MS=2000 cargo test --release --locked -p nes-audio-output --features callback-probe --lib -- --ignored --exact probe::tests::cpal_representative_workload_baseline --nocapture --test-threads=1
+LOADAVG_PRE 2.65 1.61 1.63 1/1364 224932
+=== LIVE TOPOLOGY (capture attempt at start via background subshell) ===
+    Finished `release` profile [optimized] target(s) in 0.09s
+     Running unittests src/lib.rs (target/release/build/nes-audio-output/d6eb88bc15faa463/out/nes_audio_output-d6eb88bc15faa463)
+
+running 1 test
+test probe::tests::cpal_representative_workload_baseline ... === ChipComposer CPAL representative workload baseline ===
+environment: os=linux arch=x86_64 logical_cpus=Some(16) build_profile=release debug_assertions=false package=0.1.0 rustc_version=Some("rustc 1.101.0 (4fe83d837 2026-12-22) (Arch Linux rust 1:1.101.0-1)")
+kernel=Some("7.3.10-rt2-arch1-1-rt")
+cpu_model=Some("AMD Ryzen 7 5700U with Radeon Graphics")
+governor_cpu0=Some("powersave") platform_profile=None
+loadavg_before=Some("2.65 1.61 1.63 4/1371 224943")
+observability_note: CPAL 0.18.2 reports only ALSA-plugin-boundary stream errors/Xrun; JACK/PulseAudio/ALSA internal underrun counters are not observable here; absence of CPAL errors is not proof of zero host underruns.
+probe_config: workloads=["strict", "stress"] paths=["CpalPlaybackController", "AudioStreamHandle"] devices=["JACK Audio Connection Kit"] repetitions=10 duration_ms=10000 warmup_ms=2000 sample_rate=Some(48000) buffer_frames=Some(512)
+instrumentation_overhead_ns_per_callback=2502.7
+workload strict: fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 operations=633 loop_range=Some((1193181, 2416193))
+workload stress: fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 operations=3141 loop_range=Some((0, 1909090))
+cpal_available_hosts: ["ALSA"]
+cpal_default_host: ALSA
+cpal_output_devices: count=45 names=["Discard all samples (playback) or generate zero samples (capture)", "Default Audio Device", "Default Audio Device", "Rate Converter Plugin Using Libav/FFmpeg Library", "Rate Converter Plugin Using Samplerate Library", "Rate Converter Plugin Using Speex Resampler", "JACK Audio Connection Kit", "Open Sound System", "PipeWire Sound Server", "PulseAudio Sound Server", "Plugin using Speex DSP (resample, agc, denoise, echo, dereverb)", "Plugin for channel upmix (4,6,8)", "Plugin for channel downmix (stereo) with a simple spacialization", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen", "HD-Audio Generic, VA2261 Series", "HD-Audio Generic", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic", "Default Audio Device", "Default Audio Device", "Launchkey MK3 88", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "HD-Audio Generic, VA2261 Series", "HD-Audio Generic, VA2261 Series", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic, ALC257 Analog"]
+proc_asound_cards="0 [Gen            ]: USB-Audio - Scarlett Solo 4th Gen | Focusrite Scarlett Solo 4th Gen at usb-0000:04:00.3-1, high speed | 1 [Generic        ]: HDA-Intel - HD-Audio Generic | HD-Audio Generic at 0xfd4c8000 irq 80 | 2 [Generic_1      ]: HDA-Intel - HD-Audio Generic | HD-Audio Generic at 0xfd4c0000 irq 81 | 3 [L88            ]: USB-Audio - Launchkey MK3 88 | Focusrite - Novation Launchkey MK3 88 at usb-0000:04:00.3-2, full speed"
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+device_configs: device="JACK Audio Connection Kit" default_sample_rate=48000 channels=2 sample_format=F32
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  supported_format_summary: format=F32 range_count=1 channels=2..=2 rates=48000..=48000
+device_configs: device="JACK Audio Connection Kit" supported_range_count=1
+
+--- workload=strict path=CpalPlaybackController repetition=1/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=189 elapsed_ms=2001 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=937 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=937 bucket_width_us=1.000 histogram_buckets=20001 min_us=135.913 mean_us=224.742 p95_upper=<= 281.000 us p99_upper=<= 296.000 us max_us=432.745 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=936 min_us=9494.900 mean_us=10671.712 p95_upper=<= 11350.000 us p99_upper=<= 11550.000 us max_us=12089.092 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.157 process_cpu_ms=Some(365.606754) process_cpu_load_pct_of_one_core=Some(3.656010200964013) callback_tid=Some(224953) callback_thread_cpu_ms=Some(276.971455) callback_thread_load_pct_of_one_core=Some(2.769671111863117) callback_thread_cpu_us_per_callback=Some(295.5938687299893)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3608181) position_after=Some(21496363) position_delta=Some(17888182) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(10666667)
+
+--- workload=strict path=CpalPlaybackController repetition=2/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=190 elapsed_ms=2006 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=937 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=937 bucket_width_us=1.000 histogram_buckets=20001 min_us=136.535 mean_us=233.660 p95_upper=<= 284.000 us p99_upper=<= 302.000 us max_us=421.974 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=936 min_us=9494.753 mean_us=10672.065 p95_upper=<= 11350.000 us p99_upper=<= 11500.000 us max_us=11618.275 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.156 process_cpu_ms=Some(363.071107) process_cpu_load_pct_of_one_core=Some(3.6306544405042986) callback_tid=Some(224973) callback_thread_cpu_ms=Some(295.697819) callback_thread_load_pct_of_one_core=Some(2.956932068956361) callback_thread_cpu_us_per_callback=Some(315.5793159018143)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3627272) position_after=Some(21515454) position_delta=Some(17888182) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(10666667)
+
+--- workload=strict path=CpalPlaybackController repetition=3/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=190 elapsed_ms=2007 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=937 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=937 bucket_width_us=1.000 histogram_buckets=20001 min_us=90.835 mean_us=225.667 p95_upper=<= 289.000 us p99_upper=<= 319.000 us max_us=649.254 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=936 min_us=9449.080 mean_us=10671.498 p95_upper=<= 11300.000 us p99_upper=<= 11450.000 us max_us=11774.790 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.143 process_cpu_ms=Some(349.93008) process_cpu_load_pct_of_one_core=Some(3.4992508754879093) callback_tid=Some(224987) callback_thread_cpu_ms=Some(269.59446) callback_thread_load_pct_of_one_core=Some(2.6959061369679627) callback_thread_cpu_us_per_callback=Some(287.7208751334045)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3627272) position_after=Some(21515454) position_delta=Some(17888182) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(10666667)
+
+--- workload=strict path=CpalPlaybackController repetition=4/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=189 elapsed_ms=2002 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=938 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=938 bucket_width_us=1.000 histogram_buckets=20001 min_us=134.571 mean_us=231.257 p95_upper=<= 283.000 us p99_upper=<= 304.000 us max_us=600.890 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=937 min_us=9380.322 mean_us=10670.696 p95_upper=<= 11350.000 us p99_upper=<= 11550.000 us max_us=11798.539 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.332 process_cpu_ms=Some(371.70992) process_cpu_load_pct_of_one_core=Some(3.7169757748458156) callback_tid=Some(225000) callback_thread_cpu_ms=Some(284.383601) callback_thread_load_pct_of_one_core=Some(2.8437415812858) callback_thread_cpu_us_per_callback=Some(303.1808113006396)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3608181) position_after=Some(21515454) position_delta=Some(17907273) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(10666667)
+
+--- workload=strict path=CpalPlaybackController repetition=5/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=189 elapsed_ms=2000 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=937 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=937 bucket_width_us=1.000 histogram_buckets=20001 min_us=92.857 mean_us=223.058 p95_upper=<= 288.000 us p99_upper=<= 317.000 us max_us=537.016 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=936 min_us=9356.781 mean_us=10670.882 p95_upper=<= 11400.000 us p99_upper=<= 11550.000 us max_us=11723.319 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.165 process_cpu_ms=Some(348.230808) process_cpu_load_pct_of_one_core=Some(3.4822504787019315) callback_tid=Some(225007) callback_thread_cpu_ms=Some(267.804041) callback_thread_load_pct_of_one_core=Some(2.67799611219511) callback_thread_cpu_us_per_callback=Some(285.810075773746)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3608181) position_after=Some(21496363) position_delta=Some(17888182) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(10666667)
+
+--- workload=strict path=CpalPlaybackController repetition=6/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=190 elapsed_ms=2004 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=937 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=937 bucket_width_us=1.000 histogram_buckets=20001 min_us=137.360 mean_us=239.595 p95_upper=<= 285.000 us p99_upper=<= 300.000 us max_us=437.652 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=936 min_us=9375.729 mean_us=10670.979 p95_upper=<= 11350.000 us p99_upper=<= 11550.000 us max_us=11709.286 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.359 process_cpu_ms=Some(377.149337) process_cpu_load_pct_of_one_core=Some(3.771357963917935) callback_tid=Some(225032) callback_thread_cpu_ms=Some(303.185175) callback_thread_load_pct_of_one_core=Some(3.031742898909306) callback_thread_cpu_us_per_callback=Some(323.570090715048)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3627272) position_after=Some(21515454) position_delta=Some(17888182) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(10666667)
+
+--- workload=strict path=CpalPlaybackController repetition=7/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=190 elapsed_ms=2005 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=937 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=937 bucket_width_us=1.000 histogram_buckets=20001 min_us=135.260 mean_us=222.694 p95_upper=<= 280.000 us p99_upper=<= 290.000 us max_us=504.995 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=936 min_us=9268.043 mean_us=10670.333 p95_upper=<= 11350.000 us p99_upper=<= 11500.000 us max_us=11567.873 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.343 process_cpu_ms=Some(367.490639) process_cpu_load_pct_of_one_core=Some(3.6747804049310315) callback_tid=Some(225044) callback_thread_cpu_ms=Some(276.534721) callback_thread_load_pct_of_one_core=Some(2.765252406916057) callback_thread_cpu_us_per_callback=Some(295.1277705442903)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3627272) position_after=Some(21515454) position_delta=Some(17888182) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(10666667)
+
+--- workload=strict path=CpalPlaybackController repetition=8/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=190 elapsed_ms=2009 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=937 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=937 bucket_width_us=1.000 histogram_buckets=20001 min_us=130.578 mean_us=231.410 p95_upper=<= 297.000 us p99_upper=<= 329.000 us max_us=518.673 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=936 min_us=9378.323 mean_us=10670.220 p95_upper=<= 11350.000 us p99_upper=<= 11500.000 us max_us=11688.268 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.350 process_cpu_ms=Some(350.961903) process_cpu_load_pct_of_one_core=Some(3.509496296246477) callback_tid=Some(225065) callback_thread_cpu_ms=Some(273.124811) callback_thread_load_pct_of_one_core=Some(2.731152596404514) callback_thread_cpu_us_per_callback=Some(291.4885923159018)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3627272) position_after=Some(21515454) position_delta=Some(17888182) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(10666667)
+
+--- workload=strict path=CpalPlaybackController repetition=9/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=190 elapsed_ms=2003 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=937 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=937 bucket_width_us=1.000 histogram_buckets=20001 min_us=136.723 mean_us=235.075 p95_upper=<= 283.000 us p99_upper=<= 299.000 us max_us=316.060 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=936 min_us=9382.540 mean_us=10669.882 p95_upper=<= 11350.000 us p99_upper=<= 11500.000 us max_us=11596.641 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.363 process_cpu_ms=Some(385.354176) process_cpu_load_pct_of_one_core=Some(3.853401851841584) callback_tid=Some(225075) callback_thread_cpu_ms=Some(292.494457) callback_thread_load_pct_of_one_core=Some(2.9248383758457015) callback_thread_cpu_us_per_callback=Some(312.16057310565634)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3627272) position_after=Some(21515454) position_delta=Some(17888182) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(10666667)
+
+--- workload=strict path=CpalPlaybackController repetition=10/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=190 elapsed_ms=2005 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=937 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=937 bucket_width_us=1.000 histogram_buckets=20001 min_us=93.756 mean_us=229.527 p95_upper=<= 293.000 us p99_upper=<= 333.000 us max_us=865.871 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=936 min_us=9474.453 mean_us=10669.784 p95_upper=<= 11350.000 us p99_upper=<= 11500.000 us max_us=11683.461 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.103 process_cpu_ms=Some(351.262288) process_cpu_load_pct_of_one_core=Some(3.5125866406436286) callback_tid=Some(225081) callback_thread_cpu_ms=Some(269.390674) callback_thread_load_pct_of_one_core=Some(2.693878947250901) callback_thread_cpu_us_per_callback=Some(287.50338740661687)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3627272) position_after=Some(21515454) position_delta=Some(17888182) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(10666667)
+
+--- aggregate workload=strict path=CpalPlaybackController device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) repetitions=10 ---
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=9371 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=9371 bucket_width_us=1.000 histogram_buckets=20001 min_us=90.835 mean_us=229.669 p95_upper=<= 285.000 us p99_upper=<= 310.000 us max_us=865.871 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=9361 min_us=9268.043 mean_us=10670.805 p95_upper=<= 11350.000 us p99_upper=<= 11500.000 us max_us=12089.092 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=100002.471 process_cpu_ms=Some(3630.767012) process_cpu_load_pct_of_one_core=Some(3.630677305370366) callback_tid_first_repetition_representative=Some(224953) callback_thread_cpu_ms=Some(2809.181214) callback_thread_load_pct_of_one_core=Some(2.8091118065778478) callback_thread_cpu_us_per_callback=Some(299.7738996905346)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  aggregate_stream_checks: last_repetition_cumulative_xrun_count=0 last_repetition_cumulative_callback_error_count=0 warmup_cpal_errors_total_sum=0 armed_xrun_delta_sum=0 armed_callback_error_delta_sum=0 callback_tid_scope=first_repetition_representative_only
+
+--- workload=strict path=AudioStreamHandle repetition=1/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=190 elapsed_ms=2005 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=937 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=937 bucket_width_us=1.000 histogram_buckets=20001 min_us=91.519 mean_us=225.147 p95_upper=<= 282.000 us p99_upper=<= 296.000 us max_us=323.596 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=936 min_us=9343.688 mean_us=10670.052 p95_upper=<= 11350.000 us p99_upper=<= 11500.000 us max_us=11641.413 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.137 process_cpu_ms=Some(368.889105) process_cpu_load_pct_of_one_core=Some(3.68884066744528) callback_tid=Some(225123) callback_thread_cpu_ms=Some(279.223558) callback_thread_load_pct_of_one_core=Some(2.7921974438880914) callback_thread_cpu_us_per_callback=Some(297.997393810032)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(10666667)
+
+--- workload=strict path=AudioStreamHandle repetition=2/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=190 elapsed_ms=2003 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=937 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=937 bucket_width_us=1.000 histogram_buckets=20001 min_us=89.910 mean_us=211.388 p95_upper=<= 287.000 us p99_upper=<= 342.000 us max_us=870.531 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=936 min_us=9226.989 mean_us=10669.262 p95_upper=<= 11300.000 us p99_upper=<= 11500.000 us max_us=11842.484 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.161 process_cpu_ms=Some(336.388847) process_cpu_load_pct_of_one_core=Some(3.363834304530878) callback_tid=Some(225130) callback_thread_cpu_ms=Some(257.276366) callback_thread_load_pct_of_one_core=Some(2.5727222332547837) callback_thread_cpu_us_per_callback=Some(274.57456350053366)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(10666667)
+
+--- workload=strict path=AudioStreamHandle repetition=3/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=189 elapsed_ms=2001 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=938 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=938 bucket_width_us=1.000 histogram_buckets=20001 min_us=90.608 mean_us=202.880 p95_upper=<= 290.000 us p99_upper=<= 350.000 us max_us=896.994 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=937 min_us=9394.331 mean_us=10668.389 p95_upper=<= 11250.000 us p99_upper=<= 11450.000 us max_us=11635.812 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.126 process_cpu_ms=Some(311.574236) process_cpu_load_pct_of_one_core=Some(3.1157031008946476) callback_tid=Some(225228) callback_thread_cpu_ms=Some(238.402505) callback_thread_load_pct_of_one_core=Some(2.383995010709267) callback_thread_cpu_us_per_callback=Some(254.16045309168445)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(10666667)
+
+--- workload=strict path=AudioStreamHandle repetition=4/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=190 elapsed_ms=2007 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=937 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=937 bucket_width_us=1.000 histogram_buckets=20001 min_us=92.143 mean_us=201.379 p95_upper=<= 296.000 us p99_upper=<= 358.000 us max_us=648.425 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=936 min_us=9196.188 mean_us=10669.172 p95_upper=<= 11250.000 us p99_upper=<= 11550.000 us max_us=11816.025 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.174 process_cpu_ms=Some(319.456736) process_cpu_load_pct_of_one_core=Some(3.1945118700510124) callback_tid=Some(225375) callback_thread_cpu_ms=Some(241.42258) callback_thread_load_pct_of_one_core=Some(2.4141838646605973) callback_thread_cpu_us_per_callback=Some(257.6548345784418)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(10666667)
+
+--- workload=strict path=AudioStreamHandle repetition=5/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=190 elapsed_ms=2007 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=937 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=937 bucket_width_us=1.000 histogram_buckets=20001 min_us=90.605 mean_us=204.987 p95_upper=<= 287.000 us p99_upper=<= 385.000 us max_us=543.284 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=936 min_us=9211.255 mean_us=10669.153 p95_upper=<= 11300.000 us p99_upper=<= 11500.000 us max_us=11860.895 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.185 process_cpu_ms=Some(332.176669) process_cpu_load_pct_of_one_core=Some(3.3217052497466777) callback_tid=Some(225439) callback_thread_cpu_ms=Some(249.550804) callback_thread_load_pct_of_one_core=Some(2.4954618824397454) callback_thread_cpu_us_per_callback=Some(266.3295667022412)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(10666667)
+
+--- workload=strict path=AudioStreamHandle repetition=6/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=189 elapsed_ms=2001 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=937 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=937 bucket_width_us=1.000 histogram_buckets=20001 min_us=92.072 mean_us=239.141 p95_upper=<= 309.000 us p99_upper=<= 332.000 us max_us=369.755 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=936 min_us=9468.239 mean_us=10668.788 p95_upper=<= 11350.000 us p99_upper=<= 11500.000 us max_us=11647.751 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.141 process_cpu_ms=Some(368.453276) process_cpu_load_pct_of_one_core=Some(3.68448090608952) callback_tid=Some(225455) callback_thread_cpu_ms=Some(284.772134) callback_thread_load_pct_of_one_core=Some(2.8476812628729786) callback_thread_cpu_us_per_callback=Some(303.91903308431165)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(10666667)
+
+--- workload=strict path=AudioStreamHandle repetition=7/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=190 elapsed_ms=2009 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=938 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=938 bucket_width_us=1.000 histogram_buckets=20001 min_us=108.837 mean_us=229.371 p95_upper=<= 283.000 us p99_upper=<= 304.000 us max_us=859.654 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=937 min_us=9477.534 mean_us=10669.380 p95_upper=<= 11350.000 us p99_upper=<= 11500.000 us max_us=11676.779 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.336 process_cpu_ms=Some(365.223913) process_cpu_load_pct_of_one_core=Some(3.652116561681285) callback_tid=Some(225468) callback_thread_cpu_ms=Some(280.319768) callback_thread_load_pct_of_one_core=Some(2.8031036053202123) callback_thread_cpu_us_per_callback=Some(298.84836673773987)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(10666667)
+
+--- workload=strict path=AudioStreamHandle repetition=8/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=190 elapsed_ms=2003 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=937 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=937 bucket_width_us=1.000 histogram_buckets=20001 min_us=95.423 mean_us=225.477 p95_upper=<= 285.000 us p99_upper=<= 311.000 us max_us=372.262 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=936 min_us=9353.950 mean_us=10668.844 p95_upper=<= 11350.000 us p99_upper=<= 11500.000 us max_us=11679.951 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.146 process_cpu_ms=Some(352.663403) process_cpu_load_pct_of_one_core=Some(3.5265825112140683) callback_tid=Some(225490) callback_thread_cpu_ms=Some(268.036836) callback_thread_load_pct_of_one_core=Some(2.6803292038747593) callback_thread_cpu_us_per_callback=Some(286.058522945571)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(10666667)
+
+--- workload=strict path=AudioStreamHandle repetition=9/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=189 elapsed_ms=2001 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=938 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=938 bucket_width_us=1.000 histogram_buckets=20001 min_us=92.978 mean_us=226.313 p95_upper=<= 284.000 us p99_upper=<= 313.000 us max_us=412.427 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=937 min_us=9373.495 mean_us=10668.244 p95_upper=<= 11400.000 us p99_upper=<= 11550.000 us max_us=11709.883 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.174 process_cpu_ms=Some(359.474235) process_cpu_load_pct_of_one_core=Some(3.594679792147045) callback_tid=Some(225498) callback_thread_cpu_ms=Some(280.525679) callback_thread_load_pct_of_one_core=Some(2.805207971246197) callback_thread_cpu_us_per_callback=Some(299.0678880597015)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(10666667)
+
+--- workload=strict path=AudioStreamHandle repetition=10/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=190 elapsed_ms=2003 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=937 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=937 bucket_width_us=1.000 histogram_buckets=20001 min_us=90.183 mean_us=221.936 p95_upper=<= 283.000 us p99_upper=<= 326.000 us max_us=475.297 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=936 min_us=9421.578 mean_us=10669.082 p95_upper=<= 11350.000 us p99_upper=<= 11600.000 us max_us=11660.610 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.192 process_cpu_ms=Some(356.357398) process_cpu_load_pct_of_one_core=Some(3.5635054986894295) callback_tid=Some(225513) callback_thread_cpu_ms=Some(272.802377) callback_thread_load_pct_of_one_core=Some(2.727971345483465) callback_thread_cpu_us_per_callback=Some(291.14447918890073)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(10666667)
+
+--- aggregate workload=strict path=AudioStreamHandle device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) repetitions=10 ---
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=9373 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=9373 bucket_width_us=1.000 histogram_buckets=20001 min_us=89.910 mean_us=218.802 p95_upper=<= 288.000 us p99_upper=<= 331.000 us max_us=896.994 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=9363 min_us=9196.188 mean_us=10669.036 p95_upper=<= 11350.000 us p99_upper=<= 11500.000 us max_us=11860.895 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=100001.771 process_cpu_ms=Some(3470.657818) process_cpu_load_pct_of_one_core=Some(3.4705963567579405) callback_tid_first_repetition_representative=Some(225123) callback_thread_cpu_ms=Some(2652.332607) callback_thread_load_pct_of_one_core=Some(2.6522856373288515) callback_thread_cpu_us_per_callback=Some(282.9758462605356)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  aggregate_stream_checks: last_repetition_cumulative_xrun_count=0 last_repetition_cumulative_callback_error_count=0 warmup_cpal_errors_total_sum=0 armed_xrun_delta_sum=0 armed_callback_error_delta_sum=0 callback_tid_scope=first_repetition_representative_only
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+device_configs: device="JACK Audio Connection Kit" default_sample_rate=48000 channels=2 sample_format=F32
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  supported_format_summary: format=F32 range_count=1 channels=2..=2 rates=48000..=48000
+device_configs: device="JACK Audio Connection Kit" supported_range_count=1
+
+--- workload=stress path=CpalPlaybackController repetition=1/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=190 elapsed_ms=2006 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=937 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=937 bucket_width_us=1.000 histogram_buckets=20001 min_us=148.022 mean_us=290.369 p95_upper=<= 348.000 us p99_upper=<= 373.000 us max_us=494.712 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=936 min_us=9428.946 mean_us=10668.667 p95_upper=<= 11350.000 us p99_upper=<= 11550.000 us max_us=11667.355 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.177 process_cpu_ms=Some(410.825812) process_cpu_load_pct_of_one_core=Some(4.108185368145316) callback_tid=Some(225531) callback_thread_cpu_ms=Some(332.082158) callback_thread_load_pct_of_one_core=Some(3.32076277261206) callback_thread_cpu_us_per_callback=Some(354.40998719316974)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3627272) position_after=Some(21515454) position_delta=Some(17888182) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(10666667)
+
+--- workload=stress path=CpalPlaybackController repetition=2/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=189 elapsed_ms=2001 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=938 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=938 bucket_width_us=1.000 histogram_buckets=20001 min_us=109.951 mean_us=278.258 p95_upper=<= 342.000 us p99_upper=<= 363.000 us max_us=427.019 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=937 min_us=9429.385 mean_us=10668.218 p95_upper=<= 11400.000 us p99_upper=<= 11550.000 us max_us=11668.605 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.343 process_cpu_ms=Some(410.806459) process_cpu_load_pct_of_one_core=Some(4.107923874710841) callback_tid=Some(225550) callback_thread_cpu_ms=Some(326.473715) callback_thread_load_pct_of_one_core=Some(3.2646253215654597) callback_thread_cpu_us_per_callback=Some(348.0530010660981)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3608181) position_after=Some(21515454) position_delta=Some(17907273) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(10666667)
+
+--- workload=stress path=CpalPlaybackController repetition=3/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=190 elapsed_ms=2003 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=937 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=937 bucket_width_us=1.000 histogram_buckets=20001 min_us=115.398 mean_us=277.011 p95_upper=<= 345.000 us p99_upper=<= 366.000 us max_us=456.428 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=936 min_us=9324.056 mean_us=10668.625 p95_upper=<= 11350.000 us p99_upper=<= 11450.000 us max_us=11632.586 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.391 process_cpu_ms=Some(395.912748) process_cpu_load_pct_of_one_core=Some(3.9589727558226544) callback_tid=Some(225571) callback_thread_cpu_ms=Some(315.836003) callback_thread_load_pct_of_one_core=Some(3.158236600113018) callback_thread_cpu_us_per_callback=Some(337.07150800426894)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3627272) position_after=Some(21515454) position_delta=Some(17888182) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(10666667)
+
+--- workload=stress path=CpalPlaybackController repetition=4/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=190 elapsed_ms=2008 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=937 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=937 bucket_width_us=1.000 histogram_buckets=20001 min_us=110.369 mean_us=277.365 p95_upper=<= 341.000 us p99_upper=<= 377.000 us max_us=400.263 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=936 min_us=9287.616 mean_us=10668.969 p95_upper=<= 11350.000 us p99_upper=<= 11550.000 us max_us=11788.451 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.283 process_cpu_ms=Some(398.186759) process_cpu_load_pct_of_one_core=Some(3.9817550584348895) callback_tid=Some(225578) callback_thread_cpu_ms=Some(322.364103) callback_thread_load_pct_of_one_core=Some(3.2235499266766823) callback_thread_cpu_us_per_callback=Some(344.038530416222)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3627272) position_after=Some(21515454) position_delta=Some(17888182) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(10666667)
+
+--- workload=stress path=CpalPlaybackController repetition=5/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=190 elapsed_ms=2007 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=937 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=937 bucket_width_us=1.000 histogram_buckets=20001 min_us=113.862 mean_us=282.755 p95_upper=<= 341.000 us p99_upper=<= 361.000 us max_us=662.211 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=936 min_us=9310.286 mean_us=10668.415 p95_upper=<= 11400.000 us p99_upper=<= 11500.000 us max_us=11689.707 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.407 process_cpu_ms=Some(422.195751) process_cpu_load_pct_of_one_core=Some(4.221785543587274) callback_tid=Some(225600) callback_thread_cpu_ms=Some(336.418958) callback_thread_load_pct_of_one_core=Some(3.364052551711006) callback_thread_cpu_us_per_callback=Some(359.0383756670224)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3627272) position_after=Some(21515454) position_delta=Some(17888182) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(10666667)
+
+--- workload=stress path=CpalPlaybackController repetition=6/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=190 elapsed_ms=2009 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=938 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=938 bucket_width_us=1.000 histogram_buckets=20001 min_us=110.368 mean_us=272.351 p95_upper=<= 346.000 us p99_upper=<= 388.000 us max_us=608.142 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=937 min_us=9420.757 mean_us=10668.837 p95_upper=<= 11350.000 us p99_upper=<= 11500.000 us max_us=11707.212 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.160 process_cpu_ms=Some(392.428569) process_cpu_load_pct_of_one_core=Some(3.924223050766819) callback_tid=Some(225609) callback_thread_cpu_ms=Some(318.112262) callback_thread_load_pct_of_one_core=Some(3.181071843095026) callback_thread_cpu_us_per_callback=Some(339.1388720682303)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3627272) position_after=Some(21534545) position_delta=Some(17907273) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(10666667)
+
+--- workload=stress path=CpalPlaybackController repetition=7/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=190 elapsed_ms=2002 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=937 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=937 bucket_width_us=1.000 histogram_buckets=20001 min_us=111.206 mean_us=281.862 p95_upper=<= 340.000 us p99_upper=<= 362.000 us max_us=477.934 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=936 min_us=9339.076 mean_us=10668.454 p95_upper=<= 11350.000 us p99_upper=<= 11500.000 us max_us=11777.298 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.189 process_cpu_ms=Some(413.368119) process_cpu_load_pct_of_one_core=Some(4.133603018193242) callback_tid=Some(225633) callback_thread_cpu_ms=Some(335.658762) callback_thread_load_pct_of_one_core=Some(3.35652414376496) callback_thread_cpu_us_per_callback=Some(358.2270672358591)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3627272) position_after=Some(21515454) position_delta=Some(17888182) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(10666667)
+
+--- workload=stress path=CpalPlaybackController repetition=8/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=190 elapsed_ms=2009 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=938 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=938 bucket_width_us=1.000 histogram_buckets=20001 min_us=123.081 mean_us=262.600 p95_upper=<= 338.000 us p99_upper=<= 355.000 us max_us=433.507 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=937 min_us=9498.451 mean_us=10668.778 p95_upper=<= 11350.000 us p99_upper=<= 11450.000 us max_us=11582.995 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.119 process_cpu_ms=Some(396.876119) process_cpu_load_pct_of_one_core=Some(3.9687139444448483) callback_tid=Some(225648) callback_thread_cpu_ms=Some(306.275555) callback_thread_load_pct_of_one_core=Some(3.062719089860595) callback_thread_cpu_us_per_callback=Some(326.5197814498934)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3627272) position_after=Some(21534545) position_delta=Some(17907273) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(10666667)
+
+--- workload=stress path=CpalPlaybackController repetition=9/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=189 elapsed_ms=2000 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=938 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=938 bucket_width_us=1.000 histogram_buckets=20001 min_us=108.131 mean_us=277.544 p95_upper=<= 342.000 us p99_upper=<= 374.000 us max_us=523.615 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=937 min_us=9511.846 mean_us=10667.462 p95_upper=<= 11350.000 us p99_upper=<= 11550.000 us max_us=11796.170 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.137 process_cpu_ms=Some(402.241601) process_cpu_load_pct_of_one_core=Some(4.022360987721813) callback_tid=Some(225655) callback_thread_cpu_ms=Some(335.640851) callback_thread_load_pct_of_one_core=Some(3.356362597980386) callback_thread_cpu_us_per_callback=Some(357.8260671641791)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3608181) position_after=Some(21515454) position_delta=Some(17907273) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(10666667)
+
+--- workload=stress path=CpalPlaybackController repetition=10/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=189 elapsed_ms=2001 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=937 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=937 bucket_width_us=1.000 histogram_buckets=20001 min_us=119.867 mean_us=279.367 p95_upper=<= 346.000 us p99_upper=<= 368.000 us max_us=411.222 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=936 min_us=8732.471 mean_us=10668.729 p95_upper=<= 11350.000 us p99_upper=<= 11600.000 us max_us=12213.849 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.398 process_cpu_ms=Some(397.229824) process_cpu_load_pct_of_one_core=Some(3.972140033237402) callback_tid=Some(225676) callback_thread_cpu_ms=Some(319.256493) callback_thread_load_pct_of_one_core=Some(3.1924377780764934) callback_thread_cpu_us_per_callback=Some(340.72197758804697)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3608181) position_after=Some(21515454) position_delta=Some(17907273) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(10666667)
+
+--- aggregate workload=stress path=CpalPlaybackController device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) repetitions=10 ---
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=9374 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=9374 bucket_width_us=1.000 histogram_buckets=20001 min_us=108.131 mean_us=277.946 p95_upper=<= 343.000 us p99_upper=<= 369.000 us max_us=662.211 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=9364 min_us=8732.471 mean_us=10668.515 p95_upper=<= 11350.000 us p99_upper=<= 11500.000 us max_us=12213.849 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=100002.603 process_cpu_ms=Some(4040.071761) process_cpu_load_pct_of_one_core=Some(4.0399665899233534) callback_tid_first_repetition_representative=Some(225531) callback_thread_cpu_ms=Some(3248.11886) callback_thread_load_pct_of_one_core=Some(3.248034305027269) callback_thread_cpu_us_per_callback=Some(346.502972050352)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  aggregate_stream_checks: last_repetition_cumulative_xrun_count=0 last_repetition_cumulative_callback_error_count=0 warmup_cpal_errors_total_sum=0 armed_xrun_delta_sum=0 armed_callback_error_delta_sum=0 callback_tid_scope=first_repetition_representative_only
+
+--- workload=stress path=AudioStreamHandle repetition=1/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=189 elapsed_ms=2002 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=938 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=938 bucket_width_us=1.000 histogram_buckets=20001 min_us=109.389 mean_us=271.849 p95_upper=<= 338.000 us p99_upper=<= 368.000 us max_us=445.798 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=937 min_us=9448.923 mean_us=10667.857 p95_upper=<= 11350.000 us p99_upper=<= 11500.000 us max_us=11627.902 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.139 process_cpu_ms=Some(409.029781) process_cpu_load_pct_of_one_core=Some(4.09024103213716) callback_tid=Some(225682) callback_thread_cpu_ms=Some(323.159572) callback_thread_load_pct_of_one_core=Some(3.231550861873021) callback_thread_cpu_us_per_callback=Some(344.51979957356076)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(10666667)
+
+--- workload=stress path=AudioStreamHandle repetition=2/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=189 elapsed_ms=2001 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=937 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=937 bucket_width_us=1.000 histogram_buckets=20001 min_us=108.690 mean_us=272.376 p95_upper=<= 340.000 us p99_upper=<= 354.000 us max_us=432.315 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=936 min_us=9103.845 mean_us=10668.097 p95_upper=<= 11350.000 us p99_upper=<= 11550.000 us max_us=11897.935 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.326 process_cpu_ms=Some(391.019699) process_cpu_load_pct_of_one_core=Some(3.9100696906430956) callback_tid=Some(225692) callback_thread_cpu_ms=Some(311.765585) callback_thread_load_pct_of_one_core=Some(3.1175543524064597) callback_thread_cpu_us_per_callback=Some(332.7274119530416)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(10666667)
+
+--- workload=stress path=AudioStreamHandle repetition=3/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=190 elapsed_ms=2009 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=938 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=938 bucket_width_us=1.000 histogram_buckets=20001 min_us=113.440 mean_us=269.318 p95_upper=<= 333.000 us p99_upper=<= 358.000 us max_us=404.584 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=937 min_us=9307.375 mean_us=10668.984 p95_upper=<= 11350.000 us p99_upper=<= 11550.000 us max_us=11703.724 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.154 process_cpu_ms=Some(407.101015) process_cpu_load_pct_of_one_core=Some(4.070947378433993) callback_tid=Some(225714) callback_thread_cpu_ms=Some(320.53525) callback_thread_load_pct_of_one_core=Some(3.2053030761497476) callback_thread_cpu_us_per_callback=Some(341.7220149253731)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(10666667)
+
+--- workload=stress path=AudioStreamHandle repetition=4/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=189 elapsed_ms=2001 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=938 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=938 bucket_width_us=1.000 histogram_buckets=20001 min_us=110.925 mean_us=272.434 p95_upper=<= 346.000 us p99_upper=<= 378.000 us max_us=816.220 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=937 min_us=9417.933 mean_us=10667.553 p95_upper=<= 11400.000 us p99_upper=<= 11500.000 us max_us=11599.345 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.142 process_cpu_ms=Some(387.927783) process_cpu_load_pct_of_one_core=Some(3.8792225914219873) callback_tid=Some(225723) callback_thread_cpu_ms=Some(309.107659) callback_thread_load_pct_of_one_core=Some(3.091032574932546) callback_thread_cpu_us_per_callback=Some(329.53908208955227)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(10666667)
+
+--- workload=stress path=AudioStreamHandle repetition=5/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=189 elapsed_ms=2001 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=937 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=937 bucket_width_us=1.000 histogram_buckets=20001 min_us=119.167 mean_us=282.112 p95_upper=<= 339.000 us p99_upper=<= 355.000 us max_us=373.568 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=936 min_us=8944.040 mean_us=10668.054 p95_upper=<= 11400.000 us p99_upper=<= 11550.000 us max_us=11848.206 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.331 process_cpu_ms=Some(422.737982) process_cpu_load_pct_of_one_core=Some(4.227239881450965) callback_tid=Some(225750) callback_thread_cpu_ms=Some(333.444436) callback_thread_load_pct_of_one_core=Some(3.3343339802079193) callback_thread_cpu_us_per_callback=Some(355.8638591248666)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(10666667)
+
+--- workload=stress path=AudioStreamHandle repetition=6/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=190 elapsed_ms=2002 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=937 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=937 bucket_width_us=1.000 histogram_buckets=20001 min_us=116.374 mean_us=283.717 p95_upper=<= 345.000 us p99_upper=<= 367.000 us max_us=561.468 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=936 min_us=9465.959 mean_us=10668.277 p95_upper=<= 11350.000 us p99_upper=<= 11550.000 us max_us=11735.801 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.151 process_cpu_ms=Some(410.734204) process_cpu_load_pct_of_one_core=Some(4.107280146574015) callback_tid=Some(225757) callback_thread_cpu_ms=Some(334.609126) callback_thread_load_pct_of_one_core=Some(3.3460408378414064) callback_thread_cpu_us_per_callback=Some(357.1068580576307)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(10666667)
+
+--- workload=stress path=AudioStreamHandle repetition=7/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=189 elapsed_ms=2000 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=938 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=938 bucket_width_us=1.000 histogram_buckets=20001 min_us=136.211 mean_us=279.769 p95_upper=<= 336.000 us p99_upper=<= 351.000 us max_us=474.922 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=937 min_us=9399.527 mean_us=10667.767 p95_upper=<= 11350.000 us p99_upper=<= 11500.000 us max_us=11684.996 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.172 process_cpu_ms=Some(407.627338) process_cpu_load_pct_of_one_core=Some(4.0762031013670885) callback_tid=Some(225767) callback_thread_cpu_ms=Some(329.449266) callback_thread_load_pct_of_one_core=Some(3.294435859972451) callback_thread_cpu_us_per_callback=Some(351.2252302771855)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(10666667)
+
+--- workload=stress path=AudioStreamHandle repetition=8/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=190 elapsed_ms=2009 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=938 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=938 bucket_width_us=1.000 histogram_buckets=20001 min_us=163.243 mean_us=281.712 p95_upper=<= 352.000 us p99_upper=<= 400.000 us max_us=487.844 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=937 min_us=9380.020 mean_us=10667.585 p95_upper=<= 11350.000 us p99_upper=<= 11450.000 us max_us=11629.665 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.139 process_cpu_ms=Some(404.16684) process_cpu_load_pct_of_one_core=Some(4.041612327478891) callback_tid=Some(225788) callback_thread_cpu_ms=Some(330.492009) callback_thread_load_pct_of_one_core=Some(3.3048742388357852) callback_thread_cpu_us_per_callback=Some(352.3368965884861)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(10666667)
+
+--- workload=stress path=AudioStreamHandle repetition=9/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=190 elapsed_ms=2002 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=937 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=937 bucket_width_us=1.000 histogram_buckets=20001 min_us=154.722 mean_us=269.046 p95_upper=<= 339.000 us p99_upper=<= 363.000 us max_us=475.340 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=936 min_us=9470.611 mean_us=10668.241 p95_upper=<= 11350.000 us p99_upper=<= 11500.000 us max_us=11699.223 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.283 process_cpu_ms=Some(400.807948) process_cpu_load_pct_of_one_core=Some(4.007965929114873) callback_tid=Some(225795) callback_thread_cpu_ms=Some(316.046013) callback_thread_load_pct_of_one_core=Some(3.16037059259263) callback_thread_cpu_us_per_callback=Some(337.29563820704374)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(10666667)
+
+--- workload=stress path=AudioStreamHandle repetition=10/10 device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+  warmup: callbacks=189 elapsed_ms=2000 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=938 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=938 bucket_width_us=1.000 histogram_buckets=20001 min_us=116.023 mean_us=276.811 p95_upper=<= 337.000 us p99_upper=<= 351.000 us max_us=551.128 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=937 min_us=9199.019 mean_us=10667.722 p95_upper=<= 11350.000 us p99_upper=<= 11500.000 us max_us=11651.083 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.194 process_cpu_ms=Some(411.999871) process_cpu_load_pct_of_one_core=Some(4.119918989155568) callback_tid=Some(225816) callback_thread_cpu_ms=Some(325.169571) callback_thread_load_pct_of_one_core=Some(3.251632790580339) callback_thread_cpu_us_per_callback=Some(346.66265565031983)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(10666667)
+
+--- aggregate workload=stress path=AudioStreamHandle device="JACK Audio Connection Kit" requested_sample_rate=Some(48000) requested_buffer_frames=Some(512) repetitions=10 ---
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=9376 actual_block_frames_min=512 mean=512.00 max=512 mean_period_us=10666.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=9376 bucket_width_us=1.000 histogram_buckets=20001 min_us=108.690 mean_us=275.914 p95_upper=<= 340.000 us p99_upper=<= 364.000 us max_us=816.220 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=9366 min_us=8944.040 mean_us=10668.014 p95_upper=<= 11350.000 us p99_upper=<= 11500.000 us max_us=11897.935 overflow=0 late_1.5x=0 late_2x=0
+  cpal_callback_to_playback_latency: min_us=10666.667 mean_us=10666.667 max_us=10666.667 last_us=Some(10666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=100002.031 process_cpu_ms=Some(4053.152461) process_cpu_load_pct_of_one_core=Some(4.053070156641843) callback_tid_first_repetition_representative=Some(225682) callback_thread_cpu_ms=Some(3233.778487) callback_thread_load_pct_of_one_core=Some(3.233712821060868) callback_thread_cpu_us_per_callback=Some(344.8995826578498)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  aggregate_stream_checks: last_repetition_cumulative_xrun_count=0 last_repetition_cumulative_callback_error_count=0 warmup_cpal_errors_total_sum=0 armed_xrun_delta_sum=0 armed_callback_error_delta_sum=0 callback_tid_scope=first_repetition_representative_only
+
+loadavg_after=Some("0.87 1.47 1.60 1/1396 225821")
+measurement_summary: measured_repetitions=40 configuration_failures=0 measurement_failures=0
+representative_workload_result=PASS
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 38 filtered out; finished in 485.34s
+
+EXIT_STATUS=0
+LOADAVG_POST 0.87 1.47 1.60 2/1393 225822
+FINISHED_AT 2026-12-26T19:17:17-05:00

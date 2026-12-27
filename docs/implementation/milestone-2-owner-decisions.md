@@ -159,3 +159,37 @@ Criterion 2:
 These approvals do not accept Milestone 2 as a whole, change M1, alter
 Criteria 1/3/4/5 acceptance decisions, resolve ADR-006, or authorize M3/M4,
 GUI, MIDI, or unrelated product changes.
+
+## 6. Criterion 4 baseline approval (owner approval, 2026-12-26)
+
+The owner explicitly approved the measured M2 Criterion 4 baseline and
+representative workload scope recorded in
+[`milestone-2-criterion-4-implementation-and-evidence.md`](milestone-2-criterion-4-implementation-and-evidence.md)
+§10, following the technical evidence and independent QA PASS in
+[`milestone-2-criterion-4-independent-qa.md`](milestone-2-criterion-4-independent-qa.md):
+
+- **Reference environment:** documented Arch Linux host + JACK ALSA plugin
+  (`JACK Audio Connection Kit`) + Focusrite Scarlett Solo 4th Gen path,
+  optimized release build with system rustc/cargo 1.101.0 (pinned 1.100.1
+  unavailable/not claimed), explicit 48 kHz / 512-frame request negotiating
+  48 kHz stereo F32 and 512-frame callbacks.
+- **Reference workloads:** pinned M3 strict fixture (unchanged) and the
+  deterministic derived C4 stress fixture, with their recorded SHA-256,
+  timeline, and compilation-identity hashes; these are approved as C4
+  representative workloads, not as the full NFR §1 standard/stress fixtures.
+- **Protocol and thresholds:** 2 s / ≥100-callback warm-up, 10 repetitions ×
+  10 s per workload/path; zero steady-state callback allocations and
+  deallocations; callback-thread CPU <5% of one logical core for strict and
+  <25% for stress; callback execution p99 <25% and max <50% of the actual
+  callback period; zero warm-up/armed CPAL errors, XRUNs, device-error deltas,
+  and queue overflow for the primary JACK configuration; latency reported as
+  theoretical callback-buffer and CPAL callback→playback estimates only.
+- **PulseAudio limitation:** the secondary PulseAudio run is retained as
+  unstable/exploratory evidence because 2 of 40 stress repetitions observed
+  warm-up CPAL `BackendError` callbacks (armed window zero); it is not approved
+  as a clean baseline. The previously approved limited two-run silent baseline
+  remains historical evidence only.
+
+This approval is limited to Criterion 4's documented host/workload/build
+environment and scope. It does not accept M2 overall, change M1, accept
+Criterion 5, alter ADR-006, or authorize M3/M4/GUI/MIDI/unrelated changes.

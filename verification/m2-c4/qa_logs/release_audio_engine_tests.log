@@ -1,0 +1,206 @@
+QA run: 2026-12-26T19:08:46-05:00
+=== cargo test --release -p nes-audio-output -p nes-engine --locked --no-fail-fast ===
+    Finished `release` profile [optimized] target(s) in 0.09s
+     Running unittests src/lib.rs (target/release/build/nes-audio-output/7adfa1674dfc23e7/out/nes_audio_output-7adfa1674dfc23e7)
+
+running 35 tests
+test choose_config_tests::adapter_supported_formats_are_exact ... ok
+test choose_config_tests::requested_rate_fails_when_only_unsupported_format_covers_rate ... ok
+test choose_config_tests::requested_rate_fails_when_no_range_contains_rate ... ok
+test choose_config_tests::requested_rate_preserves_order_among_supported_ranges ... ok
+test choose_config_tests::requested_rate_skips_adapter_unsupported_formats ... ok
+test controller::c4_tests::callback_event_ring_saturation_is_bounded_alloc_free_and_reports_overflow ... ok
+test controller::c4_tests::cancelled_generation_watermark_blocks_older_cancelled_replacements_until_newer_installs ... ok
+test controller::c4_tests::cancelled_replacement_zero_alloc_and_dealloc ... ok
+test controller::c4_tests::no_dmc_stop_reset_and_seek_zero_alloc_and_dealloc ... ok
+test controller::c4_tests::command_drain_play_pause_stop_setloop_panic_small_seek_zero_alloc_and_dealloc ... ok
+test controller::c4_tests::recovery_detach_reclaims_preserves_pending_cancellation_and_install_swaps_fields ... ok
+test controller::c4_tests::replacement_queue_saturation_callback_zero_alloc_and_dealloc ... ok
+test controller::c4_tests::poisoned_control_plane_fails_closed_explicitly ... ok
+test controller::c4_tests::seed_initial_commands_rejects_unsupported_replay_initial_seek ... ok
+test controller::m3_tests::callback_errors_xruns_and_latency_are_observable ... ok
+test controller::tests::cancelled_replacement_is_retired_without_swapping ... ok
+test controller::tests::control_pending_is_generation_scoped ... ok
+test controller::m3_tests::command_queue_saturation_reports_full_and_recovers ... ok
+test controller::c4_tests::repeated_replacement_deferred_retirement_zero_alloc_and_dealloc ... ok
+test controller::tests::repeated_replacements_are_bounded_and_generation_safe ... ok
+test controller::m3_tests::replacement_queue_saturation_reports_full_and_recovers ... ok
+test controller::tests::replacement_swaps_context_and_returns_old_to_reclamation ... ok
+test controller::tests::retirement_overflow_defers_drop_until_control_reclaims ... ok
+test controller::m3_tests::mock_and_cpal_controller_parity_for_identical_compiled_input ... ok
+test format::tests::conversion_maps_canonical_signed_values ... ok
+test controller::c4_tests::retirement_queue_saturation_zero_alloc_and_dealloc_no_callback_drop ... ok
+test controller::m3_tests::cpal_callback_output_matches_direct_engine_for_identical_compiled_input ... ok
+test format::tests::converter_interleaves_and_chunks_without_allocation ... ok
+test format::tests::negotiated_format_is_stable ... ok
+test controller::c4_tests::seed_initial_commands_preapplies_play_and_recovery_seek_off_rt ... ok
+test controller::c4_tests::stalled_context_seed_is_bounded_and_start_recovery_fail_closed ... ok
+test controller::m3_tests::callback_replacement_and_retirement_allocate_nothing ... ok
+test controller::m3_tests::recovery_api_fails_closed_for_unknown_device ... ok
+test controller::c4_tests::recovery_failure_fails_closed_without_stale_usable_rings ... ok
+test controller::c4_tests::representative_and_stress_workloads_callback_zero_alloc_and_dealloc ... ok
+
+test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/c4_seek.rs (target/release/build/nes-audio-output/ed621c6770c06e1b/out/c4_seek-ed621c6770c06e1b)
+
+running 7 tests
+test replay_operation_budget_bounds_dense_timeline_and_matches_direct ... ok
+test checkpoint_restore_during_pending_seek_is_exact ... ok
+test small_seek_still_completes_synchronously_in_one_callback ... ok
+test latest_seek_resets_pending_and_stop_cancels_pending ... ok
+test pending_seek_progresses_while_paused_and_resumes_after_play ... ok
+test set_loop_and_panic_flags_apply_in_order_around_pending_seek ... ok
+test large_seek_progresses_bounded_over_multiple_callbacks_and_matches_direct_seek ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/c4_workloads.rs (target/release/build/nes-audio-output/5ce566007b47084e/out/c4_workloads-5ce566007b47084e)
+
+running 3 tests
+test stress_fixture_matches_documented_derivation ... ok
+test strict_and_stress_workloads_exercise_all_five_channels_dmc_effects_and_loop ... ok
+test public_format_converter_with_real_timeline_zero_alloc_and_dealloc ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/hardware.rs (target/release/build/nes-audio-output/164c02287f21712d/out/hardware-164c02287f21712d)
+
+running 2 tests
+test host_dependent_lifecycle_recovery_and_invalid_config ... ignored, host-dependent lifecycle/recovery and invalid-config test without callback-probe; run explicitly: cargo test --release -p nes-audio-output --test hardware -- --ignored --exact host_dependent_lifecycle_recovery_and_invalid_config --nocapture
+test uninstrumented_hardware_workload_baseline ... ignored, host-dependent uninstrumented hardware workload baseline; run explicitly: cargo test --release -p nes-audio-output --test hardware -- --ignored --exact uninstrumented_hardware_workload_baseline --nocapture
+
+test result: ok. 0 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/output.rs (target/release/build/nes-audio-output/9022f1a3cae6ec74/out/output-9022f1a3cae6ec74)
+
+running 8 tests
+test canonical_conversion_targets_are_stable ... ok
+test default_config_uses_system_defaults ... ok
+test converter_handles_more_frames_than_one_scratch_block ... ok
+test steady_state_device_conversion_allocates_nothing ... ok
+test sample_format_names_are_stable ... ok
+test format_conversion_all_targets_channels_sizes_zero_alloc_and_dealloc ... ok
+test cpal_controller_fails_closed_for_unknown_device ... ok
+test unknown_device_name_fails_closed ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running unittests src/lib.rs (target/release/build/nes-engine/f58f9032c4c23141/out/nes_engine-f58f9032c4c23141)
+
+running 8 tests
+test command::tests::queue_is_bounded_and_preserves_order ... ok
+test compiler::tests::macro_value_clamps_loops_and_uses_release_point ... ok
+test effect::tests::provisional_registry_is_deterministic_and_versioned ... ok
+test parity::tests::matching_and_diverging_targets_are_explicit ... ok
+test timeline::tests::builder_sorts_stably_and_hashes_deterministically ... ok
+test effect::tests::registry_content_changes_identity_hash ... ok
+test parity::tests::missing_target_never_claims_parity ... ok
+test timeline::tests::loop_operations_after_the_boundary_are_preserved ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/compiler.rs (target/release/build/nes-engine/1d9ab1dcf45e93ce/out/compiler-1d9ab1dcf45e93ce)
+
+running 13 tests
+test custom_refresh_song_compiles_with_requested_rate ... ok
+test dmc_register_writes_and_memory_image_are_exact ... ok
+test missing_dmc_asset_is_a_typed_compile_error ... ok
+test compiles_strict_fixture_with_dmc_reused_patterns_and_tail ... ok
+test driver_limits_are_enforced ... ok
+test compilation_identity_includes_driver_and_registry_provenance ... ok
+test pattern_longer_than_order_is_truncated_without_silencing_active_channel ... ok
+test groove_compiles_absolute_row_ordinal_timing ... ok
+test macros_compile_volume_duty_arpeggio_pitch_and_release ... ok
+test pulse_and_triangle_timer_high_writes_preserve_length_bits ... ok
+test unsupported_effects_and_driver_capabilities_fail_closed ... ok
+test strict_effects_compile_to_expected_register_writes ... ok
+test loop_scopes_compile_correctly_and_preserve_sections_beyond_boundary ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/controller.rs (target/release/build/nes-engine/cb344e38cc43cd15/out/controller-cb344e38cc43cd15)
+
+running 10 tests
+test cancel_after_install_is_reported_as_already_installed ... ok
+test command_queue_saturation_reports_overflow_and_recovers ... ok
+test cancellation_clears_the_pending_reservation ... ok
+test commands_are_bounded_recorded_and_reported ... ok
+test prepared_context_can_be_stepped_through_the_mock_boundary ... ok
+test injected_events_are_drained ... ok
+test stale_permit_is_rejected_after_newer_reservation ... ok
+test transport_commands_update_coalesced_mock_state ... ok
+test repeated_replacements_advance_generation_and_clear_reservation ... ok
+test replacement_reservation_is_generation_safe ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/engine.rs (target/release/build/nes-engine/57040a755a2d58bc/out/engine-57040a755a2d58bc)
+
+running 13 tests
+test band_limited_engine_mode_is_distinct_and_block_invariant ... ok
+test invalid_render_requests_are_typed_errors ... ok
+test checkpoint_restore_resumes_exactly ... ok
+test loops_repeat_operations_while_apu_state_continues ... ok
+test offline_and_manual_stepping_are_block_partition_invariant ... ok
+test prepared_context_identity_and_factory_are_deterministic ... ok
+test panic_silence_zeroes_output_and_suspends_processing ... ok
+test pause_play_stop_and_seek_update_transport_state ... ok
+test replay_seek_reconstructs_play_through_state ... ok
+test reset_voices_recovery_seeks_to_last_position_and_matches_deterministic_reset ... ok
+test streaming_sink_matches_offline_render ... ok
+test loop_range_ignores_operations_after_boundary_and_disabling_loop_reaches_tail ... ok
+test steady_state_stepping_reports_zero_allocations ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/engine_golden.rs (target/release/build/nes-engine/e46be789936ffe03/out/engine_golden-e46be789936ffe03)
+
+running 1 test
+test engine_reproduces_the_apu_representative_pcm_fixture ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/m2_representative_composition.rs (target/release/build/nes-engine/339673b4e79bc9a4/out/m2_representative_composition-339673b4e79bc9a4)
+
+running 2 tests
+test regenerate_expected_fields_for_composition_fixture ... ignored, run explicitly to regenerate only causally affected expected fields in the checked-in fixture
+test manual_composition_fixture_renders_whole_duration_for_ntsc_and_pal ... ok
+
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/m2_representative_composition_v2.rs (target/release/build/nes-engine/17f1c3698ba3fa2e/out/m2_representative_composition_v2-17f1c3698ba3fa2e)
+
+running 2 tests
+test regenerate_expected_fields_for_composition_fixture ... ignored, run explicitly to regenerate only causally affected expected fields in the checked-in fixture
+test manual_composition_fixture_renders_whole_duration_for_ntsc_and_pal ... ok
+
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/public_consumer.rs (target/release/build/nes-engine/59c0df6d122c291c/out/public_consumer-59c0df6d122c291c)
+
+running 1 test
+test consumer_builds_validates_plays_renders_saves_and_reloads_a_song ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/semantic_gap.rs (target/release/build/nes-engine/045dad8e4358d182/out/semantic_gap-045dad8e4358d182)
+
+running 1 test
+test semantic_gap_corpus_covers_supported_behavior_and_explicit_gaps ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+   Doc-tests nes_audio_output
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests nes_engine
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+RELEASE_TEST_EXIT=0

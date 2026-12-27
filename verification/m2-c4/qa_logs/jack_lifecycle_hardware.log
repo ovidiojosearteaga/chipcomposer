@@ -1,0 +1,37 @@
+QA hardware lifecycle JACK started 2026-12-26T19:17:27-05:00
+EXACT_COMMAND: CHIPCOMPOSER_HARDWARE_DEVICES='JACK Audio Connection Kit' cargo test --release --locked -p nes-audio-output --test hardware -- --ignored --exact host_dependent_lifecycle_recovery_and_invalid_config --nocapture --test-threads=1
+LOADAVG_PRE 1.30 1.53 1.62 1/1402 225912
+    Finished `release` profile [optimized] target(s) in 0.08s
+     Running tests/hardware.rs (target/release/build/nes-audio-output/164c02287f21712d/out/hardware-164c02287f21712d)
+
+running 1 test
+test host_dependent_lifecycle_recovery_and_invalid_config ... === ChipComposer uninstrumented hardware host lifecycle/recovery ===
+environment: os=linux arch=x86_64 logical_cpus=Some(16) build_profile=release package=0.1.0 rustc_version=Some("rustc 1.101.0 (4fe83d837 2026-12-22) (Arch Linux rust 1:1.101.0-1)")
+kernel=Some("7.3.10-rt2-arch1-1-rt")
+cpu_model=Some("AMD Ryzen 7 5700U with Radeon Graphics")
+governor_cpu0=Some("powersave") platform_profile=None
+loadavg_before=Some("1.30 1.53 1.62 6/1407 225921")
+observability_note: CPAL 0.18.2 reports only ALSA-plugin-boundary stream errors/Xrun; JACK/PulseAudio/ALSA internal underrun counters are not observable here; absence of CPAL errors is not proof of zero host underruns.
+scope: deterministic recovery/control-plane policy is covered by normal tests; this ignored test exercises real device start, recover_device on the same device, ResetVoices position preservation, resume, and typed invalid-config failures. It does not perform or claim physical device unplug/device-loss.
+lifecycle_warmup_config: configured_warmup_ms=2000
+lifecycle_config: device="JACK Audio Connection Kit" requested_sample_rate=None requested_buffer_frames=None strict_fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d
+snd_pcm_jack_open: WARNING: JACK client name 'hardware-164c02287f21712d.P.225' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'hardware-164c02287f21712d.P.225' truncated to 31 characters, might not be unique
+lifecycle_warmup: configured_warmup_ms=2000 observed_warmup_ms=2001.726 controller_position_start=2443636 controller_position_after_warmup=4887272 controller_position_delta=2443636
+lifecycle_before_recover: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } state=PlaybackUiState { transport: Playing, position_cycle: 4887272, generation: 0, identity: Some(TimelineIdentity { content_hash: [101, 224, 96, 139, 12, 163, 56, 5, 159, 51, 176, 168, 174, 25, 151, 141, 66, 145, 237, 113, 25, 188, 235, 67, 245, 228, 109, 110, 149, 182, 24, 209], sample_rate: 48000, region: Ntsc }) } latency_ns=Some(682666667)
+snd_pcm_jack_open: WARNING: JACK client name 'hardware-164c02287f21712d.P.225' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'hardware-164c02287f21712d.P.225' truncated to 31 characters, might not be unique
+lifecycle_after_recover: state=PlaybackUiState { transport: Paused, position_cycle: 4887272, generation: 0, identity: Some(TimelineIdentity { content_hash: [101, 224, 96, 139, 12, 163, 56, 5, 159, 51, 176, 168, 174, 25, 151, 141, 66, 145, 237, 113, 25, 188, 235, 67, 245, 228, 109, 110, 149, 182, 24, 209], sample_rate: 48000, region: Ntsc }) } last_position=4887272 recovered_position=4887272 recovery_position_delta=0 negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } latency_ns=None (recovered position may exceed the earlier snapshot if a callback advanced before the old stream stopped)
+lifecycle_after_resume: state=PlaybackUiState { transport: Playing, position_cycle: 7330908, generation: 0, identity: Some(TimelineIdentity { content_hash: [101, 224, 96, 139, 12, 163, 56, 5, 159, 51, 176, 168, 174, 25, 151, 141, 66, 145, 237, 113, 25, 188, 235, 67, 245, 228, 109, 110, 149, 182, 24, 209], sample_rate: 48000, region: Ntsc }) }
+snd_pcm_jack_open: WARNING: JACK client name 'hardware-164c02287f21712d.P.225' truncated to 31 characters, might not be unique
+invalid_config[0] requested_rate=Some(1) requested_buffer=None -> typed error NoStreamConfig
+snd_pcm_jack_open: WARNING: JACK client name 'hardware-164c02287f21712d.P.225' truncated to 31 characters, might not be unique
+invalid_config[1] requested_rate=None requested_buffer=Some(0) -> typed error BuildStream("buffer size must be greater than 0")
+host_lifecycle_result=PASS (host-dependent; no physical unplug claimed)
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 2.40s
+
+EXIT_STATUS=0
+LOADAVG_POST 1.27 1.52 1.62 2/1403 225939
+FINISHED_AT 2026-12-26T19:17:30-05:00

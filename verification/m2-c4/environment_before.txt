@@ -1,0 +1,231 @@
+=== captured_at ===
+2026-12-26T18:41:14-05:00
+=== git ===
+da1496386ea4bda546d2967a808435677fedefff5e3150071c1e952af8a4ab3d
+ M crates/nes-audio-output/src/controller.rs
+ M crates/nes-audio-output/src/lib.rs
+ M crates/nes-audio-output/src/probe.rs
+ M crates/nes-audio-output/tests/output.rs
+ M crates/nes-engine/src/context.rs
+?? crates/nes-audio-output/src/controller_c4_tests.rs
+?? crates/nes-audio-output/src/test_alloc.rs
+?? crates/nes-audio-output/src/test_workloads.rs
+?? crates/nes-audio-output/tests/c4_seek.rs
+?? crates/nes-audio-output/tests/c4_workloads.rs
+?? crates/nes-audio-output/tests/common/
+?? crates/nes-audio-output/tests/fixtures/
+?? crates/nes-audio-output/tests/hardware.rs
+?? verification/m2-c4/
+=== tracked_diff_sha256 ===
+5809b784e4aab78ba05e8ca311948a678e2c9209f16591525c8e5309f33ada2e  -
+=== changed_and_new_source_sha256 ===
+bc3f1fa356dae4d2004b89de49df027cd9f7bdbe3fcaa5d7f5190943a5799bb5  crates/nes-audio-output/src/controller_c4_tests.rs
+820362da1665ef97c5cdd51320d9ff1691d319997900e320fa3fb028dde76cce  crates/nes-audio-output/src/controller.rs
+44ff42a0abd7c875d3b58b2b9ee2ae6775be4e93a7339479c6735831b550d08c  crates/nes-audio-output/src/lib.rs
+d327f92a9cec01117b913a601612bf268ea13d37fa45c2012850acef99d99338  crates/nes-audio-output/src/probe.rs
+6a402f678d14ed0776a7a02c18a1a61c35ad1eb33ad846c9dd57679947e00c8a  crates/nes-audio-output/src/test_alloc.rs
+a6056d7cd8b848f0957ce481f5a91a6b513c5e1c01bc7f3ef577eb2b28d446f5  crates/nes-audio-output/src/test_workloads.rs
+0e626a18902cc5eb21eba52202131e78cf4ff0841b7dc7948ca0f29a4e40b550  crates/nes-audio-output/tests/c4_seek.rs
+b16422b9d8e6a74a6daa5be07e31fc77309ec9e84aff8bc4f1d427247f869db7  crates/nes-audio-output/tests/c4_workloads.rs
+21da0a99af8938fad88be4b9612255446d69eacc62c662c7ccb42ee9bd16ae5f  crates/nes-audio-output/tests/common/mod.rs
+a1fb0b7ffabad1efb5426b7e35e10a0b4e99e2d49ce05daa7895a1af5fc2544c  crates/nes-audio-output/tests/fixtures/c4/README.md
+1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78  crates/nes-audio-output/tests/fixtures/c4/stress_project.json
+cf616f6aa6095cf8e21986ce34e5cec45878e29f54c5770d376354ca5e9b9261  crates/nes-audio-output/tests/hardware.rs
+beb556c3b37003c3c6d88a509cc64aae3658f133bcf17a31f9b3221bc4c446b8  crates/nes-audio-output/tests/output.rs
+fc42dc3695602e1401d44b4905bdd5867855262073c50c13236aef9b1cf5879c  crates/nes-engine/src/context.rs
+630730c56dd4d4b9466ed7eb4c779ac630f7ae7d964d0e0786ce47f44de76c6c  verification/m2-c4/environment_before.txt
+=== cargo_lock_sha256 ===
+fe2d557bc1337e382b60c44be71fe624805467303c61af079a2d36b987f557dc  Cargo.lock
+=== toolchain ===
+[toolchain]
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]
+profile = "minimal"
+rustc 1.101.0 (4fe83d837 2026-12-22) (Arch Linux rust 1:1.101.0-1)
+rustc 1.101.0 (4fe83d837 2026-12-22) (Arch Linux rust 1:1.101.0-1)
+binary: rustc
+commit-hash: 4fe83d837d4fb63f0c49e9bf5c74ea07cb8ced25
+commit-date: 2026-12-22
+host: x86_64-unknown-linux-gnu
+release: 1.101.0
+LLVM version: 23.1.7
+cargo 1.101.0 (6b5fa4792 2026-12-16) (Arch Linux rust 1:1.101.0-1)
+rustup=unavailable
+=== system ===
+Linux ovidiomusic 7.3.10-rt2-arch1-1-rt #1 SMP PREEMPT_RT Sat, 19 Dec 2026 14:17:20 +0000 x86_64 GNU/Linux
+NAME="Arch Linux"
+PRETTY_NAME="Arch Linux"
+ID=arch
+BUILD_ID=rolling
+ANSI_COLOR="38;2;23;147;209"
+HOME_URL="https://archlinux.org/"
+DOCUMENTATION_URL="https://wiki.archlinux.org/"
+SUPPORT_URL="https://bbs.archlinux.org/"
+BUG_REPORT_URL="https://gitlab.archlinux.org/groups/archlinux/-/issues"
+PRIVACY_POLICY_URL="https://terms.archlinux.org/docs/privacy-policy/"
+LOGO=archlinux-logo
+=== cpu ===
+model name	: AMD Ryzen 7 5700U with Radeon Graphics
+16
+/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor:powersave
+/sys/devices/system/cpu/cpu10/cpufreq/scaling_governor:powersave
+/sys/devices/system/cpu/cpu11/cpufreq/scaling_governor:powersave
+/sys/devices/system/cpu/cpu12/cpufreq/scaling_governor:powersave
+/sys/devices/system/cpu/cpu13/cpufreq/scaling_governor:powersave
+/sys/devices/system/cpu/cpu14/cpufreq/scaling_governor:powersave
+/sys/devices/system/cpu/cpu15/cpufreq/scaling_governor:powersave
+/sys/devices/system/cpu/cpu1/cpufreq/scaling_governor:powersave
+/sys/devices/system/cpu/cpu2/cpufreq/scaling_governor:powersave
+/sys/devices/system/cpu/cpu3/cpufreq/scaling_governor:powersave
+/sys/devices/system/cpu/cpu4/cpufreq/scaling_governor:powersave
+/sys/devices/system/cpu/cpu5/cpufreq/scaling_governor:powersave
+/sys/devices/system/cpu/cpu6/cpufreq/scaling_governor:powersave
+/sys/devices/system/cpu/cpu7/cpufreq/scaling_governor:powersave
+/sys/devices/system/cpu/cpu8/cpufreq/scaling_governor:powersave
+/sys/devices/system/cpu/cpu9/cpufreq/scaling_governor:powersave
+cpu0_cur_freq=3282871
+cpu1_cur_freq=3805843
+cpu15_cur_freq=1929712
+=== loadavg_before ===
+3.67 5.04 4.85 2/1347 219473
+=== audio processes ===
+    982     817  TS      -  30 -11 pipewire        /usr/bin/pipewire
+    983     817  TS      -  30 -11 wireplumber     /usr/bin/wireplumber
+   1023     817  TS      -  30 -11 pulseaudio      /usr/bin/pulseaudio --daemonize=no --log-target=journal
+   1298     817  TS      -  19   0 qjackctl        /usr/bin/qjackctl -platform xcb
+   1402    1298  TS      -  19   0 jackd           /usr/bin/jackd -dalsa -dhw:Gen -r48000 -p512 -n2
+-- chrt -p 1402 --
+pid 1402's current scheduling policy: SCHED_OTHER
+pid 1402's current scheduling priority: 0
+pid 1402's current runtime parameter: 2800000
+-- chrt -p 1023 --
+pid 1023's current scheduling policy: SCHED_OTHER
+pid 1023's current scheduling priority: 0
+pid 1023's current runtime parameter: 2800000
+=== versions ===
+jackdmp version 1.9.22 tmpdir /dev/shm protocol 9
+pulseaudio 17.0-134-g77d25
+cpal = "0.18.2"
+cpal v0.18.2
+└── cpal feature "default"
+    └── nes-audio-output v0.1.0 (/home/ovidio/Projects/chipcomposer/crates/nes-audio-output)
+        └── nes-audio-output feature "default" (command-line)
+=== aplay ===
+**** List of PLAYBACK Hardware Devices ****
+card 0: Gen [Scarlett Solo 4th Gen], device 0: USB Audio [USB Audio]
+  Subdevices: 0/1
+  Subdevice #0: subdevice #0
+card 1: Generic [HD-Audio Generic], device 3: HDMI 0 [VA2261 Series]
+  Subdevices: 1/1
+  Subdevice #0: subdevice #0
+card 2: Generic_1 [HD-Audio Generic], device 0: ALC257 Analog [ALC257 Analog]
+  Subdevices: 1/1
+  Subdevice #0: subdevice #0
+=== pactl info ===
+Server String: /run/user/1000/pulse/native
+Library Protocol Version: 35
+Server Protocol Version: 35
+Is Local: yes
+Client Index: 165
+Tile Size: 65472
+User Name: ovidio
+Host Name: ovidiomusic
+Server Name: pulseaudio
+Server Version: 17.0-134-g77d25
+Default Sample Specification: s16le 2ch 44100Hz
+Default Channel Map: front-left,front-right
+Default Sink: jack_out
+Default Source: alsa_input.usb-Focusrite_Scarlett_Solo_4th_Gen_S158N0P594429F-00.HiFi__Mic1__source
+Cookie: 46d7:e885
+=== pactl sinks ===
+0	alsa_output.usb-Focusrite_Scarlett_Solo_4th_Gen_S158N0P594429F-00.HiFi__Line1__sink	module-alsa-card.c	s32le 2ch 48000Hz	SUSPENDED
+1	alsa_output.pci-0000_04_00.6.analog-stereo	module-alsa-card.c	s16le 2ch 44100Hz	SUSPENDED
+3	alsa_output.pci-0000_04_00.1.hdmi-stereo	module-alsa-card.c	s16le 2ch 44100Hz	SUSPENDED
+4	jack_out	module-jack-sink.c	float32le 2ch 48000Hz	SUSPENDED
+=== pactl modules ===
+6	module-alsa-card	device_id="1" name="pci-0000_04_00.1" card_name="alsa_card.pci-0000_04_00.1" namereg_fail=false tsched=yes fixed_latency_range=no ignore_dB=no deferred_volume=yes use_ucm=yes avoid_resampling=no card_properties="module-udev-detect.discovered=1"	
+7	module-alsa-card	device_id="0" name="usb-Focusrite_Scarlett_Solo_4th_Gen_S158N0P594429F-00" card_name="alsa_card.usb-Focusrite_Scarlett_Solo_4th_Gen_S158N0P594429F-00" namereg_fail=false tsched=yes fixed_latency_range=no ignore_dB=no deferred_volume=yes use_ucm=yes avoid_resampling=no card_properties="module-udev-detect.discovered=1"	
+9	module-alsa-card	device_id="2" name="pci-0000_04_00.6" card_name="alsa_card.pci-0000_04_00.6" namereg_fail=false tsched=yes fixed_latency_range=no ignore_dB=no deferred_volume=yes use_ucm=yes avoid_resampling=no card_properties="module-udev-detect.discovered=1"	
+10	module-jackdbus-detect	channels=2	
+27	module-jack-sink	channels=2	
+=== jack_lsp -c ===
+system:capture_1
+system:capture_2
+system:capture_3
+system:capture_4
+system:playback_1
+   PulseAudio JACK Sink:front-left
+system:playback_2
+   PulseAudio JACK Sink:front-right
+a2j:Midi Through [14] (capture): Midi Through Port-0
+a2j:Midi Through [14] (playback): Midi Through Port-0
+a2j:Launchkey MK3 88 [28] (capture): Launchkey MK3 88 LKMK3 MIDI In
+a2j:Launchkey MK3 88 [28] (playback): Launchkey MK3 88 LKMK3 MIDI In
+a2j:Launchkey MK3 88 [28] (capture): Launchkey MK3 88 LKMK3 DAW In
+a2j:Launchkey MK3 88 [28] (playback): Launchkey MK3 88 LKMK3 DAW In
+PulseAudio JACK Sink:front-left
+   system:playback_1
+PulseAudio JACK Sink:front-right
+   system:playback_2
+=== alsa cards ===
+ 0 [Gen            ]: USB-Audio - Scarlett Solo 4th Gen
+                      Focusrite Scarlett Solo 4th Gen at usb-0000:04:00.3-1, high speed
+ 1 [Generic        ]: HDA-Intel - HD-Audio Generic
+                      HD-Audio Generic at 0xfd4c8000 irq 80
+ 2 [Generic_1      ]: HDA-Intel - HD-Audio Generic
+                      HD-Audio Generic at 0xfd4c0000 irq 81
+ 3 [L88            ]: USB-Audio - Launchkey MK3 88
+                      Focusrite - Novation Launchkey MK3 88 at usb-0000:04:00.3-2, full speed
+=== card0 pcm0p hw_params ===
+access: MMAP_INTERLEAVED
+format: S32_LE
+subformat: STD
+channels: 2
+rate: 48000 (48000/1)
+period_size: 512
+buffer_size: 1024
+=== card0 pcm0p status ===
+state: RUNNING
+owner_pid   : 1402
+trigger_time: 378.243374682
+tstamp      : 31333.540355110
+delay       : 974
+avail       : 506
+avail_max   : 516
+-----
+hw_ptr      : 1485849594
+appl_ptr    : 1485850112
+=== card0 stream0 ===
+Focusrite Scarlett Solo 4th Gen at usb-0000:04:00.3-1, high speed : USB Audio
+
+Playback:
+  Status: Running
+    Interface = 1
+    Altset = 1
+    Packet Size = 72
+    Momentary freq = 48000 Hz (0x6.0000)
+  Interface 1
+    Altset 1
+    Format: S32_LE
+    Channels: 2
+    Endpoint: 0x01 (1 OUT) (SYNC)
+    Rates: 44100, 48000, 88200, 96000, 176400, 192000
+    Data packet interval: 125 us
+    Bits: 24
+    Channel map: FL FR
+
+Capture:
+  Status: Running
+    Interface = 2
+    Altset = 1
+    Packet Size = 144
+    Momentary freq = 48000 Hz (0x6.0000)
+  Interface 2
+    Altset 1
+    Format: S32_LE
+    Channels: 4
+    Endpoint: 0x81 (1 IN) (SYNC)
+    Rates: 44100, 48000, 88200, 96000, 176400, 192000
+    Data packet interval: 125 us
+    Bits: 24
+    Channel map: FL FR FC LFE

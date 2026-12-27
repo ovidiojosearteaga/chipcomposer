@@ -1,0 +1,93 @@
+=== captured_at ===
+2026-12-26T19:03:12-05:00
+=== git ===
+da1496386ea4bda546d2967a808435677fedefff5e3150071c1e952af8a4ab3d
+ M crates/nes-audio-output/src/controller.rs
+ M crates/nes-audio-output/src/lib.rs
+ M crates/nes-audio-output/src/probe.rs
+ M crates/nes-audio-output/tests/output.rs
+ M crates/nes-engine/src/context.rs
+?? crates/nes-audio-output/src/controller_c4_tests.rs
+?? crates/nes-audio-output/src/test_alloc.rs
+?? crates/nes-audio-output/src/test_workloads.rs
+?? crates/nes-audio-output/tests/c4_seek.rs
+?? crates/nes-audio-output/tests/c4_workloads.rs
+?? crates/nes-audio-output/tests/common/
+?? crates/nes-audio-output/tests/fixtures/
+?? crates/nes-audio-output/tests/hardware.rs
+?? verification/m2-c4/
+=== tracked_diff_sha256 ===
+5809b784e4aab78ba05e8ca311948a678e2c9209f16591525c8e5309f33ada2e  -
+=== changed_and_new_source_sha256 ===
+bc3f1fa356dae4d2004b89de49df027cd9f7bdbe3fcaa5d7f5190943a5799bb5  crates/nes-audio-output/src/controller_c4_tests.rs
+820362da1665ef97c5cdd51320d9ff1691d319997900e320fa3fb028dde76cce  crates/nes-audio-output/src/controller.rs
+44ff42a0abd7c875d3b58b2b9ee2ae6775be4e93a7339479c6735831b550d08c  crates/nes-audio-output/src/lib.rs
+d327f92a9cec01117b913a601612bf268ea13d37fa45c2012850acef99d99338  crates/nes-audio-output/src/probe.rs
+6a402f678d14ed0776a7a02c18a1a61c35ad1eb33ad846c9dd57679947e00c8a  crates/nes-audio-output/src/test_alloc.rs
+a6056d7cd8b848f0957ce481f5a91a6b513c5e1c01bc7f3ef577eb2b28d446f5  crates/nes-audio-output/src/test_workloads.rs
+0e626a18902cc5eb21eba52202131e78cf4ff0841b7dc7948ca0f29a4e40b550  crates/nes-audio-output/tests/c4_seek.rs
+b16422b9d8e6a74a6daa5be07e31fc77309ec9e84aff8bc4f1d427247f869db7  crates/nes-audio-output/tests/c4_workloads.rs
+21da0a99af8938fad88be4b9612255446d69eacc62c662c7ccb42ee9bd16ae5f  crates/nes-audio-output/tests/common/mod.rs
+a1fb0b7ffabad1efb5426b7e35e10a0b4e99e2d49ce05daa7895a1af5fc2544c  crates/nes-audio-output/tests/fixtures/c4/README.md
+1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78  crates/nes-audio-output/tests/fixtures/c4/stress_project.json
+cf616f6aa6095cf8e21986ce34e5cec45878e29f54c5770d376354ca5e9b9261  crates/nes-audio-output/tests/hardware.rs
+beb556c3b37003c3c6d88a509cc64aae3658f133bcf17a31f9b3221bc4c446b8  crates/nes-audio-output/tests/output.rs
+fc42dc3695602e1401d44b4905bdd5867855262073c50c13236aef9b1cf5879c  crates/nes-engine/src/context.rs
+89a0d7e8661e862c17bbfae8cce813cd07982daa376df4b1abcb3144f4550fc8  verification/m2-c4/environment_after.txt
+1e8c51ab04926e2a0831af29cdfb5a897db583bb79a7ff019dab92f26083167c  verification/m2-c4/environment_before.txt
+61cbf0c5c8e2f1f4e0d30b4c3f1743deaf2cea98d6a79f6796fa434ff4690549  verification/m2-c4/logs/jack_lifecycle_hardware.log
+e43872ccb17f9ea1b8bb39608f391bd8ef6005a4e5379b0504f060771898dce0  verification/m2-c4/logs/jack_lifecycle_probe.log
+08d47ad18b2449dfa2ac82b2faedef17d0381e5890d5332a27100268d07b2eef  verification/m2-c4/logs/jack_primary_probe.log
+747d8a09902a593b427c14512f9c5c79bdbe54ab7c898227ded8745d7fc51c0a  verification/m2-c4/logs/jack_uninstrumented.log
+e4790caf137b1d80374f5f524d87ad833c8700f725fb8552c6e88303883915ff  verification/m2-c4/logs/pulseaudio_lifecycle_hardware.log
+5c176e94f2e336e67741a34fd2b07183578483886a2a35c9d7b8a5d04cbf4a59  verification/m2-c4/logs/pulseaudio_lifecycle_probe.log
+130009194bee915768d6923e69ffe505226c6e85e9c441011f13bbf5de70e373  verification/m2-c4/logs/pulseaudio_probe_default_256.log
+e24c0bbbb7202c06de5d3c041e4952b7d916570ac534832a3ab028b147ef5b71  verification/m2-c4/logs/pulseaudio_uninstrumented.log
+f2fd4a6c83106217faa178638eb8cc17b267f4b087107740b37a06ff95772e96  verification/m2-c4/topology_during_jack.txt
+71e9117eaea015afcaa378052cdf8f30702fe04c8d5c64c5fb52faa1877c1ac0  verification/m2-c4/topology_during_pulseaudio.txt
+=== loadavg_after ===
+0.60 0.48 1.49 2/1366 221671
+=== audio processes ===
+    982     817  TS      -  30 -11 pipewire        /usr/bin/pipewire
+    983     817  TS      -  30 -11 wireplumber     /usr/bin/wireplumber
+   1023     817  TS      -  30 -11 pulseaudio      /usr/bin/pulseaudio --daemonize=no --log-target=journal
+   1298     817  TS      -  19   0 qjackctl        /usr/bin/qjackctl -platform xcb
+   1402    1298  TS      -  19   0 jackd           /usr/bin/jackd -dalsa -dhw:Gen -r48000 -p512 -n2
+ 221599   18769  TS      -  19   0 zsh             /bin/zsh +o nomatch -c set -o pipefail LOG=/tmp/opencode/m2-c4/final_validation.log {   echo "=== captured_at ==="; date -Is   echo "=== git_head ==="; git rev-parse HEAD   echo "=== rustc ==="; rustc --version; cargo --version   echo "=== fmt ==="   cargo fmt --all -- --check && echo FMT_PASS   echo "=== check ==="   cargo check --workspace --locked && echo CHECK_PASS   echo "=== clippy ==="   cargo clippy --workspace --all-targets --locked -- -D warnings && echo CLIPPY_PASS   echo "=== clippy callback-probe ==="   cargo clippy -p nes-audio-output --all-targets --features callback-probe --locked -- -D warnings && echo CLIPPY_PROBE_PASS   echo "=== test workspace ==="   cargo test --workspace --locked --no-fail-fast   echo "=== test release audio/engine ==="   cargo test --release -p nes-audio-output -p nes-engine --locked --no-fail-fast } 2>&1 | tee "$LOG" | tail -120
+ 221606  221599  TS      -  19   0 zsh             /bin/zsh +o nomatch -c set -o pipefail LOG=/tmp/opencode/m2-c4/final_validation.log {   echo "=== captured_at ==="; date -Is   echo "=== git_head ==="; git rev-parse HEAD   echo "=== rustc ==="; rustc --version; cargo --version   echo "=== fmt ==="   cargo fmt --all -- --check && echo FMT_PASS   echo "=== check ==="   cargo check --workspace --locked && echo CHECK_PASS   echo "=== clippy ==="   cargo clippy --workspace --all-targets --locked -- -D warnings && echo CLIPPY_PASS   echo "=== clippy callback-probe ==="   cargo clippy -p nes-audio-output --all-targets --features callback-probe --locked -- -D warnings && echo CLIPPY_PROBE_PASS   echo "=== test workspace ==="   cargo test --workspace --locked --no-fail-fast   echo "=== test release audio/engine ==="   cargo test --release -p nes-audio-output -p nes-engine --locked --no-fail-fast } 2>&1 | tee "$LOG" | tail -120
+ 221645  221606  TS      -  19   0 cargo-fmt       /usr/bin/cargo-fmt fmt --all -- --check
+=== pactl sinks ===
+0	alsa_output.usb-Focusrite_Scarlett_Solo_4th_Gen_S158N0P594429F-00.HiFi__Line1__sink	module-alsa-card.c	s32le 2ch 48000Hz	SUSPENDED
+1	alsa_output.pci-0000_04_00.6.analog-stereo	module-alsa-card.c	s16le 2ch 44100Hz	SUSPENDED
+3	alsa_output.pci-0000_04_00.1.hdmi-stereo	module-alsa-card.c	s16le 2ch 44100Hz	SUSPENDED
+4	jack_out	module-jack-sink.c	float32le 2ch 48000Hz	SUSPENDED
+=== jack_lsp -c ===
+system:capture_1
+system:capture_2
+system:capture_3
+system:capture_4
+system:playback_1
+   PulseAudio JACK Sink:front-left
+system:playback_2
+   PulseAudio JACK Sink:front-right
+a2j:Midi Through [14] (capture): Midi Through Port-0
+a2j:Midi Through [14] (playback): Midi Through Port-0
+a2j:Launchkey MK3 88 [28] (capture): Launchkey MK3 88 LKMK3 MIDI In
+a2j:Launchkey MK3 88 [28] (playback): Launchkey MK3 88 LKMK3 MIDI In
+a2j:Launchkey MK3 88 [28] (capture): Launchkey MK3 88 LKMK3 DAW In
+a2j:Launchkey MK3 88 [28] (playback): Launchkey MK3 88 LKMK3 DAW In
+PulseAudio JACK Sink:front-left
+   system:playback_1
+PulseAudio JACK Sink:front-right
+   system:playback_2
+=== card0 pcm status ===
+state: RUNNING
+owner_pid   : 1402
+trigger_time: 378.243374682
+tstamp      : 32651.232953534
+delay       : 670
+avail       : 768
+avail_max   : 768
+-----
+hw_ptr      : 1549099776
+appl_ptr    : 1549100032

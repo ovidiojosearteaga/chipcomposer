@@ -89,10 +89,73 @@ fn steady_state_device_conversion_allocates_nothing() {
     let mut converter = DeviceFormatConverter::new(64, 2);
     let mut engine = Ramp(0);
     let mut output = vec![0f32; 128];
+    // Warm allocation-counter TLS outside the measured closure.
+    let _ = allocation_counter::measure(|| {});
     let info = allocation_counter::measure(|| {
         converter.render_into(&mut engine, &mut output);
     });
-    assert_eq!(info.count_total, 0);
+    assert_zero_alloc_and_dealloc("f32 converter", info);
+}
+
+/// Assert zero allocations AND zero deallocations (a deallocation of a
+/// pre-existing allocation has `count_total == 0`, `count_current < 0`).
+fn assert_zero_alloc_and_dealloc(context: &str, info: allocation_counter::AllocationInfo) {
+    let deallocations = i128::from(info.count_total) - i128::from(info.count_current);
+    let dealloc_bytes = i128::from(info.bytes_total) - i128::from(info.bytes_current);
+    assert_eq!(info.count_total, 0, "{context}: allocated {info:?}");
+    assert_eq!(deallocations, 0, "{context}: deallocated {info:?}");
+    assert_eq!(info.count_current, 0, "{context}: count_current {info:?}");
+    assert_eq!(info.bytes_total, 0, "{context}: bytes_total {info:?}");
+    assert_eq!(info.bytes_current, 0, "{context}: bytes_current {info:?}");
+    assert_eq!(dealloc_bytes, 0, "{context}: deallocated bytes {info:?}");
+}
+
+fn assert_conversion_zero_alloc_and_dealloc<T>(format_name: &str)
+where
+    T: OutputSample + Copy + Default,
+{
+    struct Ramp(i16);
+    impl nes_engine::EngineContext for Ramp {
+        fn process_mono_frames(
+            &mut self,
+            output_frames: &mut [i16],
+            _commands: &mut dyn nes_engine::CommandSource,
+        ) {
+            for sample in output_frames {
+                *sample = self.0;
+                self.0 = self.0.saturating_add(1);
+            }
+        }
+    }
+
+    let blocks = [1usize, 7, 31, 64, 65, 255, 1024, 4096, 9000];
+    for channels in [1u16, 2, 3] {
+        let mut converter = DeviceFormatConverter::new(64, channels);
+        let mut engine = Ramp(0);
+        let max_samples = 9000 * usize::from(channels);
+        let mut output = vec![T::default(); max_samples];
+        // Warm upfront; closure does only conversion work.
+        let _ = allocation_counter::measure(|| {});
+        let info = allocation_counter::measure(|| {
+            for _ in 0..3usize {
+                for frames in blocks {
+                    let samples = frames * usize::from(channels);
+                    converter.render_into(&mut engine, &mut output[..samples]);
+                }
+            }
+        });
+        assert_zero_alloc_and_dealloc(
+            &format!("{format_name}/channels={channels} conversion"),
+            info,
+        );
+    }
+}
+
+#[test]
+fn format_conversion_all_targets_channels_sizes_zero_alloc_and_dealloc() {
+    assert_conversion_zero_alloc_and_dealloc::<i16>("i16");
+    assert_conversion_zero_alloc_and_dealloc::<u16>("u16");
+    assert_conversion_zero_alloc_and_dealloc::<f32>("f32");
 }
 
 #[test]

@@ -1,0 +1,885 @@
+STARTED_AT 2026-12-26T18:49:38-05:00
+COMMAND: cargo test --release --locked -p nes-audio-output --features callback-probe --lib -- --ignored --exact probe::tests::cpal_representative_workload_baseline --nocapture --test-threads=1
+ENV: CHIPCOMPOSER_PROBE_DEVICES=PulseAudio Sound Server CHIPCOMPOSER_PROBE_WORKLOADS=strict,stress CHIPCOMPOSER_PROBE_PATHS=controller,stream CHIPCOMPOSER_PROBE_SAMPLE_RATE=unset CHIPCOMPOSER_PROBE_BUFFER_FRAMES=256 CHIPCOMPOSER_PROBE_REPETITIONS=10 CHIPCOMPOSER_PROBE_DURATION_MS=10000 CHIPCOMPOSER_PROBE_WARMUP_MS=2000
+LOADAVG_PRE 0.61 1.34 3.03 4/1368 220349
+    Finished `release` profile [optimized] target(s) in 0.10s
+     Running unittests src/lib.rs (target/release/build/nes-audio-output/d6eb88bc15faa463/out/nes_audio_output-d6eb88bc15faa463)
+
+running 1 test
+test probe::tests::cpal_representative_workload_baseline ... === ChipComposer CPAL representative workload baseline ===
+environment: os=linux arch=x86_64 logical_cpus=Some(16) build_profile=release debug_assertions=false package=0.1.0 rustc_version=Some("rustc 1.101.0 (4fe83d837 2026-12-22) (Arch Linux rust 1:1.101.0-1)")
+kernel=Some("7.3.10-rt2-arch1-1-rt")
+cpu_model=Some("AMD Ryzen 7 5700U with Radeon Graphics")
+governor_cpu0=Some("powersave") platform_profile=None
+loadavg_before=Some("0.61 1.34 3.03 5/1373 220372")
+observability_note: CPAL 0.18.2 reports only ALSA-plugin-boundary stream errors/Xrun; JACK/PulseAudio/ALSA internal underrun counters are not observable here; absence of CPAL errors is not proof of zero host underruns.
+probe_config: workloads=["strict", "stress"] paths=["CpalPlaybackController", "AudioStreamHandle"] devices=["PulseAudio Sound Server"] repetitions=10 duration_ms=10000 warmup_ms=2000 sample_rate=None buffer_frames=Some(256)
+instrumentation_overhead_ns_per_callback=2480.9
+workload strict: fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 operations=633 loop_range=Some((1193181, 2416193))
+workload stress: fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 operations=3141 loop_range=Some((0, 1909090))
+cpal_available_hosts: ["ALSA"]
+cpal_default_host: ALSA
+cpal_output_devices: count=45 names=["Discard all samples (playback) or generate zero samples (capture)", "Default Audio Device", "Default Audio Device", "Rate Converter Plugin Using Libav/FFmpeg Library", "Rate Converter Plugin Using Samplerate Library", "Rate Converter Plugin Using Speex Resampler", "JACK Audio Connection Kit", "Open Sound System", "PipeWire Sound Server", "PulseAudio Sound Server", "Plugin using Speex DSP (resample, agc, denoise, echo, dereverb)", "Plugin for channel upmix (4,6,8)", "Plugin for channel downmix (stereo) with a simple spacialization", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen", "HD-Audio Generic, VA2261 Series", "HD-Audio Generic", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic", "Default Audio Device", "Default Audio Device", "Launchkey MK3 88", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "HD-Audio Generic, VA2261 Series", "HD-Audio Generic, VA2261 Series", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic, ALC257 Analog"]
+proc_asound_cards="0 [Gen            ]: USB-Audio - Scarlett Solo 4th Gen | Focusrite Scarlett Solo 4th Gen at usb-0000:04:00.3-1, high speed | 1 [Generic        ]: HDA-Intel - HD-Audio Generic | HD-Audio Generic at 0xfd4c8000 irq 80 | 2 [Generic_1      ]: HDA-Intel - HD-Audio Generic | HD-Audio Generic at 0xfd4c0000 irq 81 | 3 [L88            ]: USB-Audio - Launchkey MK3 88 | Focusrite - Novation Launchkey MK3 88 at usb-0000:04:00.3-2, full speed"
+device_configs: device="PulseAudio Sound Server" default_sample_rate=48000 channels=2 sample_format=F32
+  supported_format_summary: format=F32 range_count=32 channels=1..=32 rates=1..=768000
+  supported_format_summary: format=I16 range_count=32 channels=1..=32 rates=1..=768000
+  supported_format_summary: format=I24 range_count=32 channels=1..=32 rates=1..=768000
+  supported_format_summary: format=I32 range_count=32 channels=1..=32 rates=1..=768000
+  supported_format_summary: format=U8 range_count=32 channels=1..=32 rates=1..=768000
+device_configs: device="PulseAudio Sound Server" supported_range_count=160
+
+--- workload=strict path=CpalPlaybackController repetition=1/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=571 elapsed_ms=2003 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2825 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2825 bucket_width_us=1.000 histogram_buckets=20001 min_us=30.031 mean_us=75.655 p95_upper=<= 99.000 us p99_upper=<= 124.000 us max_us=465.834 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2824 min_us=41.904 mean_us=3539.324 p95_upper=<= 11000.000 us p99_upper=<= 11200.000 us max_us=11570.496 overflow=0 late_1.5x=937 late_2x=937
+  cpal_callback_to_playback_latency: min_us=45291.667 mean_us=52193.679 max_us=59520.833 last_us=Some(55145.833)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.164 process_cpu_ms=Some(542.180167) process_cpu_load_pct_of_one_core=Some(5.421712687224863) callback_tid=Some(220377) callback_thread_cpu_ms=Some(334.61615) callback_thread_load_pct_of_one_core=Some(3.346106582694933) callback_thread_cpu_us_per_callback=Some(118.4481946902655)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3619442) position_after=Some(21526491) position_delta=Some(17907049) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(55145833)
+
+--- workload=strict path=CpalPlaybackController repetition=2/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=574 elapsed_ms=2005 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2825 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2825 bucket_width_us=1.000 histogram_buckets=20001 min_us=42.184 mean_us=80.348 p95_upper=<= 103.000 us p99_upper=<= 125.000 us max_us=172.924 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2824 min_us=56.082 mean_us=3539.386 p95_upper=<= 11000.000 us p99_upper=<= 11200.000 us max_us=11307.269 overflow=0 late_1.5x=937 late_2x=937
+  cpal_callback_to_playback_latency: min_us=44541.667 mean_us=50450.154 max_us=56250.000 last_us=Some(54708.333)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.373 process_cpu_ms=Some(581.123931) process_cpu_load_pct_of_one_core=Some(5.811022751196234) callback_tid=Some(220417) callback_thread_cpu_ms=Some(355.93375) callback_thread_load_pct_of_one_core=Some(3.5592048594684225) callback_thread_cpu_us_per_callback=Some(125.99424778761062)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3638458) position_after=Some(21545507) position_delta=Some(17907049) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(54708333)
+
+--- workload=strict path=CpalPlaybackController repetition=3/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=574 elapsed_ms=2004 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2825 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2825 bucket_width_us=1.000 histogram_buckets=20001 min_us=44.488 mean_us=85.074 p95_upper=<= 127.000 us p99_upper=<= 140.000 us max_us=176.905 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2824 min_us=59.853 mean_us=3539.465 p95_upper=<= 11050.000 us p99_upper=<= 11200.000 us max_us=11399.249 overflow=0 late_1.5x=937 late_2x=937
+  cpal_callback_to_playback_latency: min_us=44583.333 mean_us=50399.085 max_us=56354.167 last_us=Some(54708.333)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.482 process_cpu_ms=Some(587.144407) process_cpu_load_pct_of_one_core=Some(5.8711609772955775) callback_tid=Some(220428) callback_thread_cpu_ms=Some(372.212181) callback_thread_load_pct_of_one_core=Some(3.721942347244872) callback_thread_cpu_us_per_callback=Some(131.7565242477876)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3638458) position_after=Some(21545507) position_delta=Some(17907049) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(54708333)
+
+--- workload=strict path=CpalPlaybackController repetition=4/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=574 elapsed_ms=2004 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2822 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2822 bucket_width_us=1.000 histogram_buckets=20001 min_us=29.054 mean_us=80.628 p95_upper=<= 124.000 us p99_upper=<= 138.000 us max_us=197.089 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2821 min_us=41.415 mean_us=3539.157 p95_upper=<= 11050.000 us p99_upper=<= 11250.000 us max_us=11465.109 overflow=0 late_1.5x=936 late_2x=936
+  cpal_callback_to_playback_latency: min_us=44833.333 mean_us=50821.226 max_us=56812.500 last_us=Some(55104.167)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.157 process_cpu_ms=Some(580.103798) process_cpu_load_pct_of_one_core=Some(5.8009471116440645) callback_tid=Some(220443) callback_thread_cpu_ms=Some(358.926589) callback_thread_load_pct_of_one_core=Some(3.589209667184089) callback_thread_cpu_us_per_callback=Some(127.1887274982282)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3638458) position_after=Some(21526491) position_delta=Some(17888033) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(55104167)
+
+--- workload=strict path=CpalPlaybackController repetition=5/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=571 elapsed_ms=2004 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2823 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2823 bucket_width_us=1.000 histogram_buckets=20001 min_us=29.821 mean_us=78.209 p95_upper=<= 112.000 us p99_upper=<= 138.000 us max_us=202.397 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2822 min_us=40.437 mean_us=3541.713 p95_upper=<= 11050.000 us p99_upper=<= 11250.000 us max_us=11446.881 overflow=0 late_1.5x=937 late_2x=937
+  cpal_callback_to_playback_latency: min_us=44875.000 mean_us=50665.323 max_us=56687.500 last_us=Some(55541.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.428 process_cpu_ms=Some(572.475544) process_cpu_load_pct_of_one_core=Some(5.724510532845482) callback_tid=Some(220462) callback_thread_cpu_ms=Some(351.848931) callback_thread_load_pct_of_one_core=Some(3.5183387877263157) callback_thread_cpu_us_per_callback=Some(124.63653241232731)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3619442) position_after=Some(21526491) position_delta=Some(17907049) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(55541667)
+
+--- workload=strict path=CpalPlaybackController repetition=6/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=571 elapsed_ms=2000 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2825 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2825 bucket_width_us=1.000 histogram_buckets=20001 min_us=43.510 mean_us=75.165 p95_upper=<= 106.000 us p99_upper=<= 115.000 us max_us=134.373 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2824 min_us=59.434 mean_us=3539.391 p95_upper=<= 11050.000 us p99_upper=<= 11250.000 us max_us=11498.772 overflow=0 late_1.5x=937 late_2x=937
+  cpal_callback_to_playback_latency: min_us=44895.833 mean_us=50696.688 max_us=56645.833 last_us=Some(54958.333)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.129 process_cpu_ms=Some(546.832289) process_cpu_load_pct_of_one_core=Some(5.468252486796057) callback_tid=Some(220474) callback_thread_cpu_ms=Some(338.523326) callback_thread_load_pct_of_one_core=Some(3.38518967602144) callback_thread_cpu_us_per_callback=Some(119.83126584070796)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3619442) position_after=Some(21526491) position_delta=Some(17907049) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(54958333)
+
+--- workload=strict path=CpalPlaybackController repetition=7/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=571 elapsed_ms=2001 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2825 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2825 bucket_width_us=1.000 histogram_buckets=20001 min_us=29.543 mean_us=77.075 p95_upper=<= 101.000 us p99_upper=<= 126.000 us max_us=146.385 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2824 min_us=41.765 mean_us=3539.048 p95_upper=<= 11000.000 us p99_upper=<= 11200.000 us max_us=11458.404 overflow=0 late_1.5x=937 late_2x=937
+  cpal_callback_to_playback_latency: min_us=45041.667 mean_us=50898.296 max_us=56979.167 last_us=Some(56312.5)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.178 process_cpu_ms=Some(560.787275) process_cpu_load_pct_of_one_core=Some(5.607772872200482) callback_tid=Some(220496) callback_thread_cpu_ms=Some(341.262195) callback_thread_load_pct_of_one_core=Some(3.412561170238021) callback_thread_cpu_us_per_callback=Some(120.80077699115044)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3619442) position_after=Some(21526491) position_delta=Some(17907049) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(56312500)
+
+--- workload=strict path=CpalPlaybackController repetition=8/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=574 elapsed_ms=2004 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2825 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2825 bucket_width_us=1.000 histogram_buckets=20001 min_us=44.349 mean_us=82.754 p95_upper=<= 125.000 us p99_upper=<= 135.000 us max_us=169.782 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2824 min_us=60.412 mean_us=3538.919 p95_upper=<= 11000.000 us p99_upper=<= 11200.000 us max_us=11336.952 overflow=0 late_1.5x=937 late_2x=937
+  cpal_callback_to_playback_latency: min_us=45125.000 mean_us=51203.849 max_us=57083.333 last_us=Some(55458.333)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.490 process_cpu_ms=Some(593.906593) process_cpu_load_pct_of_one_core=Some(5.93877477206476) callback_tid=Some(220513) callback_thread_cpu_ms=Some(364.549466) callback_thread_load_pct_of_one_core=Some(3.645315942553411) callback_thread_cpu_us_per_callback=Some(129.04405876106193)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3638458) position_after=Some(21545507) position_delta=Some(17907049) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(55458333)
+
+--- workload=strict path=CpalPlaybackController repetition=9/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=571 elapsed_ms=2001 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2822 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2822 bucket_width_us=1.000 histogram_buckets=20001 min_us=44.627 mean_us=84.417 p95_upper=<= 128.000 us p99_upper=<= 137.000 us max_us=156.582 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2821 min_us=60.342 mean_us=3539.313 p95_upper=<= 11050.000 us p99_upper=<= 11200.000 us max_us=11420.900 overflow=0 late_1.5x=936 late_2x=936
+  cpal_callback_to_playback_latency: min_us=45708.333 mean_us=52754.267 max_us=60020.833 last_us=Some(55000.0)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.176 process_cpu_ms=Some(612.550745) process_cpu_load_pct_of_one_core=Some(6.125399584163483) callback_tid=Some(220525) callback_thread_cpu_ms=Some(374.062069) callback_thread_load_pct_of_one_core=Some(3.740554820325836) callback_thread_cpu_us_per_callback=Some(132.55211516654856)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3619442) position_after=Some(21526491) position_delta=Some(17907049) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(55000000)
+
+--- workload=strict path=CpalPlaybackController repetition=10/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=574 elapsed_ms=2000 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2822 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2822 bucket_width_us=1.000 histogram_buckets=20001 min_us=43.859 mean_us=76.795 p95_upper=<= 122.000 us p99_upper=<= 131.000 us max_us=511.160 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2821 min_us=59.364 mean_us=3539.153 p95_upper=<= 11100.000 us p99_upper=<= 11300.000 us max_us=11520.074 overflow=0 late_1.5x=936 late_2x=936
+  cpal_callback_to_playback_latency: min_us=45083.333 mean_us=51199.917 max_us=57500.000 last_us=Some(55187.5)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.350 process_cpu_ms=Some(585.659347) process_cpu_load_pct_of_one_core=Some(5.856388517484887) callback_tid=Some(220536) callback_thread_cpu_ms=Some(345.78038) callback_thread_load_pct_of_one_core=Some(3.4576827935498837) callback_thread_cpu_us_per_callback=Some(122.53025513819986)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3638458) position_after=Some(21526491) position_delta=Some(17888033) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(55187500)
+
+--- aggregate workload=strict path=CpalPlaybackController device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) repetitions=10 ---
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=28239 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=28239 bucket_width_us=1.000 histogram_buckets=20001 min_us=29.054 mean_us=79.612 p95_upper=<= 119.000 us p99_upper=<= 133.000 us max_us=511.160 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=28229 min_us=40.437 mean_us=3539.487 p95_upper=<= 11050.000 us p99_upper=<= 11250.000 us max_us=11570.496 overflow=0 late_1.5x=9367 late_2x=9367
+  cpal_callback_to_playback_latency: min_us=44541.667 mean_us=51128.133 max_us=60020.833 last_us=Some(55187.5)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=100002.927 process_cpu_ms=Some(5762.764096) process_cpu_load_pct_of_one_core=Some(5.762595447074882) callback_tid_first_repetition_representative=Some(220377) callback_thread_cpu_ms=Some(3537.715037) callback_thread_load_pct_of_one_core=Some(3.537611504766436) callback_thread_cpu_us_per_callback=Some(125.27763153794398)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  aggregate_stream_checks: last_repetition_cumulative_xrun_count=0 last_repetition_cumulative_callback_error_count=0 warmup_cpal_errors_total_sum=0 armed_xrun_delta_sum=0 armed_callback_error_delta_sum=0 callback_tid_scope=first_repetition_representative_only
+
+--- workload=strict path=AudioStreamHandle repetition=1/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=574 elapsed_ms=2007 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2825 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2825 bucket_width_us=1.000 histogram_buckets=20001 min_us=40.996 mean_us=72.610 p95_upper=<= 85.000 us p99_upper=<= 121.000 us max_us=135.490 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2824 min_us=56.221 mean_us=3539.313 p95_upper=<= 11100.000 us p99_upper=<= 11250.000 us max_us=11422.018 overflow=0 late_1.5x=937 late_2x=937
+  cpal_callback_to_playback_latency: min_us=45000.000 mean_us=51301.120 max_us=57625.000 last_us=Some(54958.333)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.607 process_cpu_ms=Some(564.676972) process_cpu_load_pct_of_one_core=Some(5.64642717441368) callback_tid=Some(220547) callback_thread_cpu_ms=Some(333.955595) callback_thread_load_pct_of_one_core=Some(3.3393533651226868) callback_thread_cpu_us_per_callback=Some(118.21436991150443)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(54958333)
+
+--- workload=strict path=AudioStreamHandle repetition=2/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=574 elapsed_ms=2002 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2822 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2822 bucket_width_us=1.000 histogram_buckets=20001 min_us=44.139 mean_us=77.592 p95_upper=<= 90.000 us p99_upper=<= 102.000 us max_us=156.372 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2821 min_us=59.574 mean_us=3539.194 p95_upper=<= 11050.000 us p99_upper=<= 11200.000 us max_us=11349.245 overflow=0 late_1.5x=936 late_2x=936
+  cpal_callback_to_playback_latency: min_us=45000.000 mean_us=51012.055 max_us=56937.500 last_us=Some(55437.5)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.367 process_cpu_ms=Some(558.317902) process_cpu_load_pct_of_one_core=Some(5.582974321921379) callback_tid=Some(220571) callback_thread_cpu_ms=Some(351.12929) callback_thread_load_pct_of_one_core=Some(3.5111641642192684) callback_thread_cpu_us_per_callback=Some(124.42568745570517)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(55437500)
+
+--- workload=strict path=AudioStreamHandle repetition=3/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=571 elapsed_ms=2003 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2825 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2825 bucket_width_us=1.000 histogram_buckets=20001 min_us=43.929 mean_us=77.891 p95_upper=<= 107.000 us p99_upper=<= 128.000 us max_us=179.699 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2824 min_us=60.552 mean_us=3539.350 p95_upper=<= 11050.000 us p99_upper=<= 11200.000 us max_us=11350.712 overflow=0 late_1.5x=937 late_2x=937
+  cpal_callback_to_playback_latency: min_us=44687.500 mean_us=50516.548 max_us=56458.333 last_us=Some(55437.5)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.404 process_cpu_ms=Some(563.264179) process_cpu_load_pct_of_one_core=Some(5.632414220752032) callback_tid=Some(220582) callback_thread_cpu_ms=Some(349.203079) callback_thread_load_pct_of_one_core=Some(3.4918897054342866) callback_thread_cpu_us_per_callback=Some(123.61170938053097)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(55437500)
+
+--- workload=strict path=AudioStreamHandle repetition=4/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=574 elapsed_ms=2002 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2825 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2825 bucket_width_us=1.000 histogram_buckets=20001 min_us=36.177 mean_us=84.076 p95_upper=<= 126.000 us p99_upper=<= 144.000 us max_us=188.290 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2824 min_us=59.644 mean_us=3539.308 p95_upper=<= 11050.000 us p99_upper=<= 11200.000 us max_us=11436.686 overflow=0 late_1.5x=937 late_2x=937
+  cpal_callback_to_playback_latency: min_us=45020.833 mean_us=50880.353 max_us=56958.333 last_us=Some(55666.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.142 process_cpu_ms=Some(599.698433) process_cpu_load_pct_of_one_core=Some(5.996899290369923) callback_tid=Some(220592) callback_thread_cpu_ms=Some(371.435873) callback_thread_load_pct_of_one_core=Some(3.714306058911501) callback_thread_cpu_us_per_callback=Some(131.4817249557522)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(55666667)
+
+--- workload=strict path=AudioStreamHandle repetition=5/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=574 elapsed_ms=2007 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2822 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2822 bucket_width_us=1.000 histogram_buckets=20001 min_us=44.139 mean_us=82.822 p95_upper=<= 124.000 us p99_upper=<= 133.000 us max_us=162.379 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2821 min_us=59.574 mean_us=3539.188 p95_upper=<= 11050.000 us p99_upper=<= 11200.000 us max_us=11467.276 overflow=0 late_1.5x=936 late_2x=936
+  cpal_callback_to_playback_latency: min_us=44812.500 mean_us=50857.119 max_us=57000.000 last_us=Some(55895.833)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.171 process_cpu_ms=Some(605.663527) process_cpu_load_pct_of_one_core=Some(6.056531736012586) callback_tid=Some(220606) callback_thread_cpu_ms=Some(370.642671) callback_thread_load_pct_of_one_core=Some(3.7063633512010568) callback_thread_cpu_us_per_callback=Some(131.3404220411056)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(55895833)
+
+--- workload=strict path=AudioStreamHandle repetition=6/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=571 elapsed_ms=2002 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2825 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2825 bucket_width_us=1.000 histogram_buckets=20001 min_us=43.790 mean_us=78.243 p95_upper=<= 116.000 us p99_upper=<= 137.000 us max_us=182.982 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2824 min_us=59.644 mean_us=3538.880 p95_upper=<= 11050.000 us p99_upper=<= 11250.000 us max_us=11479.777 overflow=0 late_1.5x=937 late_2x=937
+  cpal_callback_to_playback_latency: min_us=44875.000 mean_us=50971.327 max_us=57208.333 last_us=Some(56437.5)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.170 process_cpu_ms=Some(573.592284) process_cpu_load_pct_of_one_core=Some(5.7358252609934945) callback_tid=Some(220618) callback_thread_cpu_ms=Some(345.145336) callback_thread_load_pct_of_one_core=Some(3.451394644184034) callback_thread_cpu_us_per_callback=Some(122.17534017699114)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(56437500)
+
+--- workload=strict path=AudioStreamHandle repetition=7/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=574 elapsed_ms=2001 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2822 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2822 bucket_width_us=1.000 histogram_buckets=20001 min_us=44.209 mean_us=75.881 p95_upper=<= 105.000 us p99_upper=<= 118.000 us max_us=144.150 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2821 min_us=57.968 mean_us=3539.280 p95_upper=<= 11050.000 us p99_upper=<= 11200.000 us max_us=11532.437 overflow=0 late_1.5x=936 late_2x=936
+  cpal_callback_to_playback_latency: min_us=45083.333 mean_us=50958.761 max_us=56708.333 last_us=Some(54583.333)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.172 process_cpu_ms=Some(541.455671) process_cpu_load_pct_of_one_core=Some(5.414463762066382) callback_tid=Some(220637) callback_thread_cpu_ms=Some(344.448062) callback_thread_load_pct_of_one_core=Some(3.4444214909940327) callback_thread_cpu_us_per_callback=Some(122.05813678242382)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(54583333)
+
+--- workload=strict path=AudioStreamHandle repetition=8/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=574 elapsed_ms=2010 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2825 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2825 bucket_width_us=1.000 histogram_buckets=20001 min_us=44.069 mean_us=73.274 p95_upper=<= 83.000 us p99_upper=<= 89.000 us max_us=527.294 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2824 min_us=58.456 mean_us=3538.923 p95_upper=<= 11000.000 us p99_upper=<= 11200.000 us max_us=11455.054 overflow=0 late_1.5x=937 late_2x=937
+  cpal_callback_to_playback_latency: min_us=45166.667 mean_us=51304.033 max_us=57270.833 last_us=Some(55437.5)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.143 process_cpu_ms=Some(572.84245) process_cpu_load_pct_of_one_core=Some(5.728342482738) callback_tid=Some(220648) callback_thread_cpu_ms=Some(337.196787) callback_thread_load_pct_of_one_core=Some(3.3719195915296725) callback_thread_cpu_us_per_callback=Some(119.36169451327434)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(55437500)
+
+--- workload=strict path=AudioStreamHandle repetition=9/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=574 elapsed_ms=2005 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2822 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2822 bucket_width_us=1.000 histogram_buckets=20001 min_us=43.440 mean_us=79.185 p95_upper=<= 121.000 us p99_upper=<= 136.000 us max_us=186.962 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2821 min_us=58.526 mean_us=3539.242 p95_upper=<= 11000.000 us p99_upper=<= 11200.000 us max_us=11457.988 overflow=0 late_1.5x=936 late_2x=936
+  cpal_callback_to_playback_latency: min_us=45750.000 mean_us=52344.030 max_us=59208.333 last_us=Some(55104.167)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.170 process_cpu_ms=Some(580.621889) process_cpu_load_pct_of_one_core=Some(5.806120429809751) callback_tid=Some(220659) callback_thread_cpu_ms=Some(352.739112) callback_thread_load_pct_of_one_core=Some(3.527331303515755) callback_thread_cpu_us_per_callback=Some(124.99614174344437)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(55104167)
+
+--- workload=strict path=AudioStreamHandle repetition=10/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 compilation_content_hash=02bf6ff7c9c4431e30b2ec37505d55dd15e5464eea1d65be19ce793d63323e80 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=571 elapsed_ms=2000 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2825 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2825 bucket_width_us=1.000 histogram_buckets=20001 min_us=44.419 mean_us=83.618 p95_upper=<= 126.000 us p99_upper=<= 138.000 us max_us=154.976 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2824 min_us=60.761 mean_us=3539.476 p95_upper=<= 11050.000 us p99_upper=<= 11200.000 us max_us=11406.725 overflow=0 late_1.5x=937 late_2x=937
+  cpal_callback_to_playback_latency: min_us=45250.000 mean_us=51629.026 max_us=57958.333 last_us=Some(54520.833)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.260 process_cpu_ms=Some(597.255784) process_cpu_load_pct_of_one_core=Some(5.972402836437465) callback_tid=Some(220673) callback_thread_cpu_ms=Some(369.347198) callback_thread_load_pct_of_one_core=Some(3.6933761247014227) callback_thread_cpu_us_per_callback=Some(130.74237097345133)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(54520833)
+
+--- aggregate workload=strict path=AudioStreamHandle device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) repetitions=10 ---
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=28238 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=28238 bucket_width_us=1.000 histogram_buckets=20001 min_us=36.177 mean_us=78.519 p95_upper=<= 114.000 us p99_upper=<= 133.000 us max_us=527.294 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=28228 min_us=56.221 mean_us=3539.216 p95_upper=<= 11050.000 us p99_upper=<= 11200.000 us max_us=11532.437 overflow=0 late_1.5x=9366 late_2x=9366
+  cpal_callback_to_playback_latency: min_us=44687.500 mean_us=51177.388 max_us=59208.333 last_us=Some(54520.833)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=100002.604 process_cpu_ms=Some(5757.389091) process_cpu_load_pct_of_one_core=Some(5.757239162589755) callback_tid_first_repetition_representative=Some(220547) callback_thread_cpu_ms=Some(3525.243003) callback_thread_load_pct_of_one_core=Some(3.52515120199944) callback_thread_cpu_us_per_callback=Some(124.8403924853035)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  aggregate_stream_checks: last_repetition_cumulative_xrun_count=0 last_repetition_cumulative_callback_error_count=0 warmup_cpal_errors_total_sum=0 armed_xrun_delta_sum=0 armed_callback_error_delta_sum=0 callback_tid_scope=first_repetition_representative_only
+device_configs: device="PulseAudio Sound Server" default_sample_rate=48000 channels=2 sample_format=F32
+  supported_format_summary: format=F32 range_count=32 channels=1..=32 rates=1..=768000
+  supported_format_summary: format=I16 range_count=32 channels=1..=32 rates=1..=768000
+  supported_format_summary: format=I24 range_count=32 channels=1..=32 rates=1..=768000
+  supported_format_summary: format=I32 range_count=32 channels=1..=32 rates=1..=768000
+  supported_format_summary: format=U8 range_count=32 channels=1..=32 rates=1..=768000
+device_configs: device="PulseAudio Sound Server" supported_range_count=160
+
+--- workload=stress path=CpalPlaybackController repetition=1/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=571 elapsed_ms=2002 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2825 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2825 bucket_width_us=1.000 histogram_buckets=20001 min_us=50.983 mean_us=94.590 p95_upper=<= 143.000 us p99_upper=<= 162.000 us max_us=230.194 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2824 min_us=66.348 mean_us=3538.901 p95_upper=<= 11050.000 us p99_upper=<= 11200.000 us max_us=11532.019 overflow=0 late_1.5x=937 late_2x=937
+  cpal_callback_to_playback_latency: min_us=45229.167 mean_us=51068.613 max_us=57020.833 last_us=Some(56083.333)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=Some(StreamError)
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.158 process_cpu_ms=Some(619.446855) process_cpu_load_pct_of_one_core=Some(6.194370690092963) callback_tid=Some(220685) callback_thread_cpu_ms=Some(390.944216) callback_thread_load_pct_of_one_core=Some(3.9093803988265834) callback_thread_cpu_us_per_callback=Some(138.38733309734513)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3619442) position_after=Some(21526491) position_delta=Some(17907049) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=332 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=332 warmup_cpal_error_kind_code=10 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=332 warmup_xrun_delta=0 warmup_callback_error_delta=332 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=Some(StreamError)
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=Some(StreamError) xrun_count=0 callback_error_count=332 queue_overflow=Some(0) last_callback_latency_ns=Some(56083333)
+  FAIL: warm-up CPAL errors observed (total=332 xrun=0 other=332)
+  FAIL: device_error is set: StreamError
+measurement_failure: workload=stress path=CpalPlaybackController device="PulseAudio Sound Server" repetition=1: warm-up CPAL errors observed (total=332); device_error is set: StreamError
+
+--- workload=stress path=CpalPlaybackController repetition=2/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=574 elapsed_ms=2003 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2822 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2822 bucket_width_us=1.000 histogram_buckets=20001 min_us=34.292 mean_us=90.642 p95_upper=<= 119.000 us p99_upper=<= 152.000 us max_us=207.635 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2821 min_us=46.165 mean_us=3539.266 p95_upper=<= 11050.000 us p99_upper=<= 11200.000 us max_us=11393.036 overflow=0 late_1.5x=936 late_2x=936
+  cpal_callback_to_playback_latency: min_us=45250.000 mean_us=51250.487 max_us=57104.167 last_us=Some(54750.0)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.157 process_cpu_ms=Some(602.460267) process_cpu_load_pct_of_one_core=Some(6.024508044859492) callback_tid=Some(220706) callback_thread_cpu_ms=Some(375.564142) callback_thread_load_pct_of_one_core=Some(3.755582432193412) callback_thread_cpu_us_per_callback=Some(133.08438766832032)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3638458) position_after=Some(21526491) position_delta=Some(17888033) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(54750000)
+
+--- workload=stress path=CpalPlaybackController repetition=3/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=574 elapsed_ms=2007 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2822 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2822 bucket_width_us=1.000 histogram_buckets=20001 min_us=52.869 mean_us=96.393 p95_upper=<= 121.000 us p99_upper=<= 132.000 us max_us=167.477 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2821 min_us=67.745 mean_us=3539.182 p95_upper=<= 11000.000 us p99_upper=<= 11150.000 us max_us=11371.526 overflow=0 late_1.5x=936 late_2x=936
+  cpal_callback_to_playback_latency: min_us=45145.833 mean_us=51106.898 max_us=56833.333 last_us=Some(54729.167)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.164 process_cpu_ms=Some(603.037513) process_cpu_load_pct_of_one_core=Some(6.030275956081626) callback_tid=Some(220716) callback_thread_cpu_ms=Some(393.18716) callback_thread_load_pct_of_one_core=Some(3.9318069375031057) callback_thread_cpu_us_per_callback=Some(139.32925584691708)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3638458) position_after=Some(21526491) position_delta=Some(17888033) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(54729167)
+
+--- workload=stress path=CpalPlaybackController repetition=4/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=574 elapsed_ms=2005 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2822 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2822 bucket_width_us=1.000 histogram_buckets=20001 min_us=52.590 mean_us=93.999 p95_upper=<= 115.000 us p99_upper=<= 146.000 us max_us=184.587 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2821 min_us=67.745 mean_us=3539.293 p95_upper=<= 10950.000 us p99_upper=<= 11150.000 us max_us=11429.074 overflow=0 late_1.5x=936 late_2x=936
+  cpal_callback_to_playback_latency: min_us=45875.000 mean_us=52685.632 max_us=59895.833 last_us=Some(55437.5)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.334 process_cpu_ms=Some(613.480311) process_cpu_load_pct_of_one_core=Some(6.134598073942034) callback_tid=Some(220727) callback_thread_cpu_ms=Some(392.260486) callback_thread_load_pct_of_one_core=Some(3.922473759551782) callback_thread_cpu_us_per_callback=Some(139.00088093550673)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3638458) position_after=Some(21526491) position_delta=Some(17888033) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(55437500)
+
+--- workload=stress path=CpalPlaybackController repetition=5/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=577 elapsed_ms=2009 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2822 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2822 bucket_width_us=1.000 histogram_buckets=20001 min_us=53.427 mean_us=102.943 p95_upper=<= 147.000 us p99_upper=<= 160.000 us max_us=179.140 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2821 min_us=68.583 mean_us=3539.193 p95_upper=<= 10950.000 us p99_upper=<= 11100.000 us max_us=11399.252 overflow=0 late_1.5x=936 late_2x=936
+  cpal_callback_to_playback_latency: min_us=44979.167 mean_us=51142.621 max_us=57395.833 last_us=Some(54520.833)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.170 process_cpu_ms=Some(675.463189) process_cpu_load_pct_of_one_core=Some(6.754516814647932) callback_tid=Some(220740) callback_thread_cpu_ms=Some(425.900675) callback_thread_load_pct_of_one_core=Some(4.258934191389968) callback_thread_cpu_us_per_callback=Some(150.9215715804394)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3657475) position_after=Some(21545507) position_delta=Some(17888032) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(54520833)
+
+--- workload=stress path=CpalPlaybackController repetition=6/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=573 elapsed_ms=2003 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2822 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2822 bucket_width_us=1.000 histogram_buckets=20001 min_us=52.450 mean_us=98.620 p95_upper=<= 144.000 us p99_upper=<= 161.000 us max_us=219.647 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2821 min_us=67.326 mean_us=3539.228 p95_upper=<= 11000.000 us p99_upper=<= 11150.000 us max_us=11445.417 overflow=0 late_1.5x=936 late_2x=936
+  cpal_callback_to_playback_latency: min_us=45125.000 mean_us=51159.896 max_us=56875.000 last_us=Some(54604.167)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.127 process_cpu_ms=Some(652.385912) process_cpu_load_pct_of_one_core=Some(6.523776191061814) callback_tid=Some(220751) callback_thread_cpu_ms=Some(409.6093) callback_thread_load_pct_of_one_core=Some(4.096040931946881) callback_thread_cpu_us_per_callback=Some(145.14858256555632)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3625781) position_after=Some(21526491) position_delta=Some(17900710) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(54604167)
+
+--- workload=stress path=CpalPlaybackController repetition=7/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=577 elapsed_ms=2007 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2822 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2822 bucket_width_us=1.000 histogram_buckets=20001 min_us=51.472 mean_us=92.608 p95_upper=<= 145.000 us p99_upper=<= 172.000 us max_us=214.061 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2821 min_us=66.558 mean_us=3539.209 p95_upper=<= 11000.000 us p99_upper=<= 11250.000 us max_us=11667.928 overflow=0 late_1.5x=936 late_2x=936
+  cpal_callback_to_playback_latency: min_us=45166.667 mean_us=51060.831 max_us=57062.500 last_us=Some(54875.0)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.155 process_cpu_ms=Some(626.867875) process_cpu_load_pct_of_one_core=Some(6.268581874082002) callback_tid=Some(220773) callback_thread_cpu_ms=Some(382.140849) callback_thread_load_pct_of_one_core=Some(3.8213494341015757) callback_thread_cpu_us_per_callback=Some(135.41490042523031)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3657475) position_after=Some(21545507) position_delta=Some(17888032) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(54875000)
+
+--- workload=stress path=CpalPlaybackController repetition=8/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=577 elapsed_ms=2008 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2822 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2822 bucket_width_us=1.000 histogram_buckets=20001 min_us=51.681 mean_us=88.354 p95_upper=<= 107.000 us p99_upper=<= 134.000 us max_us=161.051 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2821 min_us=67.745 mean_us=3539.270 p95_upper=<= 11000.000 us p99_upper=<= 11200.000 us max_us=11312.930 overflow=0 late_1.5x=936 late_2x=936
+  cpal_callback_to_playback_latency: min_us=45125.000 mean_us=51057.775 max_us=56937.500 last_us=Some(54916.667)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.348 process_cpu_ms=Some(620.092211) process_cpu_load_pct_of_one_core=Some(6.200706384324536) callback_tid=Some(220783) callback_thread_cpu_ms=Some(377.886514) callback_thread_load_pct_of_one_core=Some(3.778733675966046) callback_thread_cpu_us_per_callback=Some(133.90734018426647)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3657475) position_after=Some(21545507) position_delta=Some(17888032) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(54916667)
+
+--- workload=stress path=CpalPlaybackController repetition=9/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=574 elapsed_ms=2006 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2822 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2822 bucket_width_us=1.000 histogram_buckets=20001 min_us=52.939 mean_us=93.673 p95_upper=<= 124.000 us p99_upper=<= 135.000 us max_us=194.156 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2821 min_us=67.745 mean_us=3539.209 p95_upper=<= 11000.000 us p99_upper=<= 11200.000 us max_us=11350.574 overflow=0 late_1.5x=936 late_2x=936
+  cpal_callback_to_playback_latency: min_us=45895.833 mean_us=52803.050 max_us=60250.000 last_us=Some(55312.5)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.348 process_cpu_ms=Some(607.250689) process_cpu_load_pct_of_one_core=Some(6.072295860109203) callback_tid=Some(220793) callback_thread_cpu_ms=Some(378.108335) callback_thread_load_pct_of_one_core=Some(3.7809519509549436) callback_thread_cpu_us_per_callback=Some(133.9859443656981)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3638458) position_after=Some(21526491) position_delta=Some(17888033) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(55312500)
+
+--- workload=stress path=CpalPlaybackController repetition=10/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=577 elapsed_ms=2008 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2822 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2822 bucket_width_us=1.000 histogram_buckets=20001 min_us=51.053 mean_us=95.796 p95_upper=<= 129.000 us p99_upper=<= 149.000 us max_us=192.130 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2821 min_us=68.234 mean_us=3539.214 p95_upper=<= 11000.000 us p99_upper=<= 11150.000 us max_us=11343.032 overflow=0 late_1.5x=936 late_2x=936
+  cpal_callback_to_playback_latency: min_us=44916.667 mean_us=50907.748 max_us=56645.833 last_us=Some(54520.833)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=10000.164 process_cpu_ms=Some(630.702898) process_cpu_load_pct_of_one_core=Some(6.306925659313157) callback_tid=Some(220808) callback_thread_cpu_ms=Some(396.214832) callback_thread_load_pct_of_one_core=Some(3.9620834127533238) callback_thread_cpu_us_per_callback=Some(140.40213749114105)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=Some(3657475) position_after=Some(21545507) position_delta=Some(17888032) (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=Some(0) last_callback_latency_ns=Some(54520833)
+
+--- aggregate workload=stress path=CpalPlaybackController device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) repetitions=9 ---
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=25398 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=25398 bucket_width_us=1.000 histogram_buckets=20001 min_us=34.292 mean_us=94.781 p95_upper=<= 132.000 us p99_upper=<= 155.000 us max_us=219.647 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=25389 min_us=46.165 mean_us=3539.229 p95_upper=<= 11000.000 us p99_upper=<= 11150.000 us max_us=11667.928 overflow=0 late_1.5x=8424 late_2x=8424
+  cpal_callback_to_playback_latency: min_us=44916.667 mean_us=51463.882 max_us=60250.000 last_us=Some(54520.833)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: Some(0)
+  cpu: wall_ms=90001.967 process_cpu_ms=Some(5631.740865) process_cpu_load_pct_of_one_core=Some(6.2573530893604055) callback_tid_first_repetition_representative=Some(220706) callback_thread_cpu_ms=Some(3530.872293) callback_thread_load_pct_of_one_core=Some(3.9231056933122237) callback_thread_cpu_us_per_callback=Some(139.02166678478622)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  aggregate_stream_checks: last_repetition_cumulative_xrun_count=0 last_repetition_cumulative_callback_error_count=0 warmup_cpal_errors_total_sum=0 armed_xrun_delta_sum=0 armed_callback_error_delta_sum=0 callback_tid_scope=first_repetition_representative_only
+
+--- workload=stress path=AudioStreamHandle repetition=1/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=571 elapsed_ms=2002 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2825 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2825 bucket_width_us=1.000 histogram_buckets=20001 min_us=51.751 mean_us=102.126 p95_upper=<= 145.000 us p99_upper=<= 162.000 us max_us=175.787 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2824 min_us=67.745 mean_us=3539.441 p95_upper=<= 11000.000 us p99_upper=<= 11150.000 us max_us=11389.057 overflow=0 late_1.5x=937 late_2x=937
+  cpal_callback_to_playback_latency: min_us=45333.333 mean_us=51705.663 max_us=57854.167 last_us=Some(54875.0)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.336 process_cpu_ms=Some(643.144635) process_cpu_load_pct_of_one_core=Some(6.431230297320023) callback_tid=Some(220818) callback_thread_cpu_ms=Some(418.151003) callback_thread_load_pct_of_one_core=Some(4.181369559816597) callback_thread_cpu_us_per_callback=Some(148.01805415929203)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(54875000)
+
+--- workload=stress path=AudioStreamHandle repetition=2/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=574 elapsed_ms=2003 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2825 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2825 bucket_width_us=1.000 histogram_buckets=20001 min_us=51.053 mean_us=99.490 p95_upper=<= 145.000 us p99_upper=<= 168.000 us max_us=200.861 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2824 min_us=66.907 mean_us=3539.438 p95_upper=<= 11000.000 us p99_upper=<= 11150.000 us max_us=11498.985 overflow=0 late_1.5x=937 late_2x=937
+  cpal_callback_to_playback_latency: min_us=44833.333 mean_us=50658.547 max_us=56479.167 last_us=Some(54729.167)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.143 process_cpu_ms=Some(633.395826) process_cpu_load_pct_of_one_core=Some(6.333867723694757) callback_tid=Some(220839) callback_thread_cpu_ms=Some(409.168933) callback_thread_load_pct_of_one_core=Some(4.091630844228713) callback_thread_cpu_us_per_callback=Some(144.8385603539823)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(54729167)
+
+--- workload=stress path=AudioStreamHandle repetition=3/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=574 elapsed_ms=2003 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2822 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2822 bucket_width_us=1.000 histogram_buckets=20001 min_us=51.542 mean_us=95.590 p95_upper=<= 126.000 us p99_upper=<= 154.000 us max_us=206.797 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2821 min_us=66.767 mean_us=3539.193 p95_upper=<= 11000.000 us p99_upper=<= 11200.000 us max_us=11349.807 overflow=0 late_1.5x=936 late_2x=936
+  cpal_callback_to_playback_latency: min_us=45104.167 mean_us=51074.791 max_us=57145.833 last_us=Some(55458.333)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.144 process_cpu_ms=Some(610.180776) process_cpu_load_pct_of_one_core=Some(6.1017197969972345) callback_tid=Some(220849) callback_thread_cpu_ms=Some(392.801434) callback_thread_load_pct_of_one_core=Some(3.9279577141687967) callback_thread_cpu_us_per_callback=Some(139.19257051736358)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(55458333)
+
+--- workload=stress path=AudioStreamHandle repetition=4/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=574 elapsed_ms=2001 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2825 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2825 bucket_width_us=1.000 histogram_buckets=20001 min_us=53.009 mean_us=94.412 p95_upper=<= 124.000 us p99_upper=<= 139.000 us max_us=190.245 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2824 min_us=67.676 mean_us=3539.376 p95_upper=<= 11000.000 us p99_upper=<= 11150.000 us max_us=11442.764 overflow=0 late_1.5x=937 late_2x=937
+  cpal_callback_to_playback_latency: min_us=45541.667 mean_us=51313.783 max_us=57145.833 last_us=Some(55583.333)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.136 process_cpu_ms=Some(604.874522) process_cpu_load_pct_of_one_core=Some(6.048662735596007) callback_tid=Some(220860) callback_thread_cpu_ms=Some(383.406463) callback_thread_load_pct_of_one_core=Some(3.8340123463404354) callback_thread_cpu_us_per_callback=Some(135.71910194690267)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(55583333)
+
+--- workload=stress path=AudioStreamHandle repetition=5/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=574 elapsed_ms=2008 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2825 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2825 bucket_width_us=1.000 histogram_buckets=20001 min_us=51.472 mean_us=92.344 p95_upper=<= 123.000 us p99_upper=<= 141.000 us max_us=173.343 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2824 min_us=66.278 mean_us=3539.271 p95_upper=<= 11000.000 us p99_upper=<= 11150.000 us max_us=11306.087 overflow=0 late_1.5x=937 late_2x=937
+  cpal_callback_to_playback_latency: min_us=44895.833 mean_us=50801.895 max_us=56833.333 last_us=Some(55687.5)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.145 process_cpu_ms=Some(607.385523) process_cpu_load_pct_of_one_core=Some(6.07376712697094) callback_tid=Some(220872) callback_thread_cpu_ms=Some(384.590955) callback_thread_load_pct_of_one_core=Some(3.845853763968227) callback_thread_cpu_us_per_callback=Some(136.1383911504425)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(55687500)
+
+--- workload=stress path=AudioStreamHandle repetition=6/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=574 elapsed_ms=2005 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2825 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2825 bucket_width_us=1.000 histogram_buckets=20001 min_us=50.983 mean_us=96.625 p95_upper=<= 141.000 us p99_upper=<= 156.000 us max_us=191.782 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2824 min_us=66.348 mean_us=3539.265 p95_upper=<= 11000.000 us p99_upper=<= 11200.000 us max_us=11365.801 overflow=0 late_1.5x=937 late_2x=937
+  cpal_callback_to_playback_latency: min_us=44437.500 mean_us=50487.308 max_us=56875.000 last_us=Some(55645.833)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.123 process_cpu_ms=Some(635.932825) process_cpu_load_pct_of_one_core=Some(6.359250111986099) callback_tid=Some(220882) callback_thread_cpu_ms=Some(402.133201) callback_thread_load_pct_of_one_core=Some(4.0212825992943175) callback_thread_cpu_us_per_callback=Some(142.34803575221238)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(55645833)
+
+--- workload=stress path=AudioStreamHandle repetition=7/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=574 elapsed_ms=2007 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2825 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2825 bucket_width_us=1.000 histogram_buckets=20001 min_us=36.107 mean_us=98.627 p95_upper=<= 144.000 us p99_upper=<= 157.000 us max_us=213.013 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2824 min_us=48.609 mean_us=3539.316 p95_upper=<= 11000.000 us p99_upper=<= 11150.000 us max_us=11385.077 overflow=0 late_1.5x=937 late_2x=937
+  cpal_callback_to_playback_latency: min_us=44895.833 mean_us=50903.886 max_us=57020.833 last_us=Some(55625.0)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.128 process_cpu_ms=Some(635.023943) process_cpu_load_pct_of_one_core=Some(6.350157885717542) callback_tid=Some(220901) callback_thread_cpu_ms=Some(410.915458) callback_thread_load_pct_of_one_core=Some(4.109101813790878) callback_thread_cpu_us_per_callback=Some(145.4567992920354)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(55625000)
+
+--- workload=stress path=AudioStreamHandle repetition=8/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=574 elapsed_ms=2007 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2825 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2825 bucket_width_us=1.000 histogram_buckets=20001 min_us=50.843 mean_us=93.469 p95_upper=<= 139.000 us p99_upper=<= 158.000 us max_us=207.286 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2824 min_us=66.069 mean_us=3539.367 p95_upper=<= 11000.000 us p99_upper=<= 11250.000 us max_us=11480.548 overflow=0 late_1.5x=937 late_2x=937
+  cpal_callback_to_playback_latency: min_us=44875.000 mean_us=50827.352 max_us=56895.833 last_us=Some(55333.333)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.174 process_cpu_ms=Some(616.645676) process_cpu_load_pct_of_one_core=Some(6.166349354526943) callback_tid=Some(220912) callback_thread_cpu_ms=Some(387.152841) callback_thread_load_pct_of_one_core=Some(3.8714609768927044) callback_thread_cpu_us_per_callback=Some(137.04525345132745)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(55333333)
+
+--- workload=stress path=AudioStreamHandle repetition=9/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=574 elapsed_ms=2007 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2825 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2825 bucket_width_us=1.000 histogram_buckets=20001 min_us=50.634 mean_us=94.769 p95_upper=<= 128.000 us p99_upper=<= 149.000 us max_us=179.909 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2824 min_us=65.789 mean_us=3539.307 p95_upper=<= 11000.000 us p99_upper=<= 11200.000 us max_us=11343.732 overflow=0 late_1.5x=937 late_2x=937
+  cpal_callback_to_playback_latency: min_us=45104.167 mean_us=51000.479 max_us=57041.667 last_us=Some(55854.167)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=Some(StreamError)
+  queue_overflow: None
+  cpu: wall_ms=10000.347 process_cpu_ms=Some(620.380464) process_cpu_load_pct_of_one_core=Some(6.203589601871836) callback_tid=Some(220923) callback_thread_cpu_ms=Some(402.991891) callback_thread_load_pct_of_one_core=Some(4.029779223747878) callback_thread_cpu_us_per_callback=Some(142.6519968141593)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=55 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=55 warmup_cpal_error_kind_code=10 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=55 warmup_xrun_delta=0 warmup_callback_error_delta=55 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=Some(StreamError)
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=Some(StreamError) xrun_count=0 callback_error_count=55 queue_overflow=None last_callback_latency_ns=Some(55854167)
+  FAIL: warm-up CPAL errors observed (total=55 xrun=0 other=55)
+  FAIL: device_error is set: StreamError
+measurement_failure: workload=stress path=AudioStreamHandle device="PulseAudio Sound Server" repetition=9: warm-up CPAL errors observed (total=55); device_error is set: StreamError
+
+--- workload=stress path=AudioStreamHandle repetition=10/10 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) duration_ms=10000 warmup_ms=2000 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 compilation_content_hash=6fc9e9deba76dac2baaa6110682f827c7a4a9e27be99bdd49bc04cb3fdb1cd48 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+  warmup: callbacks=574 elapsed_ms=2009 min_callbacks=100 min_warmup_ms=2000 (excluded)
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=2822 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=2822 bucket_width_us=1.000 histogram_buckets=20001 min_us=50.634 mean_us=87.577 p95_upper=<= 104.000 us p99_upper=<= 115.000 us max_us=151.204 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=2821 min_us=65.859 mean_us=3539.211 p95_upper=<= 11000.000 us p99_upper=<= 11150.000 us max_us=11393.388 overflow=0 late_1.5x=936 late_2x=936
+  cpal_callback_to_playback_latency: min_us=44791.667 mean_us=50750.265 max_us=56833.333 last_us=Some(55833.333)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=10000.224 process_cpu_ms=Some(607.590909) process_cpu_load_pct_of_one_core=Some(6.075773070453117) callback_tid=Some(220936) callback_thread_cpu_ms=Some(374.151961) callback_thread_load_pct_of_one_core=Some(3.741435849727345) callback_thread_cpu_us_per_callback=Some(132.58396917080086)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  armed_position_progress: position_before=None position_after=None position_delta=None (AudioStreamHandle has no public position API)
+  probe_error_windows: warmup_cpal_errors_total=0 warmup_cpal_errors_xrun=0 warmup_cpal_errors_other=0 warmup_cpal_error_kind_code=0 armed_cpal_errors_total=0 armed_cpal_errors_xrun=0 armed_cpal_errors_other=0
+  device_error_state: cumulative_xrun_count=0 cumulative_callback_error_count=0 warmup_xrun_delta=0 warmup_callback_error_delta=0 armed_xrun_delta=0 armed_callback_error_delta=0 last_device_error=None
+  stream_checks: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } device_error=None xrun_count=0 callback_error_count=0 queue_overflow=None last_callback_latency_ns=Some(55833333)
+
+--- aggregate workload=stress path=AudioStreamHandle device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) repetitions=9 ---
+  negotiated_format: sample_rate=48000 channels=2 sample_format=f32
+  callbacks=25419 actual_block_frames_min=170 mean=170.00 max=170 mean_period_us=3541.67
+  steady_state_allocations: count_total=0 bytes_total=0 nonzero_callbacks=0 net_current_change_nonzero_callbacks_diagnostic=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_deallocations: count_total=0 bytes_total=0 nonzero_callbacks=0 max_count_per_callback=0 max_bytes_per_callback=0 zero=true
+  steady_state_clean=true
+  callback_exec: count=25419 bucket_width_us=1.000 histogram_buckets=20001 min_us=36.107 mean_us=95.586 p95_upper=<= 138.000 us p99_upper=<= 156.000 us max_us=213.013 overflow_callbacks=0 over_25pct=0 over_50pct=0 over_100pct=0
+  callback_interval: count=25410 min_us=48.609 mean_us=3539.320 p95_upper=<= 11000.000 us p99_upper=<= 11200.000 us max_us=11498.985 overflow=0 late_1.5x=8431 late_2x=8431
+  cpal_callback_to_playback_latency: min_us=44437.500 mean_us=50947.063 max_us=57854.167 last_us=Some(55833.333)
+  cpal_errors: total=0 xrun=0 other=0 last_kind_code=0 device_error=None
+  queue_overflow: None
+  cpu: wall_ms=90001.554 process_cpu_ms=Some(5594.174635) process_cpu_load_pct_of_one_core=Some(6.215642284488224) callback_tid_first_repetition_representative=Some(220818) callback_thread_cpu_ms=Some(3562.472249) callback_thread_load_pct_of_one_core=Some(3.9582341619552) callback_thread_cpu_us_per_callback=Some(140.14997635626892)
+  measurement_boundary: callback_exec_histogram=application_callback_body_plus_probe_instrumentation; callback_thread_cpu=/proc schedstat for whole CPAL audio thread (includes CPAL/backend internal work); probe_allocations_not_included_in_callback_exec
+  aggregate_stream_checks: last_repetition_cumulative_xrun_count=0 last_repetition_cumulative_callback_error_count=0 warmup_cpal_errors_total_sum=0 armed_xrun_delta_sum=0 armed_callback_error_delta_sum=0 callback_tid_scope=first_repetition_representative_only
+
+loadavg_after=Some("0.13 0.49 1.93 1/1342 220943")
+measurement_summary: measured_repetitions=38 configuration_failures=0 measurement_failures=2
+measurement_failures=["stress/CpalPlaybackController/PulseAudio Sound Server/1: warm-up CPAL errors observed (total=332); device_error is set: StreamError", "stress/AudioStreamHandle/PulseAudio Sound Server/9: warm-up CPAL errors observed (total=55); device_error is set: StreamError"]
+representative_workload_result=FAIL measured_repetitions=38 configuration_failures=0 measurement_failures=2
+
+thread 'probe::tests::cpal_representative_workload_baseline' (220370) panicked at crates/nes-audio-output/src/probe.rs:2249:13:
+representative workload probe failures: measured_repetitions=38 configuration_failures=[] measurement_failures=["stress/CpalPlaybackController/PulseAudio Sound Server/1: warm-up CPAL errors observed (total=332); device_error is set: StreamError", "stress/AudioStreamHandle/PulseAudio Sound Server/9: warm-up CPAL errors observed (total=55); device_error is set: StreamError"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    probe::tests::cpal_representative_workload_baseline
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 38 filtered out; finished in 481.53s
+
+error: test failed, to rerun pass `-p nes-audio-output --lib`
+FINISHED_AT 2026-12-26T18:57:40-05:00
+LOADAVG_POST 0.13 0.49 1.93 1/1339 220945
+EXIT_STATUS=101

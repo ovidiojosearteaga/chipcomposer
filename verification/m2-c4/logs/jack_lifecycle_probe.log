@@ -1,0 +1,34 @@
+STARTED_AT 2026-12-26T19:02:58-05:00
+COMMAND: cargo test --release --locked -p nes-audio-output --features callback-probe --lib -- --ignored --exact probe::tests::cpal_driver_lifecycle_recovery_and_invalid_config --nocapture --test-threads=1
+ENV: CHIPCOMPOSER_PROBE_DEVICES=JACK Audio Connection Kit
+    Finished `release` profile [optimized] target(s) in 0.09s
+     Running unittests src/lib.rs (target/release/build/nes-audio-output/d6eb88bc15faa463/out/nes_audio_output-d6eb88bc15faa463)
+
+running 1 test
+test probe::tests::cpal_driver_lifecycle_recovery_and_invalid_config ... === ChipComposer CPAL host-dependent lifecycle/recovery ===
+environment: os=linux arch=x86_64 logical_cpus=Some(16) build_profile=release debug_assertions=false package=0.1.0 rustc_version=Some("rustc 1.101.0 (4fe83d837 2026-12-22) (Arch Linux rust 1:1.101.0-1)")
+kernel=Some("7.3.10-rt2-arch1-1-rt")
+cpu_model=Some("AMD Ryzen 7 5700U with Radeon Graphics")
+governor_cpu0=Some("powersave") platform_profile=None
+loadavg_before=Some("0.36 0.43 1.48 4/1362 221490")
+observability_note: CPAL 0.18.2 reports only ALSA-plugin-boundary stream errors/Xrun; JACK/PulseAudio/ALSA internal underrun counters are not observable here; absence of CPAL errors is not proof of zero host underruns.
+scope: deterministic engine recovery policy is covered by normal tests; this ignored test exercises the real device adapter start/recover_device/resume and typed invalid-config failures. It does not perform or claim a physical device unplug/loss.
+lifecycle_config: device="JACK Audio Connection Kit" requested_sample_rate=None requested_buffer_frames=None
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+lifecycle_started: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } latency_ns=None
+lifecycle_before_recover: state=PlaybackUiState { transport: Playing, position_cycle: 2443636, generation: 0, identity: Some(TimelineIdentity { content_hash: [101, 224, 96, 139, 12, 163, 56, 5, 159, 51, 176, 168, 174, 25, 151, 141, 66, 145, 237, 113, 25, 188, 235, 67, 245, 228, 109, 110, 149, 182, 24, 209], sample_rate: 48000, region: Ntsc }) }
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+lifecycle_after_recover: state=PlaybackUiState { transport: Paused, position_cycle: 2443636, generation: 0, identity: Some(TimelineIdentity { content_hash: [101, 224, 96, 139, 12, 163, 56, 5, 159, 51, 176, 168, 174, 25, 151, 141, 66, 145, 237, 113, 25, 188, 235, 67, 245, 228, 109, 110, 149, 182, 24, 209], sample_rate: 48000, region: Ntsc }) } last_position=2443636 recovered_position=2443636 recovery_position_delta=0 (Seek ResetVoices + Pause; recovered position may advance past the earlier snapshot until the old stream stops)
+lifecycle_after_resume: state=PlaybackUiState { transport: Playing, position_cycle: 4887272, generation: 0, identity: Some(TimelineIdentity { content_hash: [101, 224, 96, 139, 12, 163, 56, 5, 159, 51, 176, 168, 174, 25, 151, 141, 66, 145, 237, 113, 25, 188, 235, 67, 245, 228, 109, 110, 149, 182, 24, 209], sample_rate: 48000, region: Ntsc }) }
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+invalid_config[0] requested_rate=Some(1) requested_buffer=None -> typed error NoStreamConfig
+snd_pcm_jack_open: WARNING: JACK client name 'nes_audio_output-d6eb88bc15faa4' truncated to 31 characters, might not be unique
+invalid_config[1] requested_rate=None requested_buffer=Some(0) -> typed error BuildStream("buffer size must be greater than 0")
+lifecycle_result=PASS (host-dependent; no physical unplug claimed)
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 38 filtered out; finished in 0.48s
+
+EXIT_STATUS=0

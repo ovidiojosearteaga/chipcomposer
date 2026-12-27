@@ -9,6 +9,14 @@ use crate::command::{CommandSource, TransportCommand};
 use crate::timeline::{ApuOperationKind, Timeline};
 
 const COMMAND_BUDGET: usize = 16;
+/// Fixed CPU-cycle work budget for one callback's pending-seek progress.
+///
+/// Kept large enough that the existing small-seek M3 tests (12,345 cycles,
+/// 50,000 cycles, and recovery positions around 20k/152k) still complete in a
+/// single callback, while remaining fixed and independent of the seek target.
+const SEEK_CYCLE_BUDGET: u64 = 262_144;
+/// Fixed timeline-operation budget for one callback's pending-seek progress.
+const SEEK_OPERATION_BUDGET: usize = 512;
 
 /// Seek policy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -18,6 +26,27 @@ pub enum SeekPolicy {
     ResetVoices,
     /// Replay the timeline from the start without rendering to reconstruct play-through state.
     ReplayFromStart,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PendingSeekPhase {
+    ResetAdvance,
+    Replay,
+    FinalAdvance,
+}
+
+/// Stack-only progress state for a bounded callback seek.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct PendingSeek {
+    target_cycle: u64,
+    policy: SeekPolicy,
+    phase: PendingSeekPhase,
+    /// Loop state captured for ReplayFromStart operation scheduling; later
+    /// SetLoop commands update effective `loop_enabled` but replay scheduling
+    /// matches direct Seek-then-SetLoop order.
+    replay_loop_enabled: bool,
+    /// Whether a SetLoop command arrived after this seek started.
+    loop_changed_after_start: bool,
 }
 
 /// Engine processing contract used by offline and real-time adapters.
@@ -116,24 +145,30 @@ impl EngineContextFactory for TimelineContextFactory {
 #[derive(Debug, Clone)]
 struct SliceDmcMemory {
     base_address: u16,
-    bytes: Arc<[u8]>,
+    /// `None` represents an empty DMC image without allocating an empty
+    /// `Arc<[u8]>` control block, so `make_apu`/`Stop` resets on no-DMC
+    /// timelines remain allocation- and deallocation-free in the callback.
+    bytes: Option<Arc<[u8]>>,
 }
 
 impl SliceDmcMemory {
     fn empty() -> Self {
         Self {
             base_address: 0,
-            bytes: Arc::from([]),
+            bytes: None,
         }
     }
 }
 
 impl DmcMemory for SliceDmcMemory {
     fn read_dmc(&mut self, cpu_address: u16) -> u8 {
+        let Some(bytes) = self.bytes.as_deref() else {
+            return 0;
+        };
         let Some(offset) = cpu_address.checked_sub(self.base_address) else {
             return 0;
         };
-        self.bytes.get(usize::from(offset)).copied().unwrap_or(0)
+        bytes.get(usize::from(offset)).copied().unwrap_or(0)
     }
 }
 
@@ -148,6 +183,7 @@ pub struct TimelineCheckpoint {
     rendering_mode: RenderingMode,
     paused: bool,
     panic: bool,
+    pending_seek: Option<PendingSeek>,
 }
 
 impl TimelineCheckpoint {
@@ -169,6 +205,7 @@ pub struct TimelineContext {
     rendering_mode: RenderingMode,
     paused: bool,
     panic: bool,
+    pending_seek: Option<PendingSeek>,
 }
 
 impl TimelineContext {
@@ -197,6 +234,7 @@ impl TimelineContext {
             rendering_mode,
             paused: false,
             panic: false,
+            pending_seek: None,
         }
     }
 
@@ -211,7 +249,12 @@ impl TimelineContext {
     }
 
     /// Seek using the selected policy.
+    ///
+    /// Direct/offline seek is synchronous (unbounded work is allowed on the
+    /// control/offline path). A callback-queued seek uses the bounded pending
+    /// state machine instead; a direct seek clears any pending callback seek.
     pub fn seek_with_policy(&mut self, cycle: u64, policy: SeekPolicy) {
+        self.pending_seek = None;
         match policy {
             SeekPolicy::ResetVoices => self.reset_to(cycle),
             SeekPolicy::ReplayFromStart => self.replay_to(cycle),
@@ -260,6 +303,7 @@ impl TimelineContext {
             rendering_mode: self.rendering_mode,
             paused: self.paused,
             panic: self.panic,
+            pending_seek: self.pending_seek,
         }
     }
 
@@ -273,16 +317,17 @@ impl TimelineContext {
         self.rendering_mode = checkpoint.rendering_mode;
         self.paused = checkpoint.paused;
         self.panic = checkpoint.panic;
+        self.pending_seek = checkpoint.pending_seek;
     }
 
     fn make_apu(timeline: &Timeline, sample_rate: u32) -> Apu<SliceDmcMemory, NullDmaObserver> {
-        let memory = timeline
-            .dmc_memory()
-            .map(|memory| SliceDmcMemory {
+        let memory = match timeline.dmc_memory() {
+            Some(memory) => SliceDmcMemory {
                 base_address: memory.base_address,
-                bytes: memory.bytes.clone(),
-            })
-            .unwrap_or_else(SliceDmcMemory::empty);
+                bytes: Some(memory.bytes.clone()),
+            },
+            None => SliceDmcMemory::empty(),
+        };
         Apu::with_dmc_memory_and_sample_rate(
             timeline.region(),
             memory,
@@ -323,7 +368,10 @@ impl TimelineContext {
         }
     }
 
-    fn loop_operation_indices(&self) -> Option<(usize, usize)> {
+    fn loop_operation_indices_for(&self, loop_enabled: bool) -> Option<(usize, usize)> {
+        if !loop_enabled {
+            return None;
+        }
         let (start, end) = self.timeline.loop_range()?;
         let operations = self.timeline.operations();
         let loop_start = operations.partition_point(|operation| operation.cpu_cycle < start);
@@ -331,15 +379,15 @@ impl TimelineContext {
         Some((loop_start, loop_end))
     }
 
-    fn next_operation_cycle(&self) -> Option<u64> {
-        if self.loop_enabled
-            && let Some((_, loop_end)) = self.loop_operation_indices()
+    fn next_operation_cycle_for(&self, loop_enabled: bool) -> Option<u64> {
+        if loop_enabled
+            && let Some((_, loop_end)) = self.loop_operation_indices_for(true)
             && self.operation_index >= loop_end
         {
             return None;
         }
         let operation = self.timeline.operations().get(self.operation_index)?;
-        match (self.timeline.loop_range(), self.loop_enabled) {
+        match (self.timeline.loop_range(), loop_enabled) {
             (Some((start, end)), true) => {
                 let length = end - start;
                 let base = if self.iteration == 0 {
@@ -353,10 +401,14 @@ impl TimelineContext {
         }
     }
 
-    fn advance_operation(&mut self) {
+    fn next_operation_cycle(&self) -> Option<u64> {
+        self.next_operation_cycle_for(self.loop_enabled)
+    }
+
+    fn advance_operation_for(&mut self, loop_enabled: bool) {
         self.operation_index += 1;
-        if self.loop_enabled
-            && let Some((loop_start, loop_end)) = self.loop_operation_indices()
+        if loop_enabled
+            && let Some((loop_start, loop_end)) = self.loop_operation_indices_for(true)
             && self.operation_index >= loop_end
         {
             self.iteration += 1;
@@ -364,11 +416,14 @@ impl TimelineContext {
         }
     }
 
-    fn apply_operation(&mut self) {
+    fn advance_operation(&mut self) {
+        self.advance_operation_for(self.loop_enabled);
+    }
+
+    fn apply_operation_at(&mut self, cycle: u64) {
         let Some(operation) = self.timeline.operations().get(self.operation_index) else {
             return;
         };
-        let cycle = self.next_operation_cycle().unwrap_or(self.apu.last_cycle());
         let kind = operation.kind.clone();
         match kind {
             ApuOperationKind::Write { address, value } => {
@@ -378,6 +433,19 @@ impl TimelineContext {
                 let _ = self.apu.read_register(cycle, 0x4015, open_bus);
             }
         }
+    }
+
+    fn apply_operation(&mut self) {
+        if self
+            .timeline
+            .operations()
+            .get(self.operation_index)
+            .is_none()
+        {
+            return;
+        }
+        let cycle = self.next_operation_cycle().unwrap_or(self.apu.last_cycle());
+        self.apply_operation_at(cycle);
     }
 
     fn process_subframe(&mut self, divisor: u32) -> i16 {
@@ -418,6 +486,145 @@ impl TimelineContext {
         (sum / divisor as i32) as i16
     }
 
+    fn begin_seek(&mut self, cycle: u64, policy: SeekPolicy) {
+        match policy {
+            SeekPolicy::ResetVoices => {
+                self.apu = Self::make_apu(&self.timeline, self.sample_rate);
+                self.render_phase = 0;
+                self.operation_index = 0;
+                self.iteration = 0;
+                self.pending_seek = Some(PendingSeek {
+                    target_cycle: cycle,
+                    policy,
+                    phase: PendingSeekPhase::ResetAdvance,
+                    replay_loop_enabled: self.loop_enabled,
+                    loop_changed_after_start: false,
+                });
+            }
+            SeekPolicy::ReplayFromStart => {
+                // Match direct replay_to(0) initialization using loop state at
+                // command-application time; later SetLoop commands update the
+                // effective flag without corrupting this replay's scheduling.
+                let replay_loop_enabled = self.loop_enabled;
+                self.reset_to(0);
+                self.render_phase = 0;
+                self.pending_seek = Some(PendingSeek {
+                    target_cycle: cycle,
+                    policy,
+                    phase: PendingSeekPhase::Replay,
+                    replay_loop_enabled,
+                    loop_changed_after_start: false,
+                });
+            }
+        }
+    }
+
+    /// Progress a pending seek within fixed cycle/operation budgets.
+    /// Returns `true` when the pending seek completed during this call.
+    fn progress_pending_seek(&mut self) -> bool {
+        let Some(mut pending) = self.pending_seek else {
+            return false;
+        };
+        let mut cycle_budget = SEEK_CYCLE_BUDGET;
+        let mut operation_budget = SEEK_OPERATION_BUDGET;
+        loop {
+            match pending.phase {
+                PendingSeekPhase::ResetAdvance => {
+                    let target = pending.target_cycle;
+                    if self.apu.last_cycle() < target {
+                        if cycle_budget == 0 {
+                            self.pending_seek = Some(pending);
+                            return false;
+                        }
+                        let goal = target.min(self.apu.last_cycle().saturating_add(cycle_budget));
+                        let before = self.apu.last_cycle();
+                        let _ = self.apu.advance_to(goal);
+                        let advanced = self.apu.last_cycle().saturating_sub(before);
+                        if self.apu.last_cycle() < target || advanced == 0 {
+                            self.pending_seek = Some(pending);
+                            return false;
+                        }
+                    }
+                    self.reposition_operations(target);
+                    self.render_phase = 0;
+                    self.pending_seek = None;
+                    return true;
+                }
+                PendingSeekPhase::Replay => {
+                    while operation_budget > 0 {
+                        let Some(operation_cycle) =
+                            self.next_operation_cycle_for(pending.replay_loop_enabled)
+                        else {
+                            pending.phase = PendingSeekPhase::FinalAdvance;
+                            break;
+                        };
+                        if operation_cycle > pending.target_cycle {
+                            pending.phase = PendingSeekPhase::FinalAdvance;
+                            break;
+                        }
+                        if operation_cycle < self.apu.last_cycle() {
+                            // Match direct replay_to: advance_to returns
+                            // NonMonotonicCycle and the replay loop stops.
+                            pending.phase = PendingSeekPhase::FinalAdvance;
+                            break;
+                        }
+                        if self.apu.last_cycle() < operation_cycle {
+                            if cycle_budget == 0 {
+                                self.pending_seek = Some(pending);
+                                return false;
+                            }
+                            let goal = operation_cycle
+                                .min(self.apu.last_cycle().saturating_add(cycle_budget));
+                            let before = self.apu.last_cycle();
+                            let _ = self.apu.advance_to(goal);
+                            let advanced = self.apu.last_cycle().saturating_sub(before);
+                            cycle_budget = cycle_budget.saturating_sub(advanced);
+                            if self.apu.last_cycle() < operation_cycle || advanced == 0 {
+                                self.pending_seek = Some(pending);
+                                return false;
+                            }
+                        }
+                        // Apply at the exact cycle computed with the replay's
+                        // frozen loop state; current loop_enabled may have been
+                        // changed by a later SetLoop command.
+                        self.apply_operation_at(operation_cycle);
+                        self.advance_operation_for(pending.replay_loop_enabled);
+                        operation_budget -= 1;
+                    }
+                    if pending.phase == PendingSeekPhase::Replay {
+                        self.pending_seek = Some(pending);
+                        return false;
+                    }
+                }
+                PendingSeekPhase::FinalAdvance => {
+                    let target = pending.target_cycle;
+                    if self.apu.last_cycle() < target {
+                        if cycle_budget == 0 {
+                            self.pending_seek = Some(pending);
+                            return false;
+                        }
+                        let goal = target.min(self.apu.last_cycle().saturating_add(cycle_budget));
+                        let before = self.apu.last_cycle();
+                        let _ = self.apu.advance_to(goal);
+                        let advanced = self.apu.last_cycle().saturating_sub(before);
+                        if self.apu.last_cycle() < target || advanced == 0 {
+                            self.pending_seek = Some(pending);
+                            return false;
+                        }
+                    }
+                    self.render_phase = 0;
+                    if pending.policy == SeekPolicy::ReplayFromStart
+                        && pending.loop_changed_after_start
+                    {
+                        self.reposition_operations(target);
+                    }
+                    self.pending_seek = None;
+                    return true;
+                }
+            }
+        }
+    }
+
     fn apply_command(&mut self, command: TransportCommand) {
         match command {
             TransportCommand::Play => {
@@ -426,15 +633,20 @@ impl TimelineContext {
             }
             TransportCommand::Pause => self.paused = true,
             TransportCommand::Stop => {
+                self.pending_seek = None;
                 self.reset_to(0);
                 self.paused = true;
             }
             TransportCommand::Seek { cycle, policy } => {
-                self.seek_with_policy(cycle, policy);
+                self.begin_seek(cycle, policy);
             }
             TransportCommand::SetLoop { enabled } => {
                 self.loop_enabled = enabled;
-                self.reposition_operations(self.apu.last_cycle());
+                if let Some(pending) = self.pending_seek.as_mut() {
+                    pending.loop_changed_after_start = true;
+                } else {
+                    self.reposition_operations(self.apu.last_cycle());
+                }
             }
             TransportCommand::PanicSilence => {
                 self.panic = true;
@@ -450,11 +662,23 @@ impl EngineContext for TimelineContext {
     }
 
     fn process_mono_frames(&mut self, output_frames: &mut [i16], commands: &mut dyn CommandSource) {
+        let pending_at_entry = self.pending_seek.is_some();
         for _ in 0..COMMAND_BUDGET {
             let Some(command) = commands.pop_command() else {
                 break;
             };
             self.apply_command(command);
+        }
+        if self.pending_seek.is_some() {
+            let _ = self.progress_pending_seek();
+        }
+        // While a seek was pending (including the callback that finishes it),
+        // emit silence and do not render past the target. A small seek that
+        // starts and completes synchronously in the command phase preserves
+        // the previous same-callback behavior.
+        if self.pending_seek.is_some() || pending_at_entry {
+            output_frames.fill(0);
+            return;
         }
         if self.paused || self.panic {
             output_frames.fill(0);

@@ -1,0 +1,41 @@
+QA run started: 2026-12-26T19:08:22-05:00
+git HEAD: da1496386ea4bda546d2967a808435677fedefff5e3150071c1e952af8a4ab3d
+tree_status:
+ M crates/nes-audio-output/src/controller.rs
+ M crates/nes-audio-output/src/lib.rs
+ M crates/nes-audio-output/src/probe.rs
+ M crates/nes-audio-output/tests/output.rs
+ M crates/nes-engine/src/context.rs
+?? crates/nes-audio-output/src/controller_c4_tests.rs
+?? crates/nes-audio-output/src/test_alloc.rs
+?? crates/nes-audio-output/src/test_workloads.rs
+?? crates/nes-audio-output/tests/c4_seek.rs
+?? crates/nes-audio-output/tests/c4_workloads.rs
+?? crates/nes-audio-output/tests/common/mod.rs
+?? crates/nes-audio-output/tests/fixtures/c4/README.md
+?? crates/nes-audio-output/tests/fixtures/c4/stress_project.json
+?? crates/nes-audio-output/tests/hardware.rs
+?? docs/implementation/milestone-2-criterion-4-implementation-and-evidence.md
+?? verification/m2-c4/README.md
+?? verification/m2-c4/SHA256SUMS.txt
+?? verification/m2-c4/environment_after.txt
+?? verification/m2-c4/environment_before.txt
+?? verification/m2-c4/logs/jack_lifecycle_hardware.log
+?? verification/m2-c4/logs/jack_lifecycle_probe.log
+?? verification/m2-c4/logs/jack_primary_probe.log
+?? verification/m2-c4/logs/jack_uninstrumented.log
+?? verification/m2-c4/logs/pulseaudio_lifecycle_hardware.log
+?? verification/m2-c4/logs/pulseaudio_lifecycle_probe.log
+?? verification/m2-c4/logs/pulseaudio_probe_default_256.log
+?? verification/m2-c4/logs/pulseaudio_uninstrumented.log
+?? verification/m2-c4/qa_logs/workspace_fmt_check.log
+?? verification/m2-c4/topology_during_jack.txt
+?? verification/m2-c4/topology_during_pulseaudio.txt
+rustc: rustc 1.101.0 (4fe83d837 2026-12-22) (Arch Linux rust 1:1.101.0-1)
+cargo: cargo 1.101.0 (6b5fa4792 2026-12-16) (Arch Linux rust 1:1.101.0-1)
+rustup: unavailable
+=== cargo fmt --all -- --check ===
+FMT_EXIT=0
+=== cargo check --workspace --locked ===
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.17s
+CHECK_EXIT=0

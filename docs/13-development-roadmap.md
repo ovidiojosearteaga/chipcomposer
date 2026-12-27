@@ -212,6 +212,34 @@ Native Rust Audio Core independently executes register sequences and representat
 > `implementation/milestone-2-criterion-2-independent-reference.md` §10.
 > M2 overall remains not accepted; this closure does not change or accept
 > Criteria 1, 3, 4, or 5.
+>
+> **Criterion 4 closure (2026-12-26): PASS on the owner-approved measured
+> baseline and scope.** The owner approved the baseline recorded in
+> `implementation/milestone-2-owner-decisions.md` §6 after independent QA
+> returned PASS. Evidence includes: zero steady-state callback allocations and
+> deallocations (including pure-deallocation detection) across automated
+> controller/engine/format paths and the real callback path; bounded RT seek,
+> deferred retirement, cancellation watermark, event-drop diagnostics, and
+> serialized recovery/fail-closed lifecycle tests; representative five-channel
+> strict and derived stress workloads compiled through the production compiler
+> with pinned fixture/timeline/compilation hashes; primary JACK 48 kHz/512
+> protocol 40/40 repetitions on the Scarlett path with 0 allocations/
+> deallocations, 0 CPAL errors/XRUNs, 0 queue overflow, callback-thread CPU
+> 2.65–3.35% of one core, p99 ≤3.46% and max ≤8.41% of the 10.667 ms callback
+> period, and CPAL callback→playback 10.667 ms; uninstrumented 12/12
+> confirmation; JACK/PulseAudio lifecycle/recovery/invalid-config checks; and
+> workspace tests 401 passed / 0 failed / 5 ignored plus release audio/engine
+> 102 passed / 0 failed / 4 ignored on system toolchain 1.101.0 (pinned 1.100.1
+> unavailable). PulseAudio secondary evidence retains 2/40 warm-up CPAL
+> `BackendError` failures and is not approved as a clean baseline. Host/
+> workload/build/backend scope, CPAL ALSA-plugin-only xrun observability, no
+> physical unplug/analog/DAC claim, and the non-NFR-full fixture/10 s scope
+> remain explicit. See
+> `implementation/milestone-2-criterion-4-implementation-and-evidence.md`,
+> `implementation/milestone-2-criterion-4-independent-qa.md`,
+> `implementation/milestone-2-owner-decisions.md` §6, and `verification/m2-c4/`.
+> M2 overall remains not accepted; this closure does not change or accept
+> Criterion 5 (or alter Criteria 1/2/3), ADR-006, or M3.
 
 ## 5. Phase 3 — Audio Core and Domain integration
 

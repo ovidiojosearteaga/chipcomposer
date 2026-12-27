@@ -10,6 +10,10 @@ mod controller;
 mod format;
 #[cfg(all(test, feature = "callback-probe"))]
 mod probe;
+#[cfg(test)]
+mod test_alloc;
+#[cfg(test)]
+mod test_workloads;
 
 pub use controller::CpalPlaybackController;
 pub use format::{AudioSampleFormat, DeviceFormatConverter, NegotiatedAudioFormat, OutputSample};
@@ -32,6 +36,11 @@ pub struct AudioOutputConfig {
     /// Optional output device name. `None` uses the default output device.
     pub device: Option<String>,
     /// Optional requested sample rate. `None` uses the device default.
+    ///
+    /// For an explicit rate, negotiation selects the first adapter-supported
+    /// format range containing the rate in CPAL enumeration order; that can be
+    /// a mono/I16 range before a stereo range on some hosts. Callers must
+    /// inspect `NegotiatedAudioFormat` instead of assuming stereo.
     pub requested_sample_rate: Option<u32>,
     /// Optional requested buffer size hint.
     pub requested_buffer_frames: Option<u32>,
@@ -106,6 +115,12 @@ impl DeviceErrorState {
 
     pub(crate) fn last(&self) -> Option<DeviceErrorCode> {
         DeviceErrorCode::from_code(self.last_code.load(Ordering::Relaxed))
+    }
+
+    /// Clear only the last-error code for a fresh recovered stream; cumulative
+    /// xrun/non-xrun counters are preserved for diagnostics.
+    pub(crate) fn clear_last_error(&self) {
+        self.last_code.store(0, Ordering::Relaxed);
     }
 
     pub(crate) fn xrun_count(&self) -> u64 {
@@ -270,6 +285,11 @@ impl AudioStreamHandle {
     }
 
     /// Submit one fixed-size transport command to the callback queue.
+    ///
+    /// A full bounded queue returns [`SubmitError::Full`]. `AudioStreamHandle`
+    /// does not expose a queue-overflow diagnostic counter (unlike
+    /// `CpalPlaybackController::queue_overflow_count`); no command is dropped
+    /// silently by this method beyond its explicit `Full` result.
     pub fn submit(&mut self, command: TransportCommand) -> Result<(), SubmitError> {
         self.commands.push(command).map_err(|_| SubmitError::Full)
     }
@@ -314,6 +334,32 @@ impl AudioStreamHandle {
     }
 }
 
+/// Choose the first supported format range containing `rate` that the adapter
+/// can convert. Ranges whose sample format is unsupported by
+/// [`AudioSampleFormat`] are skipped so a later supported range at the same
+/// rate can still be negotiated; order among supported ranges is preserved.
+/// When no supported range contains `rate`, negotiation fails with
+/// `NoStreamConfig` rather than an unsupported-format build failure.
+///
+/// Note: because CPAL range order is preserved, an explicit requested rate can
+/// select an earlier mono or non-stereo range (for example, some PulseAudio
+/// setups list I16 mono before stereo). Callers/probes must report the actual
+/// negotiated rate/channels/format rather than assuming stereo. The
+/// default-config path (`requested_sample_rate == None`) is unchanged.
+fn choose_supported_config_for_rate(
+    ranges: impl IntoIterator<Item = cpal::SupportedStreamConfigRange>,
+    rate: u32,
+) -> Option<cpal::SupportedStreamConfig> {
+    ranges.into_iter().find_map(|range| {
+        let _ = AudioSampleFormat::from_cpal(range.sample_format())?;
+        if range.min_sample_rate() <= rate && rate <= range.max_sample_rate() {
+            Some(range.with_sample_rate(rate))
+        } else {
+            None
+        }
+    })
+}
+
 fn choose_config(
     device: &cpal::Device,
     requested_rate: Option<u32>,
@@ -322,13 +368,11 @@ fn choose_config(
         let ranges = device
             .supported_output_configs()
             .map_err(|error| AudioOutputError::Device(error.to_string()))?;
-        for range in ranges {
-            if range.min_sample_rate() <= rate && rate <= range.max_sample_rate() {
-                return Ok(range.with_sample_rate(rate));
-            }
-        }
-        return Err(AudioOutputError::NoStreamConfig);
+        return choose_supported_config_for_rate(ranges, rate)
+            .ok_or(AudioOutputError::NoStreamConfig);
     }
+    // Default-config behavior is intentionally unchanged: the host's default
+    // configuration is used as-is.
     device
         .default_output_config()
         .map_err(|error| AudioOutputError::Device(error.to_string()))
@@ -392,4 +436,108 @@ where
             None,
         )
         .map_err(|error| AudioOutputError::BuildStream(error.to_string()))
+}
+
+#[cfg(test)]
+mod choose_config_tests {
+    use super::{AudioSampleFormat, choose_supported_config_for_rate};
+    use cpal::{SampleFormat, SupportedBufferSize, SupportedStreamConfigRange};
+
+    fn range(
+        channels: u16,
+        min: u32,
+        max: u32,
+        sample_format: SampleFormat,
+    ) -> SupportedStreamConfigRange {
+        SupportedStreamConfigRange::new(
+            channels,
+            min,
+            max,
+            SupportedBufferSize::Unknown,
+            sample_format,
+        )
+    }
+
+    #[test]
+    fn requested_rate_skips_adapter_unsupported_formats() {
+        let ranges = vec![
+            range(2, 44_100, 96_000, SampleFormat::I32),
+            range(2, 44_100, 96_000, SampleFormat::I24),
+            range(2, 44_100, 96_000, SampleFormat::F32),
+            range(2, 44_100, 96_000, SampleFormat::I16),
+        ];
+        let selected =
+            choose_supported_config_for_rate(ranges, 48_000).expect("supported range picked");
+        assert_eq!(selected.sample_rate(), 48_000);
+        assert_eq!(selected.channels(), 2);
+        assert_eq!(selected.sample_format(), SampleFormat::F32);
+        assert_eq!(
+            AudioSampleFormat::from_cpal(selected.sample_format()),
+            Some(AudioSampleFormat::F32)
+        );
+    }
+
+    #[test]
+    fn requested_rate_preserves_order_among_supported_ranges() {
+        let ranges = vec![
+            range(1, 22_050, 48_000, SampleFormat::U16),
+            range(2, 48_000, 192_000, SampleFormat::I16),
+        ];
+        let selected =
+            choose_supported_config_for_rate(ranges.clone(), 48_000).expect("supported range");
+        assert_eq!(selected.channels(), 1);
+        assert_eq!(selected.sample_format(), SampleFormat::U16);
+        // A rate only covered by a supported later range still negotiates.
+        let selected = choose_supported_config_for_rate(ranges, 96_000).expect("later range");
+        assert_eq!(selected.sample_rate(), 96_000);
+        assert_eq!(selected.channels(), 2);
+        assert_eq!(selected.sample_format(), SampleFormat::I16);
+    }
+
+    #[test]
+    fn requested_rate_fails_when_only_unsupported_format_covers_rate() {
+        let ranges = vec![
+            range(2, 44_100, 192_000, SampleFormat::I32),
+            range(2, 44_100, 192_000, SampleFormat::F64),
+        ];
+        assert!(
+            choose_supported_config_for_rate(ranges, 48_000).is_none(),
+            "unsupported adapter formats must not be selected for an explicit requested rate"
+        );
+    }
+
+    #[test]
+    fn requested_rate_fails_when_no_range_contains_rate() {
+        let ranges = vec![range(2, 44_100, 48_000, SampleFormat::F32)];
+        assert!(choose_supported_config_for_rate(ranges, 96_000).is_none());
+    }
+
+    #[test]
+    fn adapter_supported_formats_are_exact() {
+        assert_eq!(
+            AudioSampleFormat::from_cpal(SampleFormat::I16),
+            Some(AudioSampleFormat::I16)
+        );
+        assert_eq!(
+            AudioSampleFormat::from_cpal(SampleFormat::U16),
+            Some(AudioSampleFormat::U16)
+        );
+        assert_eq!(
+            AudioSampleFormat::from_cpal(SampleFormat::F32),
+            Some(AudioSampleFormat::F32)
+        );
+        for unsupported in [
+            SampleFormat::I8,
+            SampleFormat::I24,
+            SampleFormat::I32,
+            SampleFormat::I64,
+            SampleFormat::U8,
+            SampleFormat::U24,
+            SampleFormat::U32,
+            SampleFormat::U64,
+            SampleFormat::F64,
+        ] {
+            assert_eq!(AudioSampleFormat::from_cpal(unsupported), None);
+        }
+    }
 }

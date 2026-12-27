@@ -1,0 +1,110 @@
+QA PulseAudio lifecycle/hardware spot-check started 2026-12-26T19:21:04-05:00
+=== lifecycle probe ===
+    Finished `release` profile [optimized] target(s) in 0.09s
+     Running unittests src/lib.rs (target/release/build/nes-audio-output/d6eb88bc15faa463/out/nes_audio_output-d6eb88bc15faa463)
+
+running 1 test
+test probe::tests::cpal_driver_lifecycle_recovery_and_invalid_config ... === ChipComposer CPAL host-dependent lifecycle/recovery ===
+environment: os=linux arch=x86_64 logical_cpus=Some(16) build_profile=release debug_assertions=false package=0.1.0 rustc_version=Some("rustc 1.101.0 (4fe83d837 2026-12-22) (Arch Linux rust 1:1.101.0-1)")
+kernel=Some("7.3.10-rt2-arch1-1-rt")
+cpu_model=Some("AMD Ryzen 7 5700U with Radeon Graphics")
+governor_cpu0=Some("powersave") platform_profile=None
+loadavg_before=Some("1.14 1.44 1.58 2/1401 226294")
+observability_note: CPAL 0.18.2 reports only ALSA-plugin-boundary stream errors/Xrun; JACK/PulseAudio/ALSA internal underrun counters are not observable here; absence of CPAL errors is not proof of zero host underruns.
+scope: deterministic engine recovery policy is covered by normal tests; this ignored test exercises the real device adapter start/recover_device/resume and typed invalid-config failures. It does not perform or claim a physical device unplug/loss.
+lifecycle_config: device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=None
+lifecycle_started: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } latency_ns=None
+lifecycle_before_recover: state=PlaybackUiState { transport: Playing, position_cycle: 152727, generation: 0, identity: Some(TimelineIdentity { content_hash: [101, 224, 96, 139, 12, 163, 56, 5, 159, 51, 176, 168, 174, 25, 151, 141, 66, 145, 237, 113, 25, 188, 235, 67, 245, 228, 109, 110, 149, 182, 24, 209], sample_rate: 48000, region: Ntsc }) }
+lifecycle_after_recover: state=PlaybackUiState { transport: Paused, position_cycle: 152727, generation: 0, identity: Some(TimelineIdentity { content_hash: [101, 224, 96, 139, 12, 163, 56, 5, 159, 51, 176, 168, 174, 25, 151, 141, 66, 145, 237, 113, 25, 188, 235, 67, 245, 228, 109, 110, 149, 182, 24, 209], sample_rate: 48000, region: Ntsc }) } last_position=152727 recovered_position=152727 recovery_position_delta=0 (Seek ResetVoices + Pause; recovered position may advance past the earlier snapshot until the old stream stops)
+lifecycle_after_resume: state=PlaybackUiState { transport: Playing, position_cycle: 305454, generation: 0, identity: Some(TimelineIdentity { content_hash: [101, 224, 96, 139, 12, 163, 56, 5, 159, 51, 176, 168, 174, 25, 151, 141, 66, 145, 237, 113, 25, 188, 235, 67, 245, 228, 109, 110, 149, 182, 24, 209], sample_rate: 48000, region: Ntsc }) }
+invalid_config[0] requested_rate=Some(1) requested_buffer=None -> host accepted config (recorded, not claimed as rejected); negotiated=NegotiatedAudioFormat { sample_rate: 1, channels: 1, sample_format: I16 }
+invalid_config[1] requested_rate=None requested_buffer=Some(0) -> typed error BuildStream("buffer size must be greater than 0")
+lifecycle_result=PASS (host-dependent; no physical unplug claimed)
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 38 filtered out; finished in 0.20s
+
+PA_LIFECYCLE_PROBE_EXIT=0
+=== lifecycle hardware ===
+    Finished `release` profile [optimized] target(s) in 0.08s
+     Running tests/hardware.rs (target/release/build/nes-audio-output/164c02287f21712d/out/hardware-164c02287f21712d)
+
+running 1 test
+test host_dependent_lifecycle_recovery_and_invalid_config ... === ChipComposer uninstrumented hardware host lifecycle/recovery ===
+environment: os=linux arch=x86_64 logical_cpus=Some(16) build_profile=release package=0.1.0 rustc_version=Some("rustc 1.101.0 (4fe83d837 2026-12-22) (Arch Linux rust 1:1.101.0-1)")
+kernel=Some("7.3.10-rt2-arch1-1-rt")
+cpu_model=Some("AMD Ryzen 7 5700U with Radeon Graphics")
+governor_cpu0=Some("powersave") platform_profile=None
+loadavg_before=Some("1.14 1.44 1.58 4/1401 226311")
+observability_note: CPAL 0.18.2 reports only ALSA-plugin-boundary stream errors/Xrun; JACK/PulseAudio/ALSA internal underrun counters are not observable here; absence of CPAL errors is not proof of zero host underruns.
+scope: deterministic recovery/control-plane policy is covered by normal tests; this ignored test exercises real device start, recover_device on the same device, ResetVoices position preservation, resume, and typed invalid-config failures. It does not perform or claim physical device unplug/device-loss.
+lifecycle_warmup_config: configured_warmup_ms=2000
+lifecycle_config: device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=None strict_fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d
+lifecycle_warmup: configured_warmup_ms=2000 observed_warmup_ms=2019.193 controller_position_start=114545 controller_position_after_warmup=3722727 controller_position_delta=3608182
+lifecycle_before_recover: negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } state=PlaybackUiState { transport: Playing, position_cycle: 3722727, generation: 0, identity: Some(TimelineIdentity { content_hash: [101, 224, 96, 139, 12, 163, 56, 5, 159, 51, 176, 168, 174, 25, 151, 141, 66, 145, 237, 113, 25, 188, 235, 67, 245, 228, 109, 110, 149, 182, 24, 209], sample_rate: 48000, region: Ntsc }) } latency_ns=Some(64500000)
+lifecycle_after_recover: state=PlaybackUiState { transport: Paused, position_cycle: 3722727, generation: 0, identity: Some(TimelineIdentity { content_hash: [101, 224, 96, 139, 12, 163, 56, 5, 159, 51, 176, 168, 174, 25, 151, 141, 66, 145, 237, 113, 25, 188, 235, 67, 245, 228, 109, 110, 149, 182, 24, 209], sample_rate: 48000, region: Ntsc }) } last_position=3722727 recovered_position=3722727 recovery_position_delta=0 negotiated=NegotiatedAudioFormat { sample_rate: 48000, channels: 2, sample_format: F32 } latency_ns=None (recovered position may exceed the earlier snapshot if a callback advanced before the old stream stopped)
+lifecycle_after_resume: state=PlaybackUiState { transport: Playing, position_cycle: 3818181, generation: 0, identity: Some(TimelineIdentity { content_hash: [101, 224, 96, 139, 12, 163, 56, 5, 159, 51, 176, 168, 174, 25, 151, 141, 66, 145, 237, 113, 25, 188, 235, 67, 245, 228, 109, 110, 149, 182, 24, 209], sample_rate: 48000, region: Ntsc }) }
+invalid_config[0] requested_rate=Some(1) requested_buffer=None -> host accepted config (recorded, not claimed rejected) negotiated=NegotiatedAudioFormat { sample_rate: 1, channels: 1, sample_format: I16 }
+invalid_config[1] requested_rate=None requested_buffer=Some(0) -> typed error BuildStream("buffer size must be greater than 0")
+host_lifecycle_result=PASS (host-dependent; no physical unplug claimed)
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 2.16s
+
+PA_LIFECYCLE_HARDWARE_EXIT=0
+=== uninstrumented 1 rep each ===
+    Finished `release` profile [optimized] target(s) in 0.08s
+     Running tests/hardware.rs (target/release/build/nes-audio-output/164c02287f21712d/out/hardware-164c02287f21712d)
+
+running 1 test
+test uninstrumented_hardware_workload_baseline ... === ChipComposer uninstrumented hardware workload baseline ===
+environment: os=linux arch=x86_64 logical_cpus=Some(16) build_profile=release package=0.1.0 rustc_version=Some("rustc 1.101.0 (4fe83d837 2026-12-22) (Arch Linux rust 1:1.101.0-1)")
+kernel=Some("7.3.10-rt2-arch1-1-rt")
+cpu_model=Some("AMD Ryzen 7 5700U with Radeon Graphics")
+governor_cpu0=Some("powersave") platform_profile=None
+loadavg_before=Some("1.14 1.44 1.58 5/1401 226328")
+observability_note: CPAL 0.18.2 reports only ALSA-plugin-boundary stream errors/Xrun; JACK/PulseAudio/ALSA internal underrun counters are not observable here; absence of CPAL errors is not proof of zero host underruns.
+hardware_config: workloads=["strict", "stress"] paths=["controller", "stream"] devices=["PulseAudio Sound Server"] repetitions=1 warmup_ms=2000 duration_ms=10000 sample_rate=None buffer_frames=Some(256)
+workload_files: strict_fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d strict_timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 stress_fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 stress_timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92
+cpal_available_hosts: ["ALSA"]
+cpal_default_host: ALSA
+cpal_output_devices: count=45 names=["Discard all samples (playback) or generate zero samples (capture)", "Default Audio Device", "Default Audio Device", "Rate Converter Plugin Using Libav/FFmpeg Library", "Rate Converter Plugin Using Samplerate Library", "Rate Converter Plugin Using Speex Resampler", "JACK Audio Connection Kit", "Open Sound System", "PipeWire Sound Server", "PulseAudio Sound Server", "Plugin using Speex DSP (resample, agc, denoise, echo, dereverb)", "Plugin for channel upmix (4,6,8)", "Plugin for channel downmix (stereo) with a simple spacialization", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen", "HD-Audio Generic, VA2261 Series", "HD-Audio Generic", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic", "Default Audio Device", "Default Audio Device", "Launchkey MK3 88", "Scarlett Solo 4th Gen, USB Audio", "Scarlett Solo 4th Gen, USB Audio", "HD-Audio Generic, VA2261 Series", "HD-Audio Generic, VA2261 Series", "HD-Audio Generic, ALC257 Analog", "HD-Audio Generic, ALC257 Analog"]
+proc_asound_cards="0 [Gen            ]: USB-Audio - Scarlett Solo 4th Gen | Focusrite Scarlett Solo 4th Gen at usb-0000:04:00.3-1, high speed | 1 [Generic        ]: HDA-Intel - HD-Audio Generic | HD-Audio Generic at 0xfd4c8000 irq 80 | 2 [Generic_1      ]: HDA-Intel - HD-Audio Generic | HD-Audio Generic at 0xfd4c0000 irq 81 | 3 [L88            ]: USB-Audio - Launchkey MK3 88 | Focusrite - Novation Launchkey MK3 88 at usb-0000:04:00.3-2, full speed"
+
+--- hardware_run: workload=strict path=Controller device="PulseAudio Sound Server" repetition=1/1 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+hardware_warmup: label=workload=strict path=Controller device="PulseAudio Sound Server" repetition=1/1 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 configured_warmup_ms=2000 observed_warmup_ms=2019.188 controller_position_start=69726 controller_position_after_warmup=3695507 controller_position_delta=3625781 latency_ns=Some(54833333)
+hardware_observation: label=workload=strict path=Controller device="PulseAudio Sound Server" repetition=1/1 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) negotiated_sample_rate=48000 negotiated_channels=2 negotiated_sample_format=f32 xrun_count=0 callback_error_count=0 device_error=None last_callback_latency_ns=Some(55458333) queue_overflow_count=Some(0) position_cycle=Some(21602556)
+hardware_cpu: label=workload=strict path=Controller device="PulseAudio Sound Server" repetition=1/1 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 wall_ms=10000.274 process_cpu_ms=Some(572.346343) process_cpu_load_pct_of_one_core=Some(5.723306349850914) callback_tid=Some(226331) callback_thread_cpu_ms=Some(356.015743) callback_thread_load_pct_of_one_core=Some(3.560059721668897) (uninstrumented: callback-body time not isolated from CPAL audio thread CPU)
+hardware_measurement_duration: label=workload=strict path=Controller device="PulseAudio Sound Server" repetition=1/1 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 configured_warmup_ms=2000 observed_warmup_ms=2019.188 configured_duration_ms=10000 observed_measurement_ms=10000.274
+hardware_start_elapsed_ms=12060.249
+
+--- hardware_run: workload=strict path=Stream device="PulseAudio Sound Server" repetition=1/1 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+hardware_warmup: label=workload=strict path=Stream device="PulseAudio Sound Server" repetition=1/1 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 configured_warmup_ms=2000 observed_warmup_ms=2018.042 controller_position_start=None controller_position_after_warmup=None controller_position_delta=None latency_ns=Some(54270833) (AudioStreamHandle has no public position API)
+hardware_observation: label=workload=strict path=Stream device="PulseAudio Sound Server" repetition=1/1 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) negotiated_sample_rate=48000 negotiated_channels=2 negotiated_sample_format=f32 xrun_count=0 callback_error_count=0 device_error=None last_callback_latency_ns=Some(55541667) queue_overflow_count=None position_cycle=None
+hardware_cpu: label=workload=strict path=Stream device="PulseAudio Sound Server" repetition=1/1 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 wall_ms=10000.136 process_cpu_ms=Some(564.001627) process_cpu_load_pct_of_one_core=Some(5.639939814975868) callback_tid=Some(226341) callback_thread_cpu_ms=Some(349.353955) callback_thread_load_pct_of_one_core=Some(3.493492192219842) (uninstrumented: callback-body time not isolated from CPAL audio thread CPU)
+hardware_measurement_duration: label=workload=strict path=Stream device="PulseAudio Sound Server" repetition=1/1 fixture_sha256=83c92d49fb0992e0f6a0523c256d969a99d4310220493e2100a1002437c9ab8d timeline_hash=65e0608b0ca338059f33b0a8ae19978d4291ed7119bceb43f5e46d6e95b618d1 configured_warmup_ms=2000 observed_warmup_ms=2018.042 configured_duration_ms=10000 observed_measurement_ms=10000.136
+hardware_start_elapsed_ms=12061.516 initial_latency_ns=Some(45416667)
+
+--- hardware_run: workload=stress path=Controller device="PulseAudio Sound Server" repetition=1/1 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+hardware_warmup: label=workload=stress path=Controller device="PulseAudio Sound Server" repetition=1/1 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 configured_warmup_ms=2000 observed_warmup_ms=2017.914 controller_position_start=69726 controller_position_after_warmup=3695507 controller_position_delta=3625781 latency_ns=Some(56541667)
+hardware_observation: label=workload=stress path=Controller device="PulseAudio Sound Server" repetition=1/1 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) negotiated_sample_rate=48000 negotiated_channels=2 negotiated_sample_format=f32 xrun_count=0 callback_error_count=0 device_error=None last_callback_latency_ns=Some(54479167) queue_overflow_count=Some(0) position_cycle=Some(21583540)
+hardware_cpu: label=workload=stress path=Controller device="PulseAudio Sound Server" repetition=1/1 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 wall_ms=10000.127 process_cpu_ms=Some(631.378818) process_cpu_load_pct_of_one_core=Some(6.313707697273871) callback_tid=Some(226352) callback_thread_cpu_ms=Some(408.438355) callback_thread_load_pct_of_one_core=Some(4.084331485801251) (uninstrumented: callback-body time not isolated from CPAL audio thread CPU)
+hardware_measurement_duration: label=workload=stress path=Controller device="PulseAudio Sound Server" repetition=1/1 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 configured_warmup_ms=2000 observed_warmup_ms=2017.914 configured_duration_ms=10000 observed_measurement_ms=10000.127
+hardware_start_elapsed_ms=12060.525
+
+--- hardware_run: workload=stress path=Stream device="PulseAudio Sound Server" repetition=1/1 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 rendering_mode=BandLimitedBox4 loop_enabled=true prepared_by=TimelineContextFactory ---
+hardware_warmup: label=workload=stress path=Stream device="PulseAudio Sound Server" repetition=1/1 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 configured_warmup_ms=2000 observed_warmup_ms=2016.164 controller_position_start=None controller_position_after_warmup=None controller_position_delta=None latency_ns=Some(55854167) (AudioStreamHandle has no public position API)
+hardware_observation: label=workload=stress path=Stream device="PulseAudio Sound Server" repetition=1/1 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 device="PulseAudio Sound Server" requested_sample_rate=None requested_buffer_frames=Some(256) negotiated_sample_rate=48000 negotiated_channels=2 negotiated_sample_format=f32 xrun_count=0 callback_error_count=0 device_error=None last_callback_latency_ns=Some(55145833) queue_overflow_count=None position_cycle=None
+hardware_cpu: label=workload=stress path=Stream device="PulseAudio Sound Server" repetition=1/1 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 wall_ms=10000.110 process_cpu_ms=Some(610.408917) process_cpu_load_pct_of_one_core=Some(6.104021896353876) callback_tid=Some(226362) callback_thread_cpu_ms=Some(391.817596) callback_thread_load_pct_of_one_core=Some(3.9181327774750327) (uninstrumented: callback-body time not isolated from CPAL audio thread CPU)
+hardware_measurement_duration: label=workload=stress path=Stream device="PulseAudio Sound Server" repetition=1/1 fixture_sha256=1474723b720e4744752a3bc74028855276e23e28f5735d39178e6d0921da1b78 timeline_hash=28379aab0d96bc6d623455249ad5e5087ccfeeb154aed6bee641d65f88ef7c92 configured_warmup_ms=2000 observed_warmup_ms=2016.164 configured_duration_ms=10000 observed_measurement_ms=10000.110
+hardware_start_elapsed_ms=12060.701 initial_latency_ns=Some(35895833)
+
+loadavg_after=Some("1.62 1.53 1.60 8/1387 226364")
+hardware_summary: measured_runs=4 configuration_failures=0 runtime_failures=0
+uninstrumented_hardware_result=PASS
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 48.28s
+
+PA_UNINSTRUMENTED_EXIT=0
+FINISHED_AT 2026-12-26T19:21:55-05:00

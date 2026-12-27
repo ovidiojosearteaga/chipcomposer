@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use nes_engine::{
-    CancelOutcome, CommandSource, EngineContext, EngineContextFactory, EngineEvent, EventDrain,
-    PlaybackCommand, PlaybackController, PlaybackUiState, PreparedRealtimeContext,
+    CancelOutcome, CommandQueue, CommandSource, EngineContext, EngineContextFactory, EngineEvent,
+    EventDrain, PlaybackCommand, PlaybackController, PlaybackUiState, PreparedRealtimeContext,
     RealtimePrepareConfig, ReplaceError, ReplaceErrorKind, ReplacementPermit, ReserveError,
     SubmitError, Timeline, TimelineIdentity, TransportCommand, TransportState,
 };
@@ -36,8 +36,15 @@ pub(crate) struct ControllerShared {
     pub(crate) events: rtrb::Producer<EngineEvent>,
     pub(crate) position: Arc<AtomicU64>,
     pub(crate) installed_generation: Arc<AtomicU64>,
-    pub(crate) cancelled_generation: Arc<AtomicU64>,
+    /// Monotonic cancelled-generation watermark: 0 means no cancellation yet;
+    /// otherwise any pending generation <= watermark is cancelled. This keeps
+    /// earlier cancellations effective when later ones arrive before the
+    /// callback pops the earlier queued replacement.
+    pub(crate) cancelled_through: Arc<AtomicU64>,
     pub(crate) last_latency_ns: Arc<AtomicU64>,
+    /// Bounded callback-ring event drop counter (no allocation/locks in the
+    /// callback). Control drains it into a `QueueOverflow` diagnostic.
+    pub(crate) callback_event_drops: Arc<AtomicU32>,
     pub(crate) deferred_retirement: Option<Box<dyn EngineContext>>,
     pub(crate) pending_install: Option<PendingReplacement>,
 }
@@ -48,8 +55,8 @@ impl ControllerShared {
         if self.pending_install.is_none()
             && let Ok(mut pending) = self.replacements.pop()
         {
-            pending.cancelled =
-                pending.generation == self.cancelled_generation.load(Ordering::Relaxed);
+            let watermark = self.cancelled_through.load(Ordering::Acquire);
+            pending.cancelled = watermark != 0 && pending.generation <= watermark;
             self.pending_install = Some(pending);
         }
         if self.deferred_retirement.is_none()
@@ -60,11 +67,21 @@ impl ControllerShared {
             } else {
                 let old = std::mem::replace(&mut self.active, pending.context);
                 self.deferred_retirement = Some(old);
-                let _ = self
+                // Capacity policy: the callback event ring is bounded (64); if
+                // full, the new important event is dropped and counted here.
+                // The latest installed identity remains observable via
+                // latest_state(); control surfaces the drop as QueueOverflow.
+                match self
                     .events
-                    .push(EngineEvent::SnapshotInstalled(pending.identity));
+                    .push(EngineEvent::SnapshotInstalled(pending.identity))
+                {
+                    Ok(()) => {}
+                    Err(rtrb::PushError::Full(_dropped)) => {
+                        self.callback_event_drops.fetch_add(1, Ordering::Relaxed);
+                    }
+                }
                 self.installed_generation
-                    .store(pending.generation, Ordering::Relaxed);
+                    .store(pending.generation, Ordering::Release);
             }
         }
         let mut commands = RingCommandSource {
@@ -73,7 +90,7 @@ impl ControllerShared {
         self.converter
             .render_into_with_commands(&mut *self.active, output, &mut commands);
         self.position
-            .store(self.active.position_cycle(), Ordering::Relaxed);
+            .store(self.active.position_cycle(), Ordering::Release);
     }
 
     pub(crate) fn record_latency(&self, latency_ns: u64) {
@@ -113,9 +130,10 @@ enum ControlPending {
 struct StartupAtomics {
     position: Arc<AtomicU64>,
     installed_generation: Arc<AtomicU64>,
-    cancelled_generation: Arc<AtomicU64>,
+    cancelled_through: Arc<AtomicU64>,
     last_latency_ns: Arc<AtomicU64>,
     device_error_state: Arc<DeviceErrorState>,
+    callback_event_drops: Arc<AtomicU32>,
 }
 
 impl StartupAtomics {
@@ -123,9 +141,10 @@ impl StartupAtomics {
         Self {
             position: Arc::new(AtomicU64::new(0)),
             installed_generation: Arc::new(AtomicU64::new(0)),
-            cancelled_generation: Arc::new(AtomicU64::new(u64::MAX)),
+            cancelled_through: Arc::new(AtomicU64::new(0)),
             last_latency_ns: Arc::new(AtomicU64::new(u64::MAX)),
             device_error_state: Arc::new(DeviceErrorState::new()),
+            callback_event_drops: Arc::new(AtomicU32::new(0)),
         }
     }
 }
@@ -140,28 +159,165 @@ struct StartedController {
     identity: TimelineIdentity,
 }
 
+struct RecoveredFields {
+    format: NegotiatedAudioFormat,
+    command_tx: rtrb::Producer<TransportCommand>,
+    replacement_tx: rtrb::Producer<PendingReplacement>,
+    retirement_rx: rtrb::Consumer<Box<dyn EngineContext>>,
+    event_rx: rtrb::Consumer<EngineEvent>,
+    identity: TimelineIdentity,
+}
+
+struct FreshRings {
+    command_tx: rtrb::Producer<TransportCommand>,
+    replacement_tx: rtrb::Producer<PendingReplacement>,
+    retirement_rx: rtrb::Consumer<Box<dyn EngineContext>>,
+    event_rx: rtrb::Consumer<EngineEvent>,
+}
+
+fn fresh_rings() -> FreshRings {
+    // Allocate fresh empty control-side rings. Their peers are dropped
+    // immediately; closed/fail-safe control never submits through dead rings.
+    let (command_tx, _command_rx) = rtrb::RingBuffer::new(64);
+    let (replacement_tx, _replacement_rx) = rtrb::RingBuffer::new(4);
+    let (_retirement_tx, retirement_rx) = rtrb::RingBuffer::new(4);
+    let (_event_tx, event_rx) = rtrb::RingBuffer::new(64);
+    FreshRings {
+        command_tx,
+        replacement_tx,
+        retirement_rx,
+        event_rx,
+    }
+}
+
+fn default_negotiated_format() -> NegotiatedAudioFormat {
+    NegotiatedAudioFormat {
+        sample_rate: 0,
+        channels: 0,
+        sample_format: AudioSampleFormat::I16,
+    }
+}
+
+struct ControlPlane {
+    stream: Option<cpal::Stream>,
+    format: NegotiatedAudioFormat,
+    commands: rtrb::Producer<TransportCommand>,
+    replacements: rtrb::Producer<PendingReplacement>,
+    retirements: rtrb::Consumer<Box<dyn EngineContext>>,
+    events: rtrb::Consumer<EngineEvent>,
+    control_events: VecDeque<EngineEvent>,
+    identity: Option<TimelineIdentity>,
+    pending: Option<ControlPending>,
+    closed: bool,
+}
+
 /// CPAL-backed controller sharing the GUI `PlaybackController` contract.
 pub struct CpalPlaybackController {
-    _stream: Mutex<Option<cpal::Stream>>,
-    format: Mutex<NegotiatedAudioFormat>,
-    commands: Mutex<rtrb::Producer<TransportCommand>>,
-    replacements: Mutex<rtrb::Producer<PendingReplacement>>,
-    retirements: Mutex<rtrb::Consumer<Box<dyn EngineContext>>>,
-    events: Mutex<rtrb::Consumer<EngineEvent>>,
-    control_events: Mutex<VecDeque<EngineEvent>>,
+    /// Single control-plane mutex: serializes all control methods and makes
+    /// recovery field swaps atomic to concurrent control callers. The audio
+    /// callback never acquires this mutex.
+    control: Mutex<ControlPlane>,
     position: Arc<AtomicU64>,
     installed_generation: Arc<AtomicU64>,
-    cancelled_generation: Arc<AtomicU64>,
+    cancelled_through: Arc<AtomicU64>,
     last_latency_ns: Arc<AtomicU64>,
     device_error_state: Arc<DeviceErrorState>,
     reported_xruns: AtomicU64,
     reported_non_xrun_errors: AtomicU64,
     queue_overflow: AtomicU32,
+    callback_event_drops: Arc<AtomicU32>,
     current_generation: AtomicU64,
-    identity: Mutex<Option<TimelineIdentity>>,
-    pending: Mutex<Option<ControlPending>>,
     transport: std::sync::atomic::AtomicU8,
     config: AudioOutputConfig,
+}
+
+/// Bound on control-side initial-command seeding iterations. Each iteration
+/// drives at most one bounded callback's worth of pending-seek work (the
+/// `TimelineContext` budget advances at most 262,144 CPU cycles or 512 replay
+/// operations), so this bound covers >10 hours of NTSC audio plus dense
+/// same-cycle timelines while guaranteeing a stalled/misbehaving custom context
+/// cannot hang the control thread forever. Exhaustion returns a typed error.
+const MAX_INITIAL_COMMAND_SEED_ITERATIONS: usize = 262_144;
+
+/// Seed initial transport commands on the control thread before any callback
+/// starts. Uses zero-length frames to drive the same bounded command/pending-seek
+/// path to completion and returns the resulting acknowledged CPU cycle.
+///
+/// Fails with a typed [`AudioOutputError::BuildStream`] if a custom context
+/// does not complete command/seek seeding within the deterministic iteration
+/// bound. Legitimate bounded progress that applies multiple same-cycle replay
+/// operations per callback is still counted per iteration and never
+/// misclassified as stalled.
+fn seed_initial_commands(
+    context: &mut dyn EngineContext,
+    commands: &[TransportCommand],
+) -> Result<u64, AudioOutputError> {
+    if commands.is_empty() {
+        return Ok(context.position_cycle());
+    }
+    let mut queue = CommandQueue::new(commands.len().max(1));
+    for command in commands {
+        let _ = queue.push(*command);
+    }
+    // Control-side initial command seeding is only defined for Play/Pause and
+    // ResetVoices recovery seeks. For ResetVoices, reaching the target position
+    // is exact completion. A generic ReplayFromStart seek can reach the target
+    // cycle while pending operations at that same cycle remain unapplied, and
+    // the trait exposes no pending-seek query; reject it fail-closed instead of
+    // risking an early stop. Production start/recovery uses Play or ResetVoices.
+    let target = match commands.iter().rev().find_map(|command| match command {
+        TransportCommand::Seek { cycle, policy } => Some((*cycle, *policy)),
+        _ => None,
+    }) {
+        None => None,
+        Some((cycle, nes_engine::SeekPolicy::ResetVoices)) => Some(cycle),
+        Some((_, other)) => {
+            return Err(AudioOutputError::BuildStream(format!(
+                "initial command seeding does not support {other:?} seek policy (use ResetVoices or the synchronous public seek path)"
+            )));
+        }
+    };
+    let mut output: [i16; 0] = [];
+    for iteration in 1..=MAX_INITIAL_COMMAND_SEED_ITERATIONS {
+        context.process_mono_frames(&mut output, &mut queue);
+        let commands_drained = queue.is_empty();
+        let seek_complete = match target {
+            Some(cycle) => context.position_cycle() >= cycle,
+            None => true,
+        };
+        if commands_drained && seek_complete {
+            return Ok(context.position_cycle());
+        }
+        if iteration == MAX_INITIAL_COMMAND_SEED_ITERATIONS {
+            return Err(AudioOutputError::BuildStream(format!(
+                "initial command seeding did not complete within {MAX_INITIAL_COMMAND_SEED_ITERATIONS} bounded iterations (position={}, target={target:?}, commands_pending={})",
+                context.position_cycle(),
+                !queue.is_empty(),
+            )));
+        }
+    }
+    unreachable!("bounded initial-command seeding loop always returns")
+}
+
+/// Prepare a realtime context and pre-apply its initial commands off-RT.
+fn prepare_seeded_context<F: EngineContextFactory>(
+    timeline: Box<Timeline>,
+    factory: F,
+    sample_rate: u32,
+    initial_commands: &[TransportCommand],
+) -> Result<(TimelineIdentity, Box<dyn EngineContext>, u64), AudioOutputError> {
+    let prepared = factory.prepare(
+        timeline,
+        &RealtimePrepareConfig {
+            sample_rate,
+            loop_enabled: true,
+            rendering_mode: nes_engine::RenderingMode::BandLimitedBox4,
+        },
+    )?;
+    let identity = prepared.identity;
+    let mut context = prepared.context;
+    let seeded_position = seed_initial_commands(&mut *context, initial_commands)?;
+    Ok((identity, context, seeded_position))
 }
 
 fn open_started<F: EngineContextFactory>(
@@ -194,22 +350,14 @@ fn open_started<F: EngineContextFactory>(
         sample_format: AudioSampleFormat::from_cpal(sample_format)
             .ok_or(AudioOutputError::UnsupportedSampleFormat)?,
     };
-    let prepared = factory.prepare(
-        timeline,
-        &RealtimePrepareConfig {
-            sample_rate: negotiated.sample_rate,
-            loop_enabled: true,
-            rendering_mode: nes_engine::RenderingMode::BandLimitedBox4,
-        },
-    )?;
-    let identity = prepared.identity;
-    let (mut command_tx, command_rx) = rtrb::RingBuffer::new(64);
+    // Initial transport/recovery commands are fully pre-applied off-RT; the
+    // new callback ring starts empty so no Seek/Pause/Play runs in the callback.
+    let (identity, context, seeded_position) =
+        prepare_seeded_context(timeline, factory, negotiated.sample_rate, initial_commands)?;
+    let (command_tx, command_rx) = rtrb::RingBuffer::new(64);
     let (replacement_tx, replacement_rx) = rtrb::RingBuffer::new(4);
     let (retirement_tx, retirement_rx) = rtrb::RingBuffer::new(4);
     let (event_tx, event_rx) = rtrb::RingBuffer::new(64);
-    for command in initial_commands {
-        let _ = command_tx.push(*command);
-    }
     let error_state = atomics.device_error_state.clone();
     let err_fn = move |_error| {
         #[cfg(all(test, feature = "callback-probe"))]
@@ -217,7 +365,7 @@ fn open_started<F: EngineContextFactory>(
         error_state.record(&_error);
     };
     let shared = ControllerShared {
-        active: prepared.context,
+        active: context,
         converter: DeviceFormatConverter::new(MAX_CALLBACK_FRAMES, negotiated.channels),
         commands: command_rx,
         replacements: replacement_rx,
@@ -225,15 +373,16 @@ fn open_started<F: EngineContextFactory>(
         events: event_tx,
         position: atomics.position.clone(),
         installed_generation: atomics.installed_generation.clone(),
-        cancelled_generation: atomics.cancelled_generation.clone(),
+        cancelled_through: atomics.cancelled_through.clone(),
         last_latency_ns: atomics.last_latency_ns.clone(),
+        callback_event_drops: atomics.callback_event_drops.clone(),
         deferred_retirement: None,
         pending_install: None,
     };
     let stream = build_controller_stream(&device, &stream_config, sample_format, shared, err_fn)?;
-    stream
-        .play()
-        .map_err(|error| AudioOutputError::BuildStream(error.to_string()))?;
+    // Seed the shared position only after the stream object is ready; the stream
+    // is not played until the caller swaps/installs it.
+    atomics.position.store(seeded_position, Ordering::Release);
     Ok(StartedController {
         stream,
         format: negotiated,
@@ -245,6 +394,14 @@ fn open_started<F: EngineContextFactory>(
     })
 }
 
+type RealtimeOpener<F> = fn(
+    &AudioOutputConfig,
+    Box<Timeline>,
+    F,
+    StartupAtomics,
+    &[TransportCommand],
+) -> Result<StartedController, AudioOutputError>;
+
 impl CpalPlaybackController {
     /// Open the selected/default device and start playback.
     pub fn start<F: EngineContextFactory>(
@@ -252,63 +409,203 @@ impl CpalPlaybackController {
         timeline: Box<Timeline>,
         factory: F,
     ) -> Result<Self, AudioOutputError> {
+        Self::start_with_opener(config, timeline, factory, open_started::<F>)
+    }
+
+    fn start_with_opener<F: EngineContextFactory>(
+        config: &AudioOutputConfig,
+        timeline: Box<Timeline>,
+        factory: F,
+        open: RealtimeOpener<F>,
+    ) -> Result<Self, AudioOutputError> {
         let atomics = StartupAtomics::new();
-        let started = open_started(
+        let started = open(
             config,
             timeline,
             factory,
             atomics.clone(),
             &[TransportCommand::Play],
         )?;
-        let transport = TransportState::Playing;
+        let StartedController {
+            stream,
+            format,
+            command_tx,
+            replacement_tx,
+            retirement_rx,
+            event_rx,
+            identity,
+        } = started;
+        stream
+            .play()
+            .map_err(|error| AudioOutputError::BuildStream(error.to_string()))?;
+        let control = ControlPlane {
+            stream: Some(stream),
+            format,
+            commands: command_tx,
+            replacements: replacement_tx,
+            retirements: retirement_rx,
+            events: event_rx,
+            control_events: VecDeque::new(),
+            identity: Some(identity),
+            pending: None,
+            closed: false,
+        };
         Ok(Self {
-            _stream: Mutex::new(Some(started.stream)),
-            format: Mutex::new(started.format),
-            commands: Mutex::new(started.command_tx),
-            replacements: Mutex::new(started.replacement_tx),
-            retirements: Mutex::new(started.retirement_rx),
-            events: Mutex::new(started.event_rx),
-            control_events: Mutex::new(VecDeque::new()),
+            control: Mutex::new(control),
             position: atomics.position,
             installed_generation: atomics.installed_generation,
-            cancelled_generation: atomics.cancelled_generation,
+            cancelled_through: atomics.cancelled_through,
             last_latency_ns: atomics.last_latency_ns,
             device_error_state: atomics.device_error_state,
             reported_xruns: AtomicU64::new(0),
             reported_non_xrun_errors: AtomicU64::new(0),
             queue_overflow: AtomicU32::new(0),
+            callback_event_drops: atomics.callback_event_drops,
             current_generation: AtomicU64::new(0),
-            identity: Mutex::new(Some(started.identity)),
-            pending: Mutex::new(None),
-            transport: std::sync::atomic::AtomicU8::new(transport_code(transport)),
+            transport: std::sync::atomic::AtomicU8::new(transport_code(TransportState::Playing)),
             config: config.clone(),
         })
     }
 
+    /// Stop/drop the old stream and reclaim/preserve control-side state before
+    /// opening the replacement stream. Returns the final acknowledged position.
+    fn detach_for_recovery(&self, control: &mut ControlPlane) -> u64 {
+        // (1) Stop and drop the old stream first so no more callbacks can run.
+        let old_stream = control.stream.take();
+        drop(old_stream);
+        // (2) Read the final position after callbacks have stopped.
+        let last_position = self.position.load(Ordering::Acquire);
+        // (3) Reclaim old retirements on this control thread.
+        while let Ok(retired) = control.retirements.pop() {
+            drop(retired);
+        }
+        // Preserve old callback events for later control-thread draining.
+        while let Ok(event) = control.events.pop() {
+            control.control_events.push_back(event);
+        }
+        // Reclaim/describe any pending replacement before clearing pending.
+        if let Some(pending) = control.pending.take() {
+            match pending {
+                ControlPending::Reserved(_) => {}
+                ControlPending::Queued {
+                    generation,
+                    identity,
+                } => {
+                    let installed = self.installed_generation.load(Ordering::Acquire);
+                    if installed >= generation {
+                        control.identity = Some(identity);
+                    } else {
+                        control
+                            .control_events
+                            .push_back(EngineEvent::SnapshotCancelled(identity));
+                    }
+                }
+            }
+        }
+        // Replace dead rings with fresh empty ones, dropping old queued
+        // commands/replacement contexts on the control thread.
+        let fresh = fresh_rings();
+        let old_commands = std::mem::replace(&mut control.commands, fresh.command_tx);
+        drop(old_commands);
+        let old_replacements = std::mem::replace(&mut control.replacements, fresh.replacement_tx);
+        drop(old_replacements);
+        let old_retirements = std::mem::replace(&mut control.retirements, fresh.retirement_rx);
+        drop(old_retirements);
+        let old_events = std::mem::replace(&mut control.events, fresh.event_rx);
+        drop(old_events);
+        // Per-stream latency is no longer meaningful without an active stream.
+        self.last_latency_ns.store(u64::MAX, Ordering::Relaxed);
+        last_position
+    }
+
+    /// Atomically install replacement stream rings/state under the control-plane
+    /// mutex. Resets per-stream stale latency/last-error state coherently.
+    fn install_recovered_fields(&self, control: &mut ControlPlane, fields: RecoveredFields) {
+        let old_commands = std::mem::replace(&mut control.commands, fields.command_tx);
+        drop(old_commands);
+        let old_replacements = std::mem::replace(&mut control.replacements, fields.replacement_tx);
+        drop(old_replacements);
+        let old_retirements = std::mem::replace(&mut control.retirements, fields.retirement_rx);
+        drop(old_retirements);
+        let old_events = std::mem::replace(&mut control.events, fields.event_rx);
+        drop(old_events);
+        control.format = fields.format;
+        control.identity = Some(fields.identity);
+        control.pending = None;
+        control.closed = false;
+        self.last_latency_ns.store(u64::MAX, Ordering::Relaxed);
+        self.device_error_state.clear_last_error();
+        self.transport
+            .store(transport_code(TransportState::Paused), Ordering::Relaxed);
+    }
+
+    fn fail_closed(&self, control: &mut ControlPlane) {
+        let old_stream = control.stream.take();
+        drop(old_stream);
+        control.pending = None;
+        control.identity = None;
+        control.format = default_negotiated_format();
+        control.closed = true;
+        self.last_latency_ns.store(u64::MAX, Ordering::Relaxed);
+        self.transport
+            .store(transport_code(TransportState::Stopped), Ordering::Relaxed);
+    }
+
     /// Rebuild the output stream on the control thread after device loss.
     ///
-    /// Pauses at the last acknowledged CPU cycle and resumes with deterministic
-    /// `ResetVoices` semantics rather than claiming bit-exact APU continuation.
-    /// This method is host/device dependent and is not exercised without a real
-    /// output device; deterministic recovery policy is tested separately.
+    /// Serialized with all controller control methods. Stops/drops the old
+    /// stream first, captures the final acknowledged cycle, reclaims old
+    /// ownership/events, pre-applies the deterministic `ResetVoices` seek and
+    /// Pause off-RT, swaps state atomically, and only then plays the new stream.
+    /// This method is host/device dependent; deterministic state-transition
+    /// tests cover the control-plane helpers and failure path.
     pub fn recover_device<F: EngineContextFactory>(
         &self,
         config: &AudioOutputConfig,
         timeline: Box<Timeline>,
         factory: F,
     ) -> Result<(), AudioOutputError> {
-        let last_position = self.position.load(Ordering::Relaxed);
-        if let Ok(mut stream) = self._stream.lock() {
-            stream.take();
-        }
+        self.recover_device_with(config, timeline, factory, open_started::<F>)
+    }
+
+    fn recover_device_with<F: EngineContextFactory>(
+        &self,
+        config: &AudioOutputConfig,
+        timeline: Box<Timeline>,
+        factory: F,
+        open: RealtimeOpener<F>,
+    ) -> Result<(), AudioOutputError> {
+        let mut control = match self.control.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => {
+                // Explicitly stop/drop the old stream even when control state is
+                // poisoned, then fail closed instead of skipping cleanup.
+                let mut guard = poisoned.into_inner();
+                let old_stream = guard.stream.take();
+                drop(old_stream);
+                guard.pending = None;
+                guard.identity = None;
+                guard.format = default_negotiated_format();
+                guard.closed = true;
+                self.last_latency_ns.store(u64::MAX, Ordering::Relaxed);
+                self.transport
+                    .store(transport_code(TransportState::Stopped), Ordering::Relaxed);
+                drop(guard);
+                return Err(AudioOutputError::Device(
+                    "controller control state is poisoned".to_owned(),
+                ));
+            }
+        };
+        let last_position = self.detach_for_recovery(&mut control);
         let atomics = StartupAtomics {
             position: self.position.clone(),
             installed_generation: self.installed_generation.clone(),
-            cancelled_generation: self.cancelled_generation.clone(),
+            cancelled_through: self.cancelled_through.clone(),
             last_latency_ns: self.last_latency_ns.clone(),
             device_error_state: self.device_error_state.clone(),
+            callback_event_drops: self.callback_event_drops.clone(),
         };
-        let started = open_started(
+        let started = match open(
             config,
             timeline,
             factory,
@@ -320,46 +617,54 @@ impl CpalPlaybackController {
                 },
                 TransportCommand::Pause,
             ],
-        )?;
-        if let Ok(mut stream) = self._stream.lock() {
-            *stream = Some(started.stream);
+        ) {
+            Ok(started) => started,
+            Err(error) => {
+                self.fail_closed(&mut control);
+                return Err(error);
+            }
+        };
+        let StartedController {
+            stream,
+            format,
+            command_tx,
+            replacement_tx,
+            retirement_rx,
+            event_rx,
+            identity,
+        } = started;
+        self.install_recovered_fields(
+            &mut control,
+            RecoveredFields {
+                format,
+                command_tx,
+                replacement_tx,
+                retirement_rx,
+                event_rx,
+                identity,
+            },
+        );
+        control.stream = Some(stream);
+        // (6) Play the new stream only after the complete swap is visible.
+        let play_result = match control.stream.as_ref() {
+            Some(stream) => stream
+                .play()
+                .map_err(|error| AudioOutputError::BuildStream(error.to_string())),
+            None => unreachable!("recovered stream was just installed"),
+        };
+        if let Err(error) = play_result {
+            self.fail_closed(&mut control);
+            return Err(error);
         }
-        if let Ok(mut format) = self.format.lock() {
-            *format = started.format;
-        }
-        if let Ok(mut commands) = self.commands.lock() {
-            *commands = started.command_tx;
-        }
-        if let Ok(mut replacements) = self.replacements.lock() {
-            *replacements = started.replacement_tx;
-        }
-        if let Ok(mut retirements) = self.retirements.lock() {
-            *retirements = started.retirement_rx;
-        }
-        if let Ok(mut events) = self.events.lock() {
-            *events = started.event_rx;
-        }
-        if let Ok(mut identity) = self.identity.lock() {
-            *identity = Some(started.identity);
-        }
-        if let Ok(mut pending) = self.pending.lock() {
-            *pending = None;
-        }
-        self.transport
-            .store(transport_code(TransportState::Paused), Ordering::Relaxed);
         Ok(())
     }
 
     /// Negotiated device format.
     pub fn negotiated_format(&self) -> NegotiatedAudioFormat {
-        self.format
+        self.control
             .lock()
-            .map(|format| *format)
-            .unwrap_or(NegotiatedAudioFormat {
-                sample_rate: 0,
-                channels: 0,
-                sample_format: AudioSampleFormat::I16,
-            })
+            .map(|control| control.format)
+            .unwrap_or_else(|_| default_negotiated_format())
     }
 
     /// Last device error, when reported.
@@ -386,49 +691,45 @@ impl CpalPlaybackController {
         (value != u64::MAX).then_some(value)
     }
 
-    /// Number of transport commands dropped because the bounded queue was full.
+    /// Number of bounded-queue drops since the last event drain: transport
+    /// commands rejected because the command ring was full plus callback-ring
+    /// events dropped because the event ring was full.
     pub fn queue_overflow_count(&self) -> u32 {
-        self.queue_overflow.load(Ordering::Relaxed)
+        self.queue_overflow
+            .load(Ordering::Relaxed)
+            .saturating_add(self.callback_event_drops.load(Ordering::Relaxed))
     }
 
     /// Configured device selection retained by this controller.
     pub fn config(&self) -> &AudioOutputConfig {
         &self.config
     }
+}
 
-    fn reclaim(&self) {
-        if let Ok(mut retirements) = self.retirements.lock() {
-            while retirements.pop().is_ok() {}
-        }
+fn reclaim_control(control: &mut ControlPlane) {
+    while let Ok(retired) = control.retirements.pop() {
+        drop(retired);
     }
+}
 
-    fn reconcile_pending(&self) {
-        let installed = self.installed_generation.load(Ordering::Relaxed);
-        let mut installed_identity = None;
-        if let Ok(mut pending) = self.pending.lock()
-            && let Some(ControlPending::Queued {
-                generation,
-                identity,
-            }) = *pending
-            && installed >= generation
-        {
-            installed_identity = Some(identity);
-            *pending = None;
-        }
-        if let Some(identity) = installed_identity
-            && let Ok(mut current) = self.identity.lock()
-        {
-            *current = Some(identity);
-        }
-    }
-
-    fn read_installed_identity(&self) -> Option<TimelineIdentity> {
-        self.identity.lock().ok().and_then(|identity| *identity)
+fn reconcile_control_pending(control: &mut ControlPlane, installed_generation: u64) {
+    if let Some(ControlPending::Queued {
+        generation,
+        identity,
+    }) = control.pending
+        && installed_generation >= generation
+    {
+        control.identity = Some(identity);
+        control.pending = None;
     }
 }
 
 impl PlaybackController for CpalPlaybackController {
     fn submit(&self, command: PlaybackCommand) -> Result<(), SubmitError> {
+        let mut control = self.control.lock().map_err(|_| SubmitError::Closed)?;
+        if control.closed {
+            return Err(SubmitError::Closed);
+        }
         let transport = match command {
             PlaybackCommand::Play => TransportState::Playing,
             PlaybackCommand::Pause => TransportState::Paused,
@@ -447,8 +748,7 @@ impl PlaybackController for CpalPlaybackController {
             PlaybackCommand::PanicSilence => TransportCommand::PanicSilence,
             _ => return Err(SubmitError::Unsupported),
         };
-        let mut commands = self.commands.lock().map_err(|_| SubmitError::Closed)?;
-        if commands.push(engine_command).is_err() {
+        if control.commands.push(engine_command).is_err() {
             self.queue_overflow.fetch_add(1, Ordering::Relaxed);
             return Err(SubmitError::Full);
         }
@@ -458,13 +758,24 @@ impl PlaybackController for CpalPlaybackController {
     }
 
     fn reserve_replacement(&self) -> Result<ReplacementPermit, ReserveError> {
-        self.reconcile_pending();
-        let mut pending = self.pending.lock().map_err(|_| ReserveError::Busy)?;
-        if pending.is_some() {
+        let mut control = match self.control.lock() {
+            Ok(control) => control,
+            Err(_) => return Err(ReserveError::Busy),
+        };
+        // `ReserveError` has no Closed variant; Busy is the fail-closed result
+        // when the control plane is poisoned or closed after failed recovery.
+        if control.closed {
+            return Err(ReserveError::Busy);
+        }
+        reconcile_control_pending(
+            &mut control,
+            self.installed_generation.load(Ordering::Acquire),
+        );
+        if control.pending.is_some() {
             return Err(ReserveError::Busy);
         }
         let generation = self.current_generation.fetch_add(1, Ordering::Relaxed) + 1;
-        *pending = Some(ControlPending::Reserved(generation));
+        control.pending = Some(ControlPending::Reserved(generation));
         Ok(ReplacementPermit::new(generation))
     }
 
@@ -473,18 +784,31 @@ impl PlaybackController for CpalPlaybackController {
         replacement: PreparedRealtimeContext,
         permit: ReplacementPermit,
     ) -> Result<(), ReplaceError> {
-        self.reconcile_pending();
+        let mut control = match self.control.lock() {
+            Ok(control) => control,
+            Err(_) => {
+                let PreparedRealtimeContext { identity, context } = replacement;
+                return Err(ReplaceError {
+                    kind: ReplaceErrorKind::Closed,
+                    replacement: PreparedRealtimeContext { identity, context },
+                    permit,
+                });
+            }
+        };
         let PreparedRealtimeContext { identity, context } = replacement;
         let make_error = |kind: ReplaceErrorKind, context, permit| ReplaceError {
             kind,
             replacement: PreparedRealtimeContext { identity, context },
             permit,
         };
-        let mut pending = match self.pending.lock() {
-            Ok(pending) => pending,
-            Err(_) => return Err(make_error(ReplaceErrorKind::Closed, context, permit)),
-        };
-        match *pending {
+        if control.closed {
+            return Err(make_error(ReplaceErrorKind::Closed, context, permit));
+        }
+        reconcile_control_pending(
+            &mut control,
+            self.installed_generation.load(Ordering::Acquire),
+        );
+        match control.pending {
             Some(ControlPending::Reserved(generation))
                 if generation == permit.generation()
                     && permit.generation() == self.current_generation.load(Ordering::Relaxed) => {}
@@ -499,20 +823,8 @@ impl PlaybackController for CpalPlaybackController {
             context,
             cancelled: false,
         };
-        let mut replacements = match self.replacements.lock() {
-            Ok(replacements) => replacements,
-            Err(_) => {
-                return Err(ReplaceError {
-                    kind: ReplaceErrorKind::Closed,
-                    replacement: PreparedRealtimeContext {
-                        identity,
-                        context: pending_replacement.context,
-                    },
-                    permit,
-                });
-            }
-        };
-        if let Err(rtrb::PushError::Full(returned)) = replacements.push(pending_replacement) {
+        if let Err(rtrb::PushError::Full(returned)) = control.replacements.push(pending_replacement)
+        {
             return Err(ReplaceError {
                 kind: ReplaceErrorKind::QueueFull,
                 replacement: PreparedRealtimeContext {
@@ -522,7 +834,7 @@ impl PlaybackController for CpalPlaybackController {
                 permit,
             });
         }
-        *pending = Some(ControlPending::Queued {
+        control.pending = Some(ControlPending::Queued {
             generation: permit.generation(),
             identity,
         });
@@ -530,37 +842,43 @@ impl PlaybackController for CpalPlaybackController {
     }
 
     fn cancel_replacement(&self, identity: &TimelineIdentity) -> CancelOutcome {
-        self.reconcile_pending();
-        let Ok(mut pending) = self.pending.lock() else {
-            return CancelOutcome::NotPending;
+        let mut control = match self.control.lock() {
+            Ok(control) => control,
+            Err(_) => return CancelOutcome::NotPending,
         };
-        match pending.take() {
+        if control.closed {
+            return CancelOutcome::NotPending;
+        }
+        reconcile_control_pending(
+            &mut control,
+            self.installed_generation.load(Ordering::Acquire),
+        );
+        match control.pending.take() {
             Some(ControlPending::Reserved(generation)) => {
-                self.cancelled_generation
-                    .store(generation, Ordering::Release);
-                if let Ok(mut events) = self.control_events.lock() {
-                    events.push_back(EngineEvent::SnapshotCancelled(*identity));
-                }
+                self.cancelled_through
+                    .fetch_max(generation, Ordering::AcqRel);
+                control
+                    .control_events
+                    .push_back(EngineEvent::SnapshotCancelled(*identity));
                 CancelOutcome::CancellationRequested
             }
             Some(ControlPending::Queued {
                 generation,
                 identity: queued,
             }) if queued == *identity => {
-                self.cancelled_generation
-                    .store(generation, Ordering::Release);
-                if let Ok(mut events) = self.control_events.lock() {
-                    events.push_back(EngineEvent::SnapshotCancelled(*identity));
-                }
+                self.cancelled_through
+                    .fetch_max(generation, Ordering::AcqRel);
+                control
+                    .control_events
+                    .push_back(EngineEvent::SnapshotCancelled(*identity));
                 CancelOutcome::CancellationRequested
             }
             Some(other) => {
-                *pending = Some(other);
+                control.pending = Some(other);
                 CancelOutcome::NotPending
             }
             None => {
-                drop(pending);
-                if self.read_installed_identity() == Some(*identity) {
+                if control.identity == Some(*identity) {
                     CancelOutcome::AlreadyInstalled
                 } else {
                     CancelOutcome::NotPending
@@ -570,42 +888,63 @@ impl PlaybackController for CpalPlaybackController {
     }
 
     fn latest_state(&self) -> PlaybackUiState {
-        self.reconcile_pending();
-        self.reclaim();
+        let mut control = match self.control.lock() {
+            Ok(control) => control,
+            Err(_) => {
+                return PlaybackUiState {
+                    transport: self.read_transport(),
+                    position_cycle: self.position.load(Ordering::Relaxed),
+                    generation: self.installed_generation.load(Ordering::Relaxed),
+                    identity: None,
+                };
+            }
+        };
+        reconcile_control_pending(
+            &mut control,
+            self.installed_generation.load(Ordering::Acquire),
+        );
+        reclaim_control(&mut control);
         let generation = self.installed_generation.load(Ordering::Relaxed);
         PlaybackUiState {
             transport: self.read_transport(),
             position_cycle: self.position.load(Ordering::Relaxed),
             generation,
-            identity: self.read_installed_identity(),
+            identity: control.identity,
         }
     }
 
     fn try_drain_events(&self, output: &mut Vec<EngineEvent>) -> EventDrain {
-        self.reclaim();
-        let mut drained = 0;
-        let overflow = self.queue_overflow.swap(0, Ordering::Relaxed);
+        let mut control = match self.control.lock() {
+            Ok(control) => control,
+            Err(_) => {
+                return EventDrain {
+                    drained: 0,
+                    remaining: 0,
+                };
+            }
+        };
+        reclaim_control(&mut control);
+        let mut drained = 0usize;
+        let command_overflow = self.queue_overflow.swap(0, Ordering::Relaxed);
+        let event_drops = self.callback_event_drops.swap(0, Ordering::Relaxed);
+        let overflow = command_overflow.saturating_add(event_drops);
         if overflow > 0 {
             output.push(EngineEvent::QueueOverflow { dropped: overflow });
             drained += 1;
         }
-        if let Ok(mut control) = self.control_events.lock() {
-            while drained < 64 {
-                let Some(event) = control.pop_front() else {
-                    break;
-                };
-                output.push(event);
-                drained += 1;
-            }
+        while drained < 64 {
+            let Some(event) = control.control_events.pop_front() else {
+                break;
+            };
+            output.push(event);
+            drained += 1;
         }
-        if let Ok(mut events) = self.events.lock() {
-            while drained < 64 {
-                let Ok(event) = events.pop() else {
-                    break;
-                };
-                output.push(event);
-                drained += 1;
-            }
+        while drained < 64 {
+            let Ok(event) = control.events.pop() else {
+                break;
+            };
+            output.push(event);
+            drained += 1;
         }
         let xruns = self.device_error_state.xrun_count();
         let previous_xruns = self.reported_xruns.swap(xruns, Ordering::Relaxed);
@@ -632,14 +971,11 @@ impl PlaybackController for CpalPlaybackController {
                 drained += 1;
             }
         }
-        EventDrain {
-            drained,
-            remaining: self
-                .events
-                .lock()
-                .map(|events| if events.is_empty() { 0 } else { events.slots() })
-                .unwrap_or(0),
-        }
+        let remaining = control
+            .control_events
+            .len()
+            .saturating_add(control.events.slots());
+        EventDrain { drained, remaining }
     }
 }
 
@@ -723,9 +1059,13 @@ fn build_controller_stream_typed<T: cpal::SizedSample + OutputSample + 'static>(
 }
 
 #[cfg(test)]
+#[path = "controller_c4_tests.rs"]
+mod c4_tests;
+
+#[cfg(test)]
 mod tests {
     use std::sync::Arc;
-    use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+    use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
 
     use nes_engine::{CommandSource, EngineContext, EngineEvent, TimelineIdentity};
     use nes_hardware::Region;
@@ -775,8 +1115,9 @@ mod tests {
             events: event_tx,
             position: Arc::new(AtomicU64::new(0)),
             installed_generation: Arc::new(AtomicU64::new(0)),
-            cancelled_generation: Arc::new(AtomicU64::new(u64::MAX)),
+            cancelled_through: Arc::new(AtomicU64::new(0)),
             last_latency_ns: Arc::new(AtomicU64::new(u64::MAX)),
+            callback_event_drops: Arc::new(AtomicU32::new(0)),
             deferred_retirement: None,
             pending_install: None,
         };
@@ -817,7 +1158,7 @@ mod tests {
     fn cancelled_replacement_is_retired_without_swapping() {
         let (mut shared, mut replacement_tx, mut retirement_rx, _event_rx, _command_tx) =
             shared_with(Box::new(FixedContext(1)), 2, 2);
-        shared.cancelled_generation = Arc::new(AtomicU64::new(1));
+        shared.cancelled_through = Arc::new(AtomicU64::new(1));
         replacement_tx
             .push(PendingReplacement {
                 generation: 1,
@@ -1069,9 +1410,10 @@ mod m3_tests {
         let (event_tx, event_rx) = rtrb::RingBuffer::new(event_capacity);
         let position = Arc::new(AtomicU64::new(0));
         let installed_generation = Arc::new(AtomicU64::new(0));
-        let cancelled_generation = Arc::new(AtomicU64::new(u64::MAX));
+        let cancelled_through = Arc::new(AtomicU64::new(0));
         let last_latency_ns = Arc::new(AtomicU64::new(u64::MAX));
         let device_error_state = Arc::new(DeviceErrorState::new());
+        let callback_event_drops = Arc::new(AtomicU32::new(0));
         let shared = ControllerShared {
             active: active.context,
             converter: DeviceFormatConverter::new(MAX_CALLBACK_FRAMES, channels),
@@ -1081,34 +1423,40 @@ mod m3_tests {
             events: event_tx,
             position: position.clone(),
             installed_generation: installed_generation.clone(),
-            cancelled_generation: cancelled_generation.clone(),
+            cancelled_through: cancelled_through.clone(),
             last_latency_ns: last_latency_ns.clone(),
+            callback_event_drops: callback_event_drops.clone(),
             deferred_retirement: None,
             pending_install: None,
         };
-        let controller = CpalPlaybackController {
-            _stream: Mutex::new(None),
-            format: Mutex::new(NegotiatedAudioFormat {
+        let control = super::ControlPlane {
+            stream: None,
+            format: NegotiatedAudioFormat {
                 sample_rate: initial_identity.sample_rate,
                 channels,
                 sample_format: AudioSampleFormat::I16,
-            }),
-            commands: Mutex::new(command_tx),
-            replacements: Mutex::new(replacement_tx),
-            retirements: Mutex::new(retirement_rx),
-            events: Mutex::new(event_rx),
-            control_events: Mutex::new(VecDeque::new()),
+            },
+            commands: command_tx,
+            replacements: replacement_tx,
+            retirements: retirement_rx,
+            events: event_rx,
+            control_events: VecDeque::new(),
+            identity: Some(initial_identity),
+            pending: None,
+            closed: false,
+        };
+        let controller = CpalPlaybackController {
+            control: Mutex::new(control),
             position,
             installed_generation,
-            cancelled_generation,
+            cancelled_through,
             last_latency_ns,
             device_error_state,
             reported_xruns: AtomicU64::new(0),
             reported_non_xrun_errors: AtomicU64::new(0),
             queue_overflow: AtomicU32::new(0),
+            callback_event_drops,
             current_generation: AtomicU64::new(0),
-            identity: Mutex::new(Some(initial_identity)),
-            pending: Mutex::new(None),
             transport: AtomicU8::new(super::transport_code(TransportState::Playing)),
             config: AudioOutputConfig::default(),
         };
@@ -1146,9 +1494,10 @@ mod m3_tests {
         let (controller, mut shared) = headless(prepared_fixed(1, initial), 1, 4, 1, 8, 8);
         let dummy_identity = identity(0xEE);
         controller
-            .replacements
+            .control
             .lock()
             .unwrap()
+            .replacements
             .push(PendingReplacement {
                 generation: 0,
                 identity: dummy_identity,
@@ -1230,17 +1579,11 @@ mod m3_tests {
             .replace_context(prepare(&timeline), permit)
             .unwrap();
         let mut output = [0i16; 512];
-        // Warm allocation-counter TLS outside the measured closure.
-        let _ = allocation_counter::measure(|| {});
-        let info = allocation_counter::measure(|| {
+        crate::test_alloc::measure_clean("callback replacement/retirement path", || {
             for _ in 0..32 {
                 shared.process(&mut output);
             }
         });
-        assert_eq!(
-            info.count_total, 0,
-            "callback replacement/retirement path allocated"
-        );
         assert_eq!(
             drops.load(Ordering::Relaxed),
             0,
@@ -1248,10 +1591,10 @@ mod m3_tests {
         );
         assert!(shared.deferred_retirement.is_some());
         // Reclaim on the control side; the deferred context then drains off-RT.
-        assert!(controller.retirements.lock().unwrap().pop().is_ok());
+        assert!(controller.control.lock().unwrap().retirements.pop().is_ok());
         shared.process(&mut output);
         assert_eq!(drops.load(Ordering::Relaxed), 0);
-        assert!(controller.retirements.lock().unwrap().pop().is_ok());
+        assert!(controller.control.lock().unwrap().retirements.pop().is_ok());
         assert_eq!(drops.load(Ordering::Relaxed), 1);
     }
 

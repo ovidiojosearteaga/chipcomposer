@@ -30,6 +30,7 @@ unchanged.
 | Phase 2B: Headless engine and CPAL adapter | **Complete for the declared prototype scope** (pre-gate) | [phase-2b-headless-engine-audio-output.md](phase-2b-headless-engine-audio-output.md) |
 | Milestone 2 remediation (2026-12-22) | **BLOCKED; 115 exact DMC mismatches remain visible and are owner-classified non-tracker-critical within the approved APU-side scope (comparator still fails); direct APU replay of unchanged v1 approved; source-only reference feasibility and bounded QA/Hardware Research reviews complete (TetaNES and RustyNES remain unvalidated options; no candidate selected); no existing Criterion 5 path; M2 not accepted; no M3** (callback baseline remains limited) | [owner decisions](milestone-2-owner-decisions.md); [reference feasibility study](milestone-2-independent-reference-feasibility.md); [remediation report](../review/milestone-2-remediation-report.md) |
 | Milestone 2 Criterion 2 independent-reference validation (2026-12-26) | **PASS on owner-approved C2-D1–D8 scope — approved APU hardware corrections + causal goldens, new reproducible rsemu base-APU/deeper-DMC exact corpus (30 scenarios × NTSC/PAL), preserved DMC corpus, reproducible external MesenCE CPU probe, quantitative mixer bounds, shared-algorithm PCM; independent QA PASS; M2 overall and Criteria 1/3/4/5 remain separate** | [Criterion 2 record](milestone-2-criterion-2-independent-reference.md); [implementation/evidence](milestone-2-criterion-2-implementation-and-evidence.md); [owner decision request](milestone-2-criterion-2-owner-decision-request.md) |
+| Milestone 2 Criterion 4 real-time performance/reliability (2026-12-26) | **PASS on owner-approved measured baseline/scope — zero steady-state callback allocations/deallocations, bounded RT seek, queue saturation/replacement/retirement/recovery lifecycle tests, representative five-channel strict + derived stress workloads, JACK 40/40 clean hardware protocol, uninstrumented confirmation, CPAL xrun-observability limits and preserved PulseAudio secondary warm-up failures; independent QA PASS; M2 overall and Criterion 5 remain separate** | [implementation/evidence](milestone-2-criterion-4-implementation-and-evidence.md); [independent QA](milestone-2-criterion-4-independent-qa.md); [owner approval §6](milestone-2-owner-decisions.md); [raw measurements](../../verification/m2-c4/README.md) |
 | Phase 3: Domain→engine compiler, macros, loops, checkpoint, mock/CPAL controllers, consumer workflow | **M3 implementation completed 2026-12-26 under explicit owner exception while M2 remains BLOCKED/not accepted: acceptance criteria A1–A4 met with deterministic evidence; strict target/export parity and physical-device validation remain gated; M2 status/criteria unchanged and not accepted** | [milestone-3-completion.md](milestone-3-completion.md); historical [phase-3-domain-engine-integration.md](phase-3-domain-engine-integration.md) |
 | Beta GUI prototype (BETA-01 + authorized first editor slice) | **Internal-only prototype executed 2026-12-26; framework not adopted, Phase 0 NOT EXITED, M2 BLOCKED/M1 closed unchanged; `cargo deny` license/advisory gate failed** | [beta-gui-framework-spike-report.md](beta-gui-framework-spike-report.md) |
 | Phase 1F: Owner-decision remediation (Strict Target static hardware, historical v1 golden, typed package errors, preset extensions, API/status reconciliation) | **Prior remediation record; later Milestone 1 closure and scoped Record A approval are recorded below** | [phase-1f-owner-decision-remediation.md](phase-1f-owner-decision-remediation.md) |
@@ -180,13 +181,16 @@ where their provisional broad-freeze language conflicts.
 5. External APU trace/ROM conformance before any hardware-accuracy claim.
 6. Project-owner approval of shared ADRs/contracts where the documents still mark them proposed or provisional.
 7. Preset/effect registry schema freeze and final effect-ID/driver-mapping review.
-8. Milestone 2 independent digital-reference/composition evidence and owner
-   acceptance of milestone closure. The limited callback-baseline approval is
-   recorded in the remediation report.
+8. Milestone 2 independent composition/reference evidence (Criterion 5) and owner
+   acceptance of milestone closure. Criterion 4's baseline is approved within
+   its documented host/workload/build scope (`milestone-2-owner-decisions.md`
+   §6); the earlier limited two-run silent baseline remains historical.
 
 ## Next milestone
 
-**Milestone 2 remains BLOCKED / not accepted.** On 2026-12-26 the owner
+**Milestone 2 remains BLOCKED / not accepted.** Criterion 4 is PASS on its
+owner-approved measured baseline/scope; Criterion 5 remains unmet and is not
+changed by that closure. On 2026-12-26 the owner
 explicitly authorized completing the remaining Mandatory Milestone 3
 implementation despite M2 remaining blocked; that exception did not change M2
 status or acceptance criteria. The completed M3 implementation and A1–A4

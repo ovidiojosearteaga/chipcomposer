@@ -1,0 +1,53 @@
+CAPTURED_AT 2026-12-26T19:09:13-05:00
+=== pactl sinks ===
+0	alsa_output.usb-Focusrite_Scarlett_Solo_4th_Gen_S158N0P594429F-00.HiFi__Line1__sink	module-alsa-card.c	s32le 2ch 48000Hz	SUSPENDED
+1	alsa_output.pci-0000_04_00.6.analog-stereo	module-alsa-card.c	s16le 2ch 44100Hz	SUSPENDED
+3	alsa_output.pci-0000_04_00.1.hdmi-stereo	module-alsa-card.c	s16le 2ch 44100Hz	SUSPENDED
+4	jack_out	module-jack-sink.c	float32le 2ch 48000Hz	SUSPENDED
+=== jack_lsp -c ===
+system:capture_1
+system:capture_2
+system:capture_3
+system:capture_4
+system:playback_1
+   PulseAudio JACK Sink:front-left
+   nes_audio_output-d6eb88bc15faa4:out_000
+system:playback_2
+   PulseAudio JACK Sink:front-right
+   nes_audio_output-d6eb88bc15faa4:out_001
+a2j:Midi Through [14] (capture): Midi Through Port-0
+a2j:Midi Through [14] (playback): Midi Through Port-0
+a2j:Launchkey MK3 88 [28] (capture): Launchkey MK3 88 LKMK3 MIDI In
+a2j:Launchkey MK3 88 [28] (playback): Launchkey MK3 88 LKMK3 MIDI In
+a2j:Launchkey MK3 88 [28] (capture): Launchkey MK3 88 LKMK3 DAW In
+a2j:Launchkey MK3 88 [28] (playback): Launchkey MK3 88 LKMK3 DAW In
+PulseAudio JACK Sink:front-left
+   system:playback_1
+PulseAudio JACK Sink:front-right
+   system:playback_2
+nes_audio_output-d6eb88bc15faa4:out_000
+   system:playback_1
+nes_audio_output-d6eb88bc15faa4:out_001
+   system:playback_2
+=== card0 hw_params ===
+access: MMAP_INTERLEAVED
+format: S32_LE
+subformat: STD
+channels: 2
+rate: 48000 (48000/1)
+period_size: 512
+buffer_size: 1024
+=== card0 status ===
+state: RUNNING
+owner_pid   : 1402
+trigger_time: 378.243374682
+tstamp      : 33012.409827708
+delay       : 576
+avail       : 772
+avail_max   : 772
+-----
+hw_ptr      : 1566430980
+appl_ptr    : 1566431232
+=== audio procs ===
+   1402 jackd           /usr/bin/jackd -dalsa -dhw:Gen -r48000 -p512 -n2
+ 224940 nes_audio_outpu /home/ovidio/Projects/chipcomposer/target/release/build/nes-audio-output/d6eb88bc15faa463/out/nes_audio_output-d6eb88bc15faa463 --ignored --exact probe::tests::cpal_representative_workload_baseline --nocapture --test-threads=1
