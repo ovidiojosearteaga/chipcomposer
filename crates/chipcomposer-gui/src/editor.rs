@@ -6,20 +6,22 @@
 //! concrete store that holds the active package assets. It does not compile,
 //! render, or touch the audio engine.
 //!
-//! Load and save are synchronous on the calling (UI) thread in this internal
-//! prototype. `docs/16-api-contracts.md` expects file-backed persistence on a
-//! background job; that deviation is recorded as an unresolved prototype
-//! limitation in the Beta GUI report rather than treated as approved design.
+//! The `EditorState::open_path`/`save_path` methods remain synchronous
+//! convenience APIs for tests and external callers. The GUI uses the bounded
+//! background jobs in `crate::project_io` and `crate::autosave` for package
+//! reads, writes, and autosave so the UI thread does not perform file I/O.
+//! `docs/16-api-contracts.md` background-persistence contract remains a
+//! proposed/unfrozen surface; no new persistence format was added.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::{Path, PathBuf};
 
 use nes_domain::{
     ChangeSet, Diagnostic, DomainCommand, DomainError, DomainSession, DriverLimits, DriverProfile,
-    DriverRef, EffectRegistry, FileProjectStore, HistoryError, LoadSource, LoadedProject,
-    MigrationReport, Project, ProjectLoadError, ProjectSaveError, ProjectSession, ProjectStore,
-    SaveReceipt, SaveTarget, StaticDriverProvider,
+    DriverProvider, DriverRef, DriverResolutionError, EffectRegistry, FileProjectStore,
+    HistoryError, LoadSource, LoadedProject, MigrationReport, Project, ProjectLoadError,
+    ProjectSaveError, ProjectSession, ProjectStore, SaveReceipt, SaveTarget, StaticDriverProvider,
 };
 use nes_hardware::{Channel, Region};
 
@@ -178,6 +180,28 @@ struct ActiveProject {
     session: DomainSession,
     source_path: Option<PathBuf>,
     saved_revision: u64,
+    recovered: bool,
+    recovered_from: Option<PathBuf>,
+}
+
+/// Owned, immutable snapshot of the active editable project and its assets.
+///
+/// Used to hand work to bounded background jobs. It is captured from canonical
+/// domain state; workers never read mutable GUI/editor state.
+#[derive(Debug, Clone)]
+pub struct ProjectSnapshot {
+    /// Session identity of the editor instance that produced the snapshot.
+    pub session_id: u64,
+    /// Project revision represented by the snapshot.
+    pub revision: u64,
+    /// Revision last saved/opened before this snapshot was taken.
+    pub saved_revision: u64,
+    /// Source/save path at snapshot time, if known.
+    pub source_path: Option<PathBuf>,
+    /// Canonical project document clone.
+    pub project: Project,
+    /// Present referenced asset bytes keyed by package-relative path.
+    pub assets: BTreeMap<String, Vec<u8>>,
 }
 
 /// Headless Beta editor state.
@@ -190,6 +214,7 @@ struct ActiveProject {
 pub struct EditorState {
     drivers: StaticDriverProvider,
     active: Option<ActiveProject>,
+    session_id: u64,
     diagnostics: Vec<Diagnostic>,
     status: StatusMessage,
 }
@@ -211,6 +236,7 @@ impl EditorState {
         Self {
             drivers,
             active: None,
+            session_id: 0,
             diagnostics: Vec::new(),
             status: StatusMessage::info("No project open"),
         }
@@ -247,11 +273,14 @@ impl EditorState {
             }
         };
         let revision = session.revision();
+        self.session_id = self.session_id.wrapping_add(1);
         self.active = Some(ActiveProject {
             store: FileProjectStore::new(),
             session,
             source_path: None,
             saved_revision: revision,
+            recovered: false,
+            recovered_from: None,
         });
         self.diagnostics = Vec::new();
         self.status = StatusMessage::info(format!("Created new project (revision {revision})"));
@@ -276,6 +305,20 @@ impl EditorState {
                 return Err(EditorError::Load(error));
             }
         };
+        self.apply_loaded_candidate(candidate, loaded, path)
+    }
+
+    /// Apply an already-loaded package candidate as the active project.
+    ///
+    /// Used by synchronous open and background package-load jobs. A failed
+    /// session initialization leaves the active project, revision/history,
+    /// assets, and diagnostics unchanged.
+    pub fn apply_loaded_candidate(
+        &mut self,
+        store: FileProjectStore,
+        loaded: LoadedProject,
+        path: PathBuf,
+    ) -> Result<OpenOutcome, EditorError> {
         let LoadedProject {
             project,
             migration,
@@ -307,11 +350,14 @@ impl EditorState {
         };
         let revision = session.revision();
         let warning_count = warnings.len();
+        self.session_id = self.session_id.wrapping_add(1);
         self.active = Some(ActiveProject {
-            store: candidate,
+            store,
             session,
             source_path: Some(path.clone()),
             saved_revision: revision,
+            recovered: false,
+            recovered_from: None,
         });
         self.diagnostics = warnings;
         self.status = StatusMessage::info(match &migration {
@@ -322,6 +368,73 @@ impl EditorState {
                 report.to_version
             ),
             None => format!("Opened {} (revision {revision})", path.display()),
+        });
+        Ok(OpenOutcome {
+            migration,
+            warning_count,
+            revision,
+        })
+    }
+
+    /// Restore a project from an explicitly accepted autosave recovery package.
+    ///
+    /// The restored project has no source path and never overwrites the
+    /// original project file; the original remains untouched until the user
+    /// explicitly saves. `saved_revision` comes from validated recovery
+    /// metadata so unsaved edits remain marked dirty.
+    pub fn restore_recovered(
+        &mut self,
+        store: FileProjectStore,
+        loaded: LoadedProject,
+        saved_revision: u64,
+        original_source_path: Option<PathBuf>,
+    ) -> Result<OpenOutcome, EditorError> {
+        let LoadedProject {
+            project,
+            migration,
+            warnings,
+        } = loaded;
+        let session = match DomainSession::new(project, self.drivers.clone()) {
+            Ok(session) => session,
+            Err(error) => {
+                let details = diagnostics_for_domain_error(&error);
+                let detail_text = details
+                    .iter()
+                    .map(|diagnostic| format!("{}: {}", diagnostic.rule_id.0, diagnostic.message))
+                    .collect::<Vec<_>>()
+                    .join("; ");
+                let message = if detail_text.is_empty() {
+                    format!(
+                        "Recovery failed: session initialization rejected the recovered project: {error}"
+                    )
+                } else {
+                    format!(
+                        "Recovery failed: session initialization rejected the recovered project: {error} ({detail_text})"
+                    )
+                };
+                self.status = StatusMessage::error(message);
+                return Err(EditorError::SessionInit(error));
+            }
+        };
+        let revision = session.revision();
+        let warning_count = warnings.len();
+        let saved_revision = saved_revision.min(revision);
+        self.session_id = self.session_id.wrapping_add(1);
+        self.active = Some(ActiveProject {
+            store,
+            session,
+            source_path: None,
+            saved_revision,
+            recovered: true,
+            recovered_from: original_source_path.clone(),
+        });
+        self.diagnostics = warnings;
+        self.status = StatusMessage::info(match &original_source_path {
+            Some(path) => format!(
+                "Recovered autosave at revision {revision} (original {} left untouched; choose Save path to keep)",
+                path.display()
+            ),
+            None => format!("Recovered autosave at revision {revision} (choose Save path to keep)"),
         });
         Ok(OpenOutcome {
             migration,
@@ -343,12 +456,16 @@ impl EditorState {
                 session,
                 source_path,
                 saved_revision,
+                recovered,
+                recovered_from,
             } = active;
             let revision = session.revision();
             match store.save(session.project(), SaveTarget::File(path.clone())) {
                 Ok(receipt) => {
                     *source_path = Some(path.clone());
                     *saved_revision = revision;
+                    *recovered = false;
+                    *recovered_from = None;
                     Ok(receipt)
                 }
                 Err(error) => Err(error),
@@ -447,6 +564,113 @@ impl EditorState {
         self.status = StatusMessage::info(message);
     }
 
+    /// Monotonic session identity, incremented whenever the active project is
+    /// replaced by New, Open, or recovery.
+    pub fn session_id(&self) -> u64 {
+        self.session_id
+    }
+
+    /// Whether the active project was restored from an autosave recovery.
+    pub fn was_recovered(&self) -> bool {
+        self.active.as_ref().is_some_and(|active| active.recovered)
+    }
+
+    /// Original project path recorded by recovery, if any.
+    pub fn recovered_from(&self) -> Option<&Path> {
+        self.active
+            .as_ref()
+            .and_then(|active| active.recovered_from.as_deref())
+    }
+
+    /// Owned snapshot suitable for handing to a background save/autosave job.
+    pub fn snapshot(&self) -> Option<ProjectSnapshot> {
+        let active = self.active.as_ref()?;
+        let project = ProjectSession::project(&active.session).clone();
+        let revision = project.metadata.revision;
+        Some(ProjectSnapshot {
+            session_id: self.session_id,
+            revision,
+            saved_revision: active.saved_revision,
+            source_path: active.source_path.clone(),
+            assets: self.active_asset_map(),
+            project,
+        })
+    }
+
+    /// Apply a completed background save only if it belongs to the active
+    /// session. The in-memory project and newer edits are never replaced.
+    pub fn apply_save_success(
+        &mut self,
+        session_id: u64,
+        saved_revision: u64,
+        path: PathBuf,
+        receipt: &SaveReceipt,
+    ) -> bool {
+        if session_id != self.session_id {
+            return false;
+        }
+        let Some(active) = self.active.as_mut() else {
+            return false;
+        };
+        let current_revision = ProjectSession::revision(&active.session);
+        active.source_path = Some(path.clone());
+        if saved_revision > active.saved_revision {
+            active.saved_revision = saved_revision;
+        }
+        if active.saved_revision >= current_revision {
+            active.recovered = false;
+            active.recovered_from = None;
+        }
+        let clean = current_revision == active.saved_revision;
+        let message = if clean {
+            format!(
+                "Saved {} ({} bytes, revision {saved_revision})",
+                path.display(),
+                receipt.bytes_written
+            )
+        } else {
+            format!(
+                "Saved {} ({} bytes, revision {saved_revision}); newer edits remain modified",
+                path.display(),
+                receipt.bytes_written
+            )
+        };
+        self.status = StatusMessage::info(message);
+        true
+    }
+
+    /// Report a background save failure for the active session without
+    /// changing the project, revision, or saved revision.
+    pub fn apply_save_failure(&mut self, session_id: u64, message: String) -> bool {
+        if session_id != self.session_id {
+            return false;
+        }
+        self.status = StatusMessage::error(message);
+        true
+    }
+
+    /// Report a background open failure for the active session without
+    /// changing the active project.
+    pub fn apply_open_failure(&mut self, session_id: u64, message: String) -> bool {
+        if session_id != self.session_id {
+            return false;
+        }
+        self.status = StatusMessage::error(message);
+        true
+    }
+
+    /// Resolve one exact driver reference through the same injected provider
+    /// used by the active domain session.
+    ///
+    /// The production compiler needs the exact profile rather than inferring
+    /// capabilities from project data.
+    pub fn resolve_driver(
+        &self,
+        driver: &DriverRef,
+    ) -> Result<DriverProfile, DriverResolutionError> {
+        self.drivers.resolve(driver)
+    }
+
     /// Active canonical project, if one is open.
     pub fn project(&self) -> Option<&Project> {
         self.active
@@ -521,6 +745,26 @@ impl EditorState {
             .map(|path| {
                 let bytes = active.store.asset(&path).map(<[u8]>::to_vec);
                 (path, bytes.unwrap_or_default())
+            })
+            .collect()
+    }
+
+    /// Read all present active assets for compiler input.
+    ///
+    /// Missing referenced assets are omitted rather than represented as empty
+    /// byte arrays, so the production compiler can report a typed missing-asset
+    /// diagnostic instead of an encoding/length error.
+    pub fn active_asset_map(&self) -> BTreeMap<String, Vec<u8>> {
+        let Some(active) = self.active.as_ref() else {
+            return BTreeMap::new();
+        };
+        nes_domain::project_asset_paths(ProjectSession::project(&active.session))
+            .into_iter()
+            .filter_map(|path| {
+                active
+                    .store
+                    .asset(&path)
+                    .map(|bytes| (path, bytes.to_vec()))
             })
             .collect()
     }

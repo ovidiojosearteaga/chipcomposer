@@ -11,8 +11,10 @@ use eframe::egui::{self, Role};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 use nes_domain::{
-    Articulation, DomainCommand, MidiNote, NoteEvent, NoteValue, PatternId, RowIndex, SectionId,
-    SongId, validate_integrity,
+    Articulation, DomainCommand, DutyIndex, InstrumentId, InstrumentParameters,
+    InstrumentSequences, LengthPolicy, MidiNote, NoiseInstrument, NoiseMode, NoiseVolumeMode,
+    NoteEvent, NoteValue, PatternId, PatternRow, PulseInstrument, PulseVolumeMode, RowIndex,
+    SectionId, SongId, TriangleInstrument, TriangleRetriggerPolicy, validate_integrity,
 };
 use nes_hardware::Channel;
 
@@ -53,9 +55,80 @@ fn new_project_creates_valid_empty_project_with_all_channel_patterns() {
     assert_eq!(project.metadata.revision, 0);
     assert_eq!(project.songs.len(), 1);
     assert_eq!(project.patterns.len(), Channel::COUNT);
-    assert!(project.instruments.is_empty());
+    assert_eq!(project.instruments.len(), 4);
     assert!(project.samples.is_empty());
     assert!(project.extensions.is_empty());
+    assert_eq!(project.next_id, 13);
+
+    let instrument_names: Vec<_> = project
+        .instruments
+        .iter()
+        .map(|instrument| (instrument.id, instrument.name.as_str()))
+        .collect();
+    assert_eq!(
+        instrument_names,
+        vec![
+            (InstrumentId(9), "Pulse 1 Starter"),
+            (InstrumentId(10), "Pulse 2 Starter"),
+            (InstrumentId(11), "Triangle Starter"),
+            (InstrumentId(12), "Noise Starter"),
+        ]
+    );
+    for instrument in &project.instruments {
+        assert!(instrument.tags.is_empty());
+        assert!(instrument.preset_metadata.is_none());
+        assert!(instrument.extensions.is_empty());
+        assert_eq!(
+            instrument.sequences,
+            InstrumentSequences {
+                volume: None,
+                duty: None,
+                arpeggio: None,
+                pitch: None,
+            }
+        );
+    }
+
+    let expected_pulse = InstrumentParameters::Pulse {
+        instrument: PulseInstrument {
+            duty: DutyIndex(2),
+            volume_mode: PulseVolumeMode::Constant { volume: 12 },
+            sweep: None,
+            length: LengthPolicy {
+                halt: true,
+                index: None,
+            },
+        },
+    };
+    assert_eq!(project.instruments[0].parameters, expected_pulse);
+    assert_eq!(project.instruments[1].parameters, expected_pulse);
+    assert_eq!(
+        project.instruments[2].parameters,
+        InstrumentParameters::Triangle {
+            instrument: TriangleInstrument {
+                linear_counter: 127,
+                control: true,
+                length: LengthPolicy {
+                    halt: true,
+                    index: None,
+                },
+                retrigger: TriangleRetriggerPolicy::RestartLinearCounter,
+            },
+        }
+    );
+    assert_eq!(
+        project.instruments[3].parameters,
+        InstrumentParameters::Noise {
+            instrument: NoiseInstrument {
+                mode: NoiseMode::Normal,
+                volume_mode: NoiseVolumeMode::Constant { volume: 12 },
+                length: LengthPolicy {
+                    halt: true,
+                    index: None,
+                },
+            },
+        }
+    );
 
     let song = &project.songs[0];
     assert_eq!(song.name, "Song 1");
@@ -75,7 +148,26 @@ fn new_project_creates_valid_empty_project_with_all_channel_patterns() {
             .expect("order cell references a project pattern");
         assert_eq!(pattern.channel, channel);
         assert_eq!(pattern.row_count, NEW_PROJECT_ROW_COUNT);
-        assert!(pattern.rows.is_empty());
+        let expected_starter = match channel {
+            Channel::Pulse1 => Some(InstrumentId(9)),
+            Channel::Pulse2 => Some(InstrumentId(10)),
+            Channel::Triangle => Some(InstrumentId(11)),
+            Channel::Noise => Some(InstrumentId(12)),
+            Channel::Dmc => None,
+        };
+        match expected_starter {
+            Some(instrument) => assert_eq!(
+                pattern.rows,
+                vec![PatternRow {
+                    row: RowIndex(0),
+                    note: None,
+                    instrument: Some(instrument),
+                    volume: None,
+                    effects: Vec::new(),
+                }]
+            ),
+            None => assert!(pattern.rows.is_empty()),
+        }
     }
 
     assert_eq!(editor.revision(), Some(0));
@@ -128,7 +220,10 @@ fn new_project_opens_in_piano_roll_and_first_note_can_be_inserted_and_edited() {
         NoteValue::Chromatic { midi: MidiNote(62) }
     );
     assert!(piano_roll.move_selected_note(&mut editor, &mut tracker, 1, 0));
-    assert!(pattern_row(editor.project().unwrap(), 4, 0).is_none());
+    let row_zero = pattern_row(editor.project().unwrap(), 4, 0)
+        .expect("row-0 instrument assignment remains after moving the note");
+    assert!(row_zero.note.is_none());
+    assert_eq!(row_zero.instrument, Some(InstrumentId(9)));
     assert_eq!(
         pattern_row(editor.project().unwrap(), 4, 1)
             .unwrap()
@@ -157,12 +252,24 @@ fn new_project_opens_in_piano_roll_and_first_note_can_be_inserted_and_edited() {
 fn undo_and_redo_immediately_after_creating_new_project() {
     let (mut editor, mut tracker, mut piano_roll) = new_project_session();
     assert!(piano_roll.insert_note(&mut editor, &mut tracker, 60, 0));
-    assert!(pattern_row(editor.project().unwrap(), 4, 0).is_some());
+    let inserted_row = pattern_row(editor.project().unwrap(), 4, 0).expect("inserted note row");
+    assert_eq!(
+        inserted_row
+            .note
+            .as_ref()
+            .expect("inserted note remains on row 0")
+            .value,
+        NoteValue::Chromatic { midi: MidiNote(60) }
+    );
+    assert_eq!(inserted_row.instrument, Some(InstrumentId(9)));
     assert!(editor.can_undo());
     assert!(!editor.can_redo());
 
     editor.undo().unwrap();
-    assert!(pattern_row(editor.project().unwrap(), 4, 0).is_none());
+    let undone_row = pattern_row(editor.project().unwrap(), 4, 0)
+        .expect("row-0 instrument assignment survives undo");
+    assert!(undone_row.note.is_none());
+    assert_eq!(undone_row.instrument, Some(InstrumentId(9)));
     assert!(editor.can_redo());
     tracker.sync_to_project(editor.project().unwrap());
     piano_roll.sync_to_project(&tracker, editor.project().unwrap());
@@ -381,7 +488,10 @@ fn new_project_button_shows_project_in_piano_roll_and_supports_undo_redo() {
 
     harness.get_by_role_and_label(Role::Button, "Undo").click();
     harness.run();
-    assert!(pattern_row(harness.state().panels.editor.project().unwrap(), 4, 0).is_none());
+    let undone_row = pattern_row(harness.state().panels.editor.project().unwrap(), 4, 0)
+        .expect("row-0 instrument assignment survives undo");
+    assert!(undone_row.note.is_none());
+    assert_eq!(undone_row.instrument, Some(InstrumentId(9)));
 
     harness.get_by_role_and_label(Role::Button, "Redo").click();
     harness.run();

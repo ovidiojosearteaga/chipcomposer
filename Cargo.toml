@@ -29,6 +29,7 @@ nes-hardware = { version = "0.1.0", path = "crates/nes-hardware" }
 nes-apu = { version = "0.1.0", path = "crates/nes-apu" }
 nes-domain = { version = "0.1.0", path = "crates/nes-domain" }
 nes-engine = { version = "0.1.0", path = "crates/nes-engine" }
+nes-audio-output = { version = "0.1.0", path = "crates/nes-audio-output" }
 cpal = "0.18.2"
 rtrb = "0.4.1"
 

@@ -1,6 +1,7 @@
 mod common;
 
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use chipcomposer_gui::app::{AppState, render_app};
 use chipcomposer_gui::tracker::{CellField, TrackerSelection, cell_widget_id};
@@ -38,6 +39,22 @@ fn build_harness(state: AppState, width: f32, height: f32) -> Harness<'static, A
         .with_max_steps(20)
         .with_accessibility_check(false)
         .build_ui_state(render_app, state)
+}
+
+fn wait_until(harness: &mut Harness<'_, AppState>, mut condition: impl FnMut(&AppState) -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        harness.run();
+        if condition(harness.state()) {
+            return;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "timed out waiting for UI condition; status: {}",
+            harness.state().panels.editor.status().text
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
 }
 
 fn command_modifiers(shift: bool) -> Modifiers {
@@ -416,9 +433,16 @@ fn ui_failure_injection_preserves_active_state_and_assets() {
     let mut harness = build_harness(state, 1280.0, 820.0);
     harness.run();
 
-    // Failed candidate package open through the UI.
+    // Failed candidate package open through the UI requires explicit dirty
+    // confirmation and completes on a background job.
     harness.get_by_label("Open").click();
     harness.run();
+    harness
+        .get_by_role_and_label(Role::Button, "Discard and open project")
+        .click();
+    wait_until(&mut harness, |state| {
+        !state.panels.jobs.is_busy() && state.panels.editor.status().text.contains("EFFECT-OPERAND")
+    });
     {
         let editor = &harness.state().panels.editor;
         assert_eq!(editor.project().unwrap(), &before_project);
@@ -438,7 +462,9 @@ fn ui_failure_injection_preserves_active_state_and_assets() {
 
     // Failed save through the UI.
     harness.get_by_label("Save").click();
-    harness.run();
+    wait_until(&mut harness, |state| {
+        !state.panels.jobs.is_busy() && state.panels.editor.status().text.contains("Save failed")
+    });
     {
         let editor = &harness.state().panels.editor;
         assert_eq!(editor.project().unwrap(), &before_project);
@@ -455,7 +481,9 @@ fn ui_failure_injection_preserves_active_state_and_assets() {
     harness.state_mut().panels.controls.save_path = recovery_path.to_string_lossy().into_owned();
     harness.run();
     harness.get_by_label("Save").click();
-    harness.run();
+    wait_until(&mut harness, |state| {
+        !state.panels.jobs.is_busy() && state.panels.editor.status().text.contains("Saved")
+    });
     assert!(recovery_path.is_file());
     let mut fresh_store = nes_domain::FileProjectStore::new();
     let loaded = fresh_store.load_file(&recovery_path).unwrap();
@@ -673,7 +701,12 @@ fn ui_arrangement_inspector_commands_and_layout_controls() {
     harness.run();
     harness.get_by_role_and_label(Role::Button, "Open").click();
     harness.run();
-    assert_eq!(harness.state().panels.tracker.entry, None);
+    harness
+        .get_by_role_and_label(Role::Button, "Discard and open project")
+        .click();
+    wait_until(&mut harness, |state| {
+        !state.panels.jobs.is_busy() && state.panels.tracker.entry.is_none()
+    });
     assert_eq!(harness.state().panels.controls.selected_instrument, None);
 
     // Layout save and reset controls wire to the bounded layout cache.

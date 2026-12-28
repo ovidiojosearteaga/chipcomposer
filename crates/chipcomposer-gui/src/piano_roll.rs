@@ -1147,7 +1147,7 @@ pub fn show_piano_roll(
     let palette = Palette::new(high_contrast);
     ui.strong("Piano roll");
     ui.small(
-        "Mock-backed editor — no audible playback. Click an empty grid cell to insert a note; click a note to select it; drag a note to move it; drag its right edge to resize its duration.",
+        "Click an empty grid cell to insert a note; click a note to select it; drag a note to move it; drag its right edge to resize its duration. Use the transport controls to compile and preview through the production engine.",
     );
     if editor.project().is_none() {
         ui.label("No project open. Use New Project or Open in the top bar.");

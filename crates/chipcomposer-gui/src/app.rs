@@ -11,8 +11,11 @@ use nes_domain::{
 };
 use nes_hardware::Channel;
 
-use crate::editor::{EditorState, StatusKind};
+use crate::autosave::{AutosaveManager, AutosaveStatus, RecoveryState};
+use crate::editor::{EditorState, OpenOutcome, StatusKind};
 use crate::piano_roll::PianoRollState;
+use crate::playback::{DeviceStatus, PlaybackManager};
+use crate::project_io::{EditorJobCompletion, EditorJobs};
 use crate::tracker::{self, CellField, TrackerState};
 use crate::workspace::{LayoutError, PanelTab, WorkspaceLayout, default_layout_path};
 
@@ -59,6 +62,12 @@ pub struct ControlState {
     pub layout_notice: Option<String>,
     /// Whether replacing a dirty project with a new project awaits confirmation.
     pub pending_new_project_confirmation: bool,
+    /// Path awaiting confirmation before an Open replaces a dirty project.
+    pub pending_open_confirmation: Option<String>,
+    /// Whether recovery awaits explicit replacement confirmation for a dirty project.
+    pub pending_recovery_confirmation: bool,
+    /// Transport seek destination input in absolute CPU cycles.
+    pub seek_cycle: String,
 }
 
 impl Default for ControlState {
@@ -75,6 +84,9 @@ impl Default for ControlState {
             pending_layout_action: None,
             layout_notice: None,
             pending_new_project_confirmation: false,
+            pending_open_confirmation: None,
+            pending_recovery_confirmation: false,
+            seek_cycle: "0".to_owned(),
         }
     }
 }
@@ -94,6 +106,12 @@ pub struct PanelsState {
     pub settings: UiSettings,
     /// Last appearance settings applied to the context.
     pub applied_settings: Option<UiSettings>,
+    /// Compilation/transport/audio orchestration state.
+    pub playback: PlaybackManager,
+    /// Background autosave and explicit recovery state.
+    pub autosave: AutosaveManager,
+    /// Background project package read/write jobs.
+    pub jobs: EditorJobs,
 }
 
 /// Complete application state for the native shell and kittest harnesses.
@@ -152,11 +170,88 @@ impl AppState {
     pub fn reset_layout(&mut self) {
         self.dock = WorkspaceLayout::default_layout().dock;
     }
+
+    /// Enable background autosave/recovery for an explicit recovery directory
+    /// and start an asynchronous recovery scan.
+    pub fn configure_autosave(&mut self, dir: impl Into<std::path::PathBuf>) {
+        self.panels.autosave.configure(dir);
+    }
+
+    /// Enable background autosave/recovery using the host default state dir.
+    pub fn configure_default_autosave(&mut self) {
+        self.configure_autosave(crate::autosave::default_recovery_dir());
+    }
 }
 
 /// Render the complete application inside an existing root `Ui`.
 pub fn render_app(ui: &mut egui::Ui, state: &mut AppState) {
     apply_appearance(ui.ctx(), &mut state.panels);
+    let recovery_completion = {
+        let PanelsState {
+            editor,
+            playback,
+            autosave,
+            ..
+        } = &mut state.panels;
+        playback.poll_for_editor(editor);
+        for notification in playback.drain_notifications() {
+            match notification {
+                crate::playback::PlaybackNotification::Compiled { summary } => editor
+                    .report_ui_info(format!(
+                        "Compiled song #{} (revision {}, {} cycles, {} operations)",
+                        summary.song.0,
+                        summary.revision,
+                        summary.duration_cycles,
+                        summary.operation_count
+                    )),
+                crate::playback::PlaybackNotification::CompileFailed { message } => {
+                    editor.report_ui_error(format!("Compile failed: {message}"));
+                }
+                crate::playback::PlaybackNotification::PlaybackFailed { message } => {
+                    editor.report_ui_error(format!("Playback failed: {message}"));
+                }
+                crate::playback::PlaybackNotification::DeviceFaulted { message, position } => {
+                    editor.report_ui_error(format!(
+                        "Audio device faulted at cycle {position}: {message}"
+                    ))
+                }
+                crate::playback::PlaybackNotification::DeviceRecovered { position } => {
+                    editor.report_ui_info(format!("Audio device recovered at cycle {position}"));
+                }
+                crate::playback::PlaybackNotification::RecoveryFailed { message } => {
+                    editor.report_ui_error(message);
+                }
+            }
+        }
+        autosave.poll_with_editor(editor)
+    };
+    if let Some(result) = recovery_completion {
+        handle_recovery_completion(&mut state.panels, result);
+    }
+    let completion = {
+        let PanelsState {
+            editor,
+            autosave,
+            jobs,
+            ..
+        } = &mut state.panels;
+        autosave.observe_editor(editor);
+        jobs.poll(editor)
+    };
+    if let Some(completion) = completion {
+        handle_editor_completion(&mut state.panels, completion);
+    }
+    {
+        let PanelsState {
+            playback,
+            autosave,
+            jobs,
+            ..
+        } = &state.panels;
+        if playback.needs_repaint() || autosave.needs_repaint() || jobs.needs_repaint() {
+            ui.ctx().request_repaint();
+        }
+    }
     handle_tracker_keyboard(ui.ctx(), &mut state.panels);
 
     egui::Panel::top("chipcomposer_beta_top_bar").show(ui, |ui| {
@@ -178,6 +273,112 @@ pub fn render_app(ui: &mut egui::Ui, state: &mut AppState) {
             .show_inside(ui, &mut viewer);
     });
     render_new_project_confirmation(ui.ctx(), &mut state.panels);
+    render_open_confirmation(ui.ctx(), &mut state.panels);
+    render_recovery_confirmation(ui.ctx(), &mut state.panels);
+}
+
+fn handle_editor_completion(panels: &mut PanelsState, completion: EditorJobCompletion) {
+    match completion {
+        EditorJobCompletion::Saved { path } => {
+            panels.controls.save_path = path.to_string_lossy().into_owned();
+            panels.autosave.on_save_success(&panels.editor);
+        }
+        EditorJobCompletion::Opened { path, outcome } => {
+            reset_after_project_replacement(panels, Some(path), outcome);
+        }
+        EditorJobCompletion::SaveFailed | EditorJobCompletion::OpenFailed => {}
+    }
+}
+
+fn handle_recovery_completion(panels: &mut PanelsState, result: Result<OpenOutcome, String>) {
+    match result {
+        Ok(_) => {
+            let PanelsState {
+                editor,
+                tracker,
+                piano_roll,
+                controls,
+                playback,
+                ..
+            } = panels;
+            reset_after_recovery_fields(editor, tracker, piano_roll, controls, playback);
+        }
+        Err(error) => {
+            panels
+                .editor
+                .report_ui_error(format!("Recovery failed: {error}"));
+        }
+    }
+}
+
+fn reset_after_project_replacement(
+    panels: &mut PanelsState,
+    path: Option<std::path::PathBuf>,
+    outcome: OpenOutcome,
+) {
+    panels.playback.on_project_replaced();
+    panels.autosave.on_project_replaced();
+    panels.piano_roll.reset_for_open();
+    if let Some(project) = panels.editor.project() {
+        panels.tracker.sync_to_project(project);
+        panels.piano_roll.sync_to_project(&panels.tracker, project);
+    }
+    panels.tracker.entry = None;
+    panels.tracker.pending_scroll_to_row = Some(panels.tracker.selection.row);
+    panels.tracker.focus_requested = true;
+    panels.controls.selected_instrument = None;
+    if let Some(path) = path {
+        let text = path.to_string_lossy().into_owned();
+        if panels.controls.save_path.trim().is_empty() {
+            panels.controls.save_path = text;
+        }
+    }
+    panels.controls.resize_pattern_rows.clear();
+    panels.controls.rename_pattern.clear();
+    panels.controls.seek_cycle = "0".to_owned();
+    panels.controls.pending_open_confirmation = None;
+    panels.controls.pending_recovery_confirmation = false;
+    let _ = outcome;
+}
+
+fn reset_after_recovery_fields(
+    editor: &EditorState,
+    tracker: &mut TrackerState,
+    piano_roll: &mut PianoRollState,
+    controls: &mut ControlState,
+    playback: &mut PlaybackManager,
+) {
+    playback.on_project_replaced();
+    tracker.selection = Default::default();
+    tracker.entry = None;
+    piano_roll.reset_for_open();
+    if let Some(project) = editor.project() {
+        tracker.sync_to_project(project);
+        piano_roll.sync_to_project(tracker, project);
+    }
+    tracker.pending_scroll_to_row = Some(tracker.selection.row);
+    tracker.focus_requested = true;
+    controls.selected_instrument = None;
+    controls.open_path.clear();
+    controls.save_path.clear();
+    controls.resize_pattern_rows.clear();
+    controls.rename_pattern.clear();
+    controls.seek_cycle = "0".to_owned();
+    controls.pending_open_confirmation = None;
+    controls.pending_new_project_confirmation = false;
+    controls.pending_recovery_confirmation = false;
+}
+
+fn start_open_job(editor: &mut EditorState, jobs: &mut EditorJobs, path: String) {
+    let trimmed = path.trim().to_owned();
+    if trimmed.is_empty() {
+        editor.report_ui_error("Enter a project package path to open.");
+        return;
+    }
+    match jobs.request_open(editor, std::path::PathBuf::from(&trimmed)) {
+        Ok(()) => editor.report_ui_info(format!("Opening {trimmed}...")),
+        Err(error) => editor.report_ui_error(format!("Open failed: {error}")),
+    }
 }
 
 fn apply_appearance(ctx: &egui::Context, panels: &mut PanelsState) {
@@ -212,7 +413,10 @@ fn apply_appearance(ctx: &egui::Context, panels: &mut PanelsState) {
 
 fn handle_tracker_keyboard(ctx: &egui::Context, panels: &mut PanelsState) {
     let PanelsState {
-        editor, tracker, ..
+        editor,
+        tracker,
+        playback,
+        ..
     } = panels;
     if editor.project().is_none() || ctx.text_edit_focused() || ctx.any_popup_open() {
         return;
@@ -229,7 +433,11 @@ fn handle_tracker_keyboard(ctx: &egui::Context, panels: &mut PanelsState) {
     if events.is_empty() {
         return;
     }
+    let before_revision = editor.revision();
     if tracker.handle_events(&events, editor) {
+        if editor.revision() != before_revision {
+            playback.on_project_edited();
+        }
         ctx.request_repaint();
     }
 }
@@ -276,10 +484,14 @@ fn start_new_project(
     tracker: &mut TrackerState,
     piano_roll: &mut PianoRollState,
     controls: &mut ControlState,
+    playback: &mut PlaybackManager,
+    autosave: &mut AutosaveManager,
 ) -> bool {
     if editor.new_project().is_err() {
         return false;
     }
+    playback.on_project_replaced();
+    autosave.on_project_replaced();
     tracker.selection = Default::default();
     tracker.entry = None;
     piano_roll.reset_for_open();
@@ -295,6 +507,7 @@ fn start_new_project(
     controls.resize_pattern_rows.clear();
     controls.rename_pattern.clear();
     controls.pending_new_project_confirmation = false;
+    controls.seek_cycle = "0".to_owned();
     true
 }
 
@@ -304,6 +517,8 @@ fn render_new_project_confirmation(ctx: &egui::Context, panels: &mut PanelsState
         tracker,
         piano_roll,
         controls,
+        playback,
+        autosave,
         ..
     } = panels;
     if !controls.pending_new_project_confirmation {
@@ -336,7 +551,88 @@ fn render_new_project_confirmation(ctx: &egui::Context, panels: &mut PanelsState
         controls.pending_new_project_confirmation = false;
     }
     if discard {
-        start_new_project(editor, tracker, piano_roll, controls);
+        start_new_project(editor, tracker, piano_roll, controls, playback, autosave);
+    }
+}
+
+fn render_open_confirmation(ctx: &egui::Context, panels: &mut PanelsState) {
+    let PanelsState {
+        editor,
+        controls,
+        jobs,
+        ..
+    } = panels;
+    if controls.pending_open_confirmation.is_none() {
+        return;
+    }
+    let mut cancel = false;
+    let mut discard = false;
+    let modal =
+        egui::Modal::new(Id::unique("chipcomposer_beta_open_confirmation")).show(ctx, |ui| {
+            ui.set_max_width(460.0);
+            ui.heading("Unsaved changes");
+            ui.label(
+            "The current project has unsaved changes. Opening another project will discard them.",
+        );
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("Cancel").clicked() {
+                    cancel = true;
+                }
+                if ui.button("Discard and open project").clicked() {
+                    discard = true;
+                }
+            });
+        });
+    if modal.should_close() || cancel {
+        controls.pending_open_confirmation = None;
+    }
+    if discard && let Some(path) = controls.pending_open_confirmation.take() {
+        start_open_job(editor, jobs, path);
+    }
+}
+
+fn render_recovery_confirmation(ctx: &egui::Context, panels: &mut PanelsState) {
+    let PanelsState {
+        editor,
+        controls,
+        autosave,
+        ..
+    } = panels;
+    if !controls.pending_recovery_confirmation {
+        return;
+    }
+    if !matches!(autosave.recovery_state(), RecoveryState::Available(_)) {
+        controls.pending_recovery_confirmation = false;
+        return;
+    }
+    let mut cancel = false;
+    let mut confirm = false;
+    let modal = egui::Modal::new(Id::unique("chipcomposer_beta_recovery_confirmation")).show(
+        ctx,
+        |ui| {
+            ui.set_max_width(480.0);
+            ui.heading("Replace unsaved project with recovered autosave?");
+            ui.label(
+                "The current project has unsaved changes. Recovering the autosave will replace them. The recovery candidate is re-validated before applying.",
+            );
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("Cancel recovery").clicked() {
+                    cancel = true;
+                }
+                if ui.button("Discard and recover autosave").clicked() {
+                    confirm = true;
+                }
+            });
+        },
+    );
+    if modal.should_close() || cancel {
+        controls.pending_recovery_confirmation = false;
+    }
+    if confirm {
+        controls.pending_recovery_confirmation = false;
+        if let Err(error) = autosave.request_apply_recovery(editor, true) {
+            editor.report_ui_error(format!("Recovery failed: {error}"));
+        }
     }
 }
 
@@ -347,18 +643,21 @@ fn render_top_bar(ui: &mut Ui, panels: &mut PanelsState) {
         piano_roll,
         controls,
         settings,
+        playback,
+        autosave,
+        jobs,
         ..
     } = panels;
     ui.horizontal_wrapped(|ui| {
         ui.strong("ChipComposer Beta");
-        ui.label("Internal prototype — no audible playback, MIDI, or musical export");
+        ui.label("Internal prototype — production compiler/CPAL preview; MIDI and musical export not included");
     });
     ui.horizontal_wrapped(|ui| {
         if ui.button("New Project").clicked() {
             if editor.is_dirty() {
                 controls.pending_new_project_confirmation = true;
             } else {
-                start_new_project(editor, tracker, piano_roll, controls);
+                start_new_project(editor, tracker, piano_roll, controls, playback, autosave);
             }
         }
         ui.separator();
@@ -376,21 +675,10 @@ fn render_top_bar(ui: &mut Ui, panels: &mut PanelsState) {
             let path = controls.open_path.trim().to_owned();
             if path.is_empty() {
                 editor.report_ui_error("Enter a project package path to open.");
-            } else if editor.open_path(&path).is_ok() {
-                piano_roll.reset_for_open();
-                if let Some(project) = editor.project() {
-                    tracker.sync_to_project(project);
-                    piano_roll.sync_to_project(tracker, project);
-                }
-                tracker.entry = None;
-                tracker.pending_scroll_to_row = Some(tracker.selection.row);
-                tracker.focus_requested = true;
-                controls.selected_instrument = None;
-                if controls.save_path.trim().is_empty() {
-                    controls.save_path = path;
-                }
-                controls.resize_pattern_rows.clear();
-                controls.rename_pattern.clear();
+            } else if editor.is_dirty() {
+                controls.pending_open_confirmation = Some(path);
+            } else {
+                start_open_job(editor, jobs, path);
             }
         }
         if ui.button("Save layout").clicked() {
@@ -423,8 +711,9 @@ fn render_top_bar(ui: &mut Ui, panels: &mut PanelsState) {
             };
             match destination {
                 Some(destination) => {
-                    if editor.save_path(&destination).is_ok() {
-                        controls.save_path = destination;
+                    match jobs.request_save(editor, std::path::PathBuf::from(&destination)) {
+                        Ok(()) => editor.report_ui_info(format!("Saving {destination}...")),
+                        Err(error) => editor.report_ui_error(error),
                     }
                 }
                 None => editor.report_ui_error("Enter a destination package path before saving."),
@@ -435,32 +724,159 @@ fn render_top_bar(ui: &mut Ui, panels: &mut PanelsState) {
             .add_enabled(editor.can_undo(), egui::Button::new("Undo"))
             .clicked()
             && editor.undo().is_ok()
-            && let Some(project) = editor.project()
         {
-            tracker.sync_to_project(project);
-            piano_roll.sync_to_project(tracker, project);
+            playback.on_project_edited();
+            if let Some(project) = editor.project() {
+                tracker.sync_to_project(project);
+                piano_roll.sync_to_project(tracker, project);
+            }
         }
         if ui
             .add_enabled(editor.can_redo(), egui::Button::new("Redo"))
             .clicked()
             && editor.redo().is_ok()
-            && let Some(project) = editor.project()
         {
-            tracker.sync_to_project(project);
-            piano_roll.sync_to_project(tracker, project);
+            playback.on_project_edited();
+            if let Some(project) = editor.project() {
+                tracker.sync_to_project(project);
+                piano_roll.sync_to_project(tracker, project);
+            }
         }
         ui.separator();
         ui.checkbox(&mut settings.high_contrast, "High contrast");
         ui.checkbox(&mut settings.large_text, "Large text");
     });
+    ui.horizontal_wrapped(|ui| {
+        if ui.button("Compile").clicked() {
+            let song = current_song_id(editor, tracker);
+            if let Err(error) = playback.request_compile(editor, song) {
+                editor.report_ui_error(format!("Compile failed: {error}"));
+            }
+        }
+        if ui.button("Play").clicked() {
+            let song = current_song_id(editor, tracker);
+            if let Err(error) = playback.request_play(editor, song) {
+                editor.report_ui_error(format!("Play failed: {error}"));
+            }
+        }
+        if ui.button("Pause").clicked()
+            && let Err(error) = playback.pause()
+        {
+            editor.report_ui_error(format!("Pause failed: {error}"));
+        }
+        if ui.button("Stop").clicked()
+            && let Err(error) = playback.stop()
+        {
+            editor.report_ui_error(format!("Stop failed: {error}"));
+        }
+        let recover_enabled = playback.can_recover_device();
+        if ui
+            .add_enabled(recover_enabled, egui::Button::new("Recover audio device"))
+            .clicked()
+        {
+            let song = current_song_id(editor, tracker);
+            match playback.request_recover_device(editor, song) {
+                Ok(()) => editor.report_ui_info("Recovering audio device..."),
+                Err(error) => editor.report_ui_error(format!("Recover failed: {error}")),
+            }
+        }
+        let mut loop_enabled = playback.loop_enabled();
+        if ui.checkbox(&mut loop_enabled, "Loop").changed()
+            && let Err(error) = playback.set_loop(loop_enabled)
+        {
+            editor.report_ui_error(format!("Loop change failed: {error}"));
+        }
+        ui.separator();
+        let seek_label = ui.label("Seek cycle");
+        ui.add(
+            egui::TextEdit::singleline(&mut controls.seek_cycle)
+                .hint_text("0")
+                .desired_width(90.0),
+        )
+        .labelled_by(seek_label.id);
+        if ui.button("Seek").clicked() {
+            match controls.seek_cycle.trim().parse::<u64>() {
+                Ok(cycle) => match playback.seek_cycle(cycle) {
+                    Ok(()) => editor.report_ui_info(format!("Seek requested at cycle {cycle}")),
+                    Err(error) => editor.report_ui_error(format!("Seek failed: {error}")),
+                },
+                Err(_) => editor.report_ui_error("Seek cycle must be an unsigned integer."),
+            }
+        }
+    });
+    let recovery_state = autosave.recovery_state().clone();
+    match recovery_state {
+        RecoveryState::Scanning => {
+            ui.small("Checking for recovery data...");
+        }
+        RecoveryState::Available(metadata) => {
+            ui.horizontal_wrapped(|ui| {
+                let source = metadata
+                    .source_path
+                    .as_ref()
+                    .map(|path| path.display().to_string())
+                    .unwrap_or_else(|| "(new unsaved project)".to_owned());
+                ui.label(format!(
+                    "Recovery available: revision {} from {}",
+                    metadata.revision, source
+                ));
+                if ui.button("Recover autosave").clicked() {
+                    if autosave.recovery_requires_confirmation(editor) {
+                        controls.pending_recovery_confirmation = true;
+                    } else if let Err(error) = autosave.request_apply_recovery(editor, false) {
+                        editor.report_ui_error(format!("Recovery failed: {error}"));
+                    }
+                }
+                if ui.button("Discard recovery").clicked() {
+                    controls.pending_recovery_confirmation = false;
+                    autosave.discard_recovery();
+                }
+            });
+        }
+        RecoveryState::Applying(metadata) => {
+            ui.label(format!(
+                "Validating recovery data for revision {}...",
+                metadata.revision
+            ));
+        }
+        RecoveryState::Invalid(message) => {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(
+                    RichText::new(format!("Recovery data unusable: {message}"))
+                        .color(ui.visuals().warn_fg_color),
+                );
+                if ui.button("Dismiss recovery error").clicked() {
+                    autosave.discard_recovery();
+                }
+            });
+        }
+        RecoveryState::Unavailable | RecoveryState::Applied { .. } => {}
+    }
+    let status_line = playback.status_line();
+    let response = ui.label(RichText::new(&status_line).monospace());
+    response.widget_info(move || WidgetInfo::labeled(Role::Status, true, status_line.clone()));
     if let Some(notice) = &controls.layout_notice {
         ui.small(notice);
     }
 }
 
+fn current_song_id(editor: &EditorState, tracker: &TrackerState) -> Option<SongId> {
+    let project = editor.project()?;
+    tracker
+        .selection
+        .song
+        .filter(|song| project.songs.iter().any(|candidate| candidate.id == *song))
+        .or_else(|| project.songs.first().map(|song| song.id))
+}
+
 fn render_status_bar(ui: &mut Ui, panels: &mut PanelsState) {
     let PanelsState {
-        editor, tracker, ..
+        editor,
+        tracker,
+        playback,
+        autosave,
+        jobs,
+        ..
     } = panels;
     ui.horizontal_wrapped(|ui| {
         let status = editor.status();
@@ -475,8 +891,37 @@ fn render_status_bar(ui: &mut Ui, panels: &mut PanelsState) {
         if let Some(project) = editor.project() {
             ui.separator();
             ui.label(format!("Revision {}", project.metadata.revision));
-            if editor.is_dirty() {
-                ui.label("Modified");
+            if editor.was_recovered() {
+                ui.label(RichText::new("Recovered").color(ui.visuals().warn_fg_color));
+            } else if editor.is_dirty() {
+                if matches!(autosave.status(), AutosaveStatus::Failed(_)) {
+                    let message = autosave
+                        .last_error()
+                        .or_else(|| match autosave.status() {
+                            AutosaveStatus::Failed(message) => Some(message.as_str()),
+                            _ => None,
+                        })
+                        .unwrap_or("autosave failed");
+                    ui.label(
+                        RichText::new(format!("Autosave failed: {message}"))
+                            .color(ui.visuals().error_fg_color),
+                    );
+                } else if autosave.is_saving() {
+                    ui.label("Saving");
+                } else if matches!(autosave.status(), AutosaveStatus::Saved { .. }) {
+                    ui.label("Modified (autosaved)");
+                } else {
+                    ui.label("Modified");
+                }
+            } else if editor.source_path().is_some() {
+                ui.label("Saved");
+            } else {
+                ui.label("Unmodified");
+            }
+            if jobs.is_saving() {
+                ui.label("Saving package...");
+            } else if jobs.is_opening() {
+                ui.label("Opening package...");
             }
             ui.separator();
             let summary = tracker.selected_cell_summary(project);
@@ -484,6 +929,38 @@ fn render_status_bar(ui: &mut Ui, panels: &mut PanelsState) {
         } else {
             ui.separator();
             ui.label("No project open");
+        }
+        if let Some(error) = playback.last_error() {
+            ui.separator();
+            ui.label(
+                RichText::new(format!("Playback error: {error}"))
+                    .color(ui.visuals().error_fg_color),
+            );
+        }
+        match playback.device_status() {
+            DeviceStatus::Idle => {}
+            DeviceStatus::Opening => {
+                ui.separator();
+                ui.label("Audio device opening");
+            }
+            DeviceStatus::Ready { .. } => {}
+            DeviceStatus::Recovering { position } => {
+                ui.separator();
+                ui.label(format!("Audio device recovering at cycle {position}"));
+            }
+            DeviceStatus::Faulted {
+                position,
+                recoverable,
+                ..
+            } => {
+                ui.separator();
+                ui.label(
+                    RichText::new(format!(
+                        "Audio device faulted at cycle {position} (recoverable: {recoverable})"
+                    ))
+                    .color(ui.visuals().error_fg_color),
+                );
+            }
         }
     });
 }
@@ -523,9 +1000,14 @@ fn show_tracker_panel(ui: &mut Ui, panels: &mut PanelsState) {
         editor,
         tracker,
         settings,
+        playback,
         ..
     } = panels;
+    let before_revision = editor.revision();
     tracker::show_tracker(ui, editor, tracker, settings.high_contrast);
+    if editor.revision() != before_revision {
+        playback.on_project_edited();
+    }
 }
 
 fn show_piano_roll_panel(ui: &mut Ui, panels: &mut PanelsState) {
@@ -534,9 +1016,14 @@ fn show_piano_roll_panel(ui: &mut Ui, panels: &mut PanelsState) {
         tracker,
         piano_roll,
         settings,
+        playback,
         ..
     } = panels;
+    let before_revision = editor.revision();
     crate::piano_roll::show_piano_roll(ui, editor, tracker, piano_roll, settings.high_contrast);
+    if editor.revision() != before_revision {
+        playback.on_project_edited();
+    }
 }
 
 enum SelectionRequest {
@@ -603,8 +1090,10 @@ fn apply_commands(
     editor: &mut EditorState,
     tracker: &mut TrackerState,
     piano_roll: &mut PianoRollState,
+    playback: &mut PlaybackManager,
     commands: Vec<DomainCommand>,
 ) {
+    let before_revision = editor.revision();
     for command in commands {
         if editor.apply(command).is_ok()
             && let Some(project) = editor.project()
@@ -612,6 +1101,9 @@ fn apply_commands(
             tracker.sync_to_project(project);
             piano_roll.sync_to_project(tracker, project);
         }
+    }
+    if editor.revision() != before_revision {
+        playback.on_project_edited();
     }
 }
 
@@ -621,6 +1113,7 @@ fn show_arrangement_panel(ui: &mut Ui, panels: &mut PanelsState) {
         tracker,
         piano_roll,
         controls,
+        playback,
         ..
     } = panels;
     let Some(project) = editor.project() else {
@@ -860,7 +1353,7 @@ fn show_arrangement_panel(ui: &mut Ui, panels: &mut PanelsState) {
     if let Some(request) = selection_request {
         apply_selection_request(tracker, editor, request);
     }
-    apply_commands(editor, tracker, piano_roll, commands);
+    apply_commands(editor, tracker, piano_roll, playback, commands);
     if let Some(message) = ui_error {
         editor.report_ui_error(message);
     }
@@ -872,6 +1365,7 @@ fn show_inspector_panel(ui: &mut Ui, panels: &mut PanelsState) {
         tracker,
         piano_roll,
         controls,
+        playback,
         ..
     } = panels;
     let Some(project) = editor.project() else {
@@ -949,7 +1443,7 @@ fn show_inspector_panel(ui: &mut Ui, panels: &mut PanelsState) {
     }
 
     if let Some(command) = pending_command {
-        apply_commands(editor, tracker, piano_roll, vec![command]);
+        apply_commands(editor, tracker, piano_roll, playback, vec![command]);
     }
     if let Some(message) = ui_error {
         editor.report_ui_error(message);
@@ -979,11 +1473,43 @@ fn show_diagnostics_panel(ui: &mut Ui, panels: &mut PanelsState) {
         editor,
         tracker,
         controls,
+        playback,
+        autosave,
+        jobs,
         ..
     } = panels;
     ui.heading("Diagnostics");
-    ui.small("Load warnings and command-result diagnostics only; this is not a complete initial validation report.");
+    ui.small("Load warnings, command-result diagnostics, and playback compilation results only; this is not a complete initial validation report.");
     let diagnostics = editor.diagnostics().to_vec();
+    let compile_error = playback.last_compile_error().map(str::to_owned);
+    let compile_diagnostics = playback.compile_diagnostics().to_vec();
+    let compile_error_diagnostics = playback.last_compile_error_diagnostics().to_vec();
+    if let Some(error) = &compile_error {
+        ui.label(RichText::new(format!("Playback compile error: {error}")).monospace());
+    }
+    if let Some(error) = playback.last_error() {
+        ui.label(RichText::new(format!("Playback/device error: {error}")).monospace());
+    }
+    if matches!(autosave.status(), AutosaveStatus::Failed(_))
+        && let Some(error) = autosave.last_error()
+    {
+        ui.label(RichText::new(format!("Autosave error: {error}")).monospace());
+    }
+    if let Some(error) = jobs.last_error() {
+        ui.label(RichText::new(format!("Project I/O error: {error}")).monospace());
+    }
+    for diagnostic in compile_diagnostics
+        .iter()
+        .chain(compile_error_diagnostics.iter())
+    {
+        ui.label(RichText::new(format_diagnostic(diagnostic)).monospace());
+    }
+    if compile_error.is_some()
+        || !compile_diagnostics.is_empty()
+        || !compile_error_diagnostics.is_empty()
+    {
+        ui.separator();
+    }
     let mut pending_nav: Option<DiagnosticNavigation> = None;
     egui::ScrollArea::vertical()
         .id_salt("diagnostics_scroll")

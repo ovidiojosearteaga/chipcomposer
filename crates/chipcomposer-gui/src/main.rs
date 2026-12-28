@@ -16,6 +16,7 @@ impl eframe::App for BetaApp {
 fn main() -> eframe::Result {
     let mut state = AppState::new();
     state.load_or_default_layout(default_layout_path());
+    state.configure_default_autosave();
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title("ChipComposer Beta (internal prototype)")

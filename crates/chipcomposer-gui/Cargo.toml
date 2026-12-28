@@ -11,6 +11,8 @@ workspace = true
 
 [dependencies]
 nes-domain.workspace = true
+nes-engine.workspace = true
+nes-audio-output.workspace = true
 nes-hardware.workspace = true
 eframe.workspace = true
 egui_dock.workspace = true

@@ -26,6 +26,12 @@ Milestone 3 ACCEPTED on 2026-12-27 for the documented A1–A4 scope (4/4 technic
 criteria PASS)** — see the final acceptance row,
 [`milestone-3-acceptance.md`](milestone-3-acceptance.md), and
 [`milestone-3-owner-decisions.md`](milestone-3-owner-decisions.md).
+**Mandatory Milestone 4 is IN PROGRESS (first vertical slice and Block 2
+stability/recovery slice implemented; NOT accepted)** under the owner's
+2026-12-27 kickoff; see
+[`milestone-4-progress.md`](milestone-4-progress.md). M4 acceptance, remaining
+Phase 4 tasks/criteria, external gates, and accepted M1–M3 statuses are
+unchanged.
 
 | Milestone | Status | Report |
 |---|---|---|
@@ -47,6 +53,7 @@ criteria PASS)** — see the final acceptance row,
 | **Mandatory Milestone 3 final acceptance (2026-12-27)** | **ACCEPTED on documented scope — technical criteria A1–A4 = 4/4 PASS; owner direction recorded; focused independent QA PASS; all limitations/exclusions/provisional items and gates unchanged; no physical NES/analog, production driver, export/target-driver parity, ADR-006/Phase 0 resolution, M1/M2 reopening, or M4 acceptance implied; authorized M4 work unaffected** | [final acceptance record](milestone-3-acceptance.md); [owner decision §1](milestone-3-owner-decisions.md); [independent QA](milestone-3-independent-qa.md); [implementation report](milestone-3-completion.md) |
 | Phase 3: Domain→engine compiler, macros, loops, checkpoint, mock/CPAL controllers, consumer workflow | **M3 implementation completed 2026-12-26 under explicit owner exception (at that time M2 was not yet accepted); acceptance criteria A1–A4 met with deterministic evidence and formally ACCEPTED 2026-12-27; strict target/export parity and physical-device validation remain gated** | [milestone-3-completion.md](milestone-3-completion.md); [acceptance](milestone-3-acceptance.md); [independent QA](milestone-3-independent-qa.md); historical [phase-3-domain-engine-integration.md](phase-3-domain-engine-integration.md) |
 | Beta GUI prototype (BETA-01 + authorized first editor slice) | **Internal-only prototype executed 2026-12-26; framework not adopted, Phase 0 NOT EXITED, M1 closed; at that time M2 was not accepted (see final M2 acceptance row); `cargo deny` license/advisory gate failed** | [beta-gui-framework-spike-report.md](beta-gui-framework-spike-report.md) |
+| Mandatory Milestone 4 implementation (first vertical slice, 2026-12-27; Block 2 stability/recovery slice 2026-12-28) | **IN PROGRESS — NOT ACCEPTED.** New empty project with starter instruments, Piano Roll edit/undo/save-reopen, production `compile_song` integration, GUI transport through the shared `PlaybackController` (mock + CPAL), explicit compile/device failure preservation, real-device evidence on explicit host devices. Block 2 adds background autosave/explicit recovery, explicit device-failure recovery/retry, bounded background package I/O/compile/prepare/device lifecycle, and dedicated deterministic tests. Original M4 tasks/A1–A3 remain partial/not met; M4 acceptance not granted; M2/M3 accepted records unchanged. | [milestone-4-progress.md](milestone-4-progress.md); [first-slice independent QA](milestone-4-independent-qa.md); [Block 2 QA](milestone-4-block-2-independent-qa.md) |
 | Phase 1F: Owner-decision remediation (Strict Target static hardware, historical v1 golden, typed package errors, preset extensions, API/status reconciliation) | **Prior remediation record; later Milestone 1 closure and scoped Record A approval are recorded below** | [phase-1f-owner-decision-remediation.md](phase-1f-owner-decision-remediation.md) |
 | Milestone 1 closure: Project JSON v2 scope, exact inventory, package/store boundaries | **Record A APPROVED; Record B/Milestone 1 ACCEPTED within stated scope; Phase 0 NOT EXITED** | [closure packet](milestone-1-remediation/13-milestone-1-acceptance-preparation.md) |
 
@@ -223,6 +230,14 @@ mock-backed public engine/controller surface under its separate authorization;
 already authorized M4 work is unaffected, and M3 acceptance does not imply M4
 acceptance or treat M3 as a production strict-export or physical-device
 baseline.
+
+**M4 update (2026-12-27):** The owner authorized Mandatory Milestone 4
+implementation kickoff. The first usable-composition vertical slice is recorded
+in [`milestone-4-progress.md`](milestone-4-progress.md) with independent QA in
+[`milestone-4-independent-qa.md`](milestone-4-independent-qa.md); **M4 remains
+IN PROGRESS and NOT accepted**, and the current work does not interpret the
+kickoff as freezing provisional APIs, approving a production driver, or
+authorizing unrelated scope.
 
 The Project JSON v2 freeze is approved within Record A's exact scope; external
 APU conformance and other listed gates remain open.
