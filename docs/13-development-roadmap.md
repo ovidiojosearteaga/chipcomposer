@@ -322,6 +322,33 @@ Working composition engine accessible only through documented Rust APIs; GUI can
 - Snapshot replacement/retirement passes allocation/queue-saturation tests.
 - Direct/exported semantic gaps have explicit fixtures and owners; no hidden parity claim.
 
+> **Mandatory Milestone 3 final acceptance (2026-12-27): ACCEPTED on the
+> documented scope.** The owner explicitly directed formal administrative
+> closure based on verified technical criteria **A1–A4 = 4/4 PASS** and recorded
+> the decision in `implementation/milestone-3-owner-decisions.md` §1 and
+> `implementation/milestone-3-acceptance.md`. Evidence: the 2026-12-26
+> implementation report (`implementation/milestone-3-completion.md`), the
+> 2026-12-27 focused independent QA verification
+> (`implementation/milestone-3-independent-qa.md` — overall PASS; scoped debug
+> and release `nes-engine`/`nes-audio-output` tests 117 passed / 0 failed /
+> 5 ignored each; `play_song` example exit 0; fmt/check/clippy clean; full
+> workspace 416 passed / 0 failed / 6 ignored at `HEAD = 7dab764`), and the
+> original Phase 3 tasks/deliverable verified in the acceptance record. The
+> existing historical pre-implementation audit (`implementation/milestone-3-recovery-audit.md`)
+> is preserved unchanged. All documented limitations, exclusions, provisional
+> items, and unresolved owner/API-contract items remain visible and unchanged
+> (provisional four-effect driver/effect semantics; no approved production
+> target driver or export encoding; FamiStudio technical/licensing/provenance
+> gates; target-driver parity and direct-vs-exported comparison scope with
+> `MissingTarget` and no fabricated trace; real physical-device
+> playback/device-loss/XRUN/latency and `recover_device` host behavior;
+> loop-scope/pattern-local limits; `BandLimitedBox4` and ADR-006/Phase 0
+> provisional/unresolved; `docs/16-api-contracts.md` proposed-contract
+> reconciliation). This acceptance does **not** imply physical NES/analog
+> validation, production APU/driver approval, export/target-driver parity,
+> ADR-006 resolution, Phase 0 exit, M1/M2 reopening, or Milestone 4 acceptance;
+> already authorized M4 work is unaffected.
+
 ## 6. Phase 4 — GUI foundation and tracker
 
 May start as a Phase 0 prototype using mocks; real integration occurs after Phase 3.
