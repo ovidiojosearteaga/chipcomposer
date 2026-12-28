@@ -1,0 +1,8 @@
+=== cargo fmt --all -- --check ===
+FMT_EXIT=0
+=== cargo check --workspace --locked ===
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.19s
+CHECK_EXIT=0
+=== cargo clippy --workspace --all-targets --locked -- -D warnings ===
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.26s
+CLIPPY_EXIT=0

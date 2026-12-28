@@ -1,0 +1,16 @@
+=== git diff --check ===
+EXIT=0
+=== git ls-files verification ===
+verification/m2-c4/README.md
+verification/m2-c4/SHA256SUMS.txt
+verification/m2-c4/environment_after.txt
+verification/m2-c4/environment_before.txt
+verification/m2-c4/logs/jack_lifecycle_hardware.log
+verification/m2-c4/logs/jack_lifecycle_probe.log
+verification/m2-c4/logs/jack_primary_probe.log
+verification/m2-c4/logs/jack_uninstrumented.log
+verification/m2-c4/logs/pulseaudio_lifecycle_hardware.log
+verification/m2-c4/logs/pulseaudio_lifecycle_probe.log
+=== root Cargo.lock hash ===
+fe2d557bc1337e382b60c44be71fe624805467303c61af079a2d36b987f557dc  Cargo.lock
+9451b19c2509abb7ee26d10e76a348b2203f1e1f5878205f6319f244efe76c57  Cargo.toml

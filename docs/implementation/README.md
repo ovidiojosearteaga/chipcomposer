@@ -18,6 +18,11 @@ unchanged.
 
 ## Milestone status
 
+Rows below record status at their dates; the current formal status is
+**Mandatory Milestone 2 ACCEPTED on 2026-12-27 for the documented C1–C5 scopes
+(5/5 technical criteria PASS)** — see the final acceptance row and
+[`milestone-2-acceptance.md`](milestone-2-acceptance.md).
+
 | Milestone | Status | Report |
 |---|---|---|
 | Initial foundation: Domain Walking Skeleton + pulse/triangle APU trace skeleton | **Complete for the declared prototype scope** (pre-gate) | [phase-1-initial-foundation.md](phase-1-initial-foundation.md) |
@@ -28,11 +33,15 @@ unchanged.
 | Phase 2A: Noise channel + automatic frame counter | **Complete for the declared prototype APU scope** (pre-gate) | [phase-2a-noise-frame-counter.md](phase-2a-noise-frame-counter.md) |
 | Phase 2A: DMC, nonlinear mixer, and integer PCM | **Complete for the declared prototype APU scope** (pre-gate) | [phase-2a-dmc-mixer-pcm.md](phase-2a-dmc-mixer-pcm.md) |
 | Phase 2B: Headless engine and CPAL adapter | **Complete for the declared prototype scope** (pre-gate) | [phase-2b-headless-engine-audio-output.md](phase-2b-headless-engine-audio-output.md) |
-| Milestone 2 remediation (2026-12-22) | **BLOCKED; 115 exact DMC mismatches remain visible and are owner-classified non-tracker-critical within the approved APU-side scope (comparator still fails); direct APU replay of unchanged v1 approved; source-only reference feasibility and bounded QA/Hardware Research reviews complete (TetaNES and RustyNES remain unvalidated options; no candidate selected); no existing Criterion 5 path; M2 not accepted; no M3** (callback baseline remains limited) | [owner decisions](milestone-2-owner-decisions.md); [reference feasibility study](milestone-2-independent-reference-feasibility.md); [remediation report](../review/milestone-2-remediation-report.md) |
+| Milestone 2 remediation (2026-12-22) | *Historical (superseded by final acceptance 2026-12-27):* **BLOCKED; 115 exact DMC mismatches remain visible and are owner-classified non-tracker-critical within the approved APU-side scope (comparator still fails); direct APU replay of unchanged v1 approved; source-only reference feasibility and bounded QA/Hardware Research reviews complete (TetaNES and RustyNES remain unvalidated options; no candidate selected); no existing Criterion 5 path; M2 not accepted; no M3** (callback baseline remains limited) | [owner decisions](milestone-2-owner-decisions.md); [reference feasibility study](milestone-2-independent-reference-feasibility.md); [remediation report](../review/milestone-2-remediation-report.md) |
 | Milestone 2 Criterion 2 independent-reference validation (2026-12-26) | **PASS on owner-approved C2-D1–D8 scope — approved APU hardware corrections + causal goldens, new reproducible rsemu base-APU/deeper-DMC exact corpus (30 scenarios × NTSC/PAL), preserved DMC corpus, reproducible external MesenCE CPU probe, quantitative mixer bounds, shared-algorithm PCM; independent QA PASS; M2 overall and Criteria 1/3/4/5 remain separate** | [Criterion 2 record](milestone-2-criterion-2-independent-reference.md); [implementation/evidence](milestone-2-criterion-2-implementation-and-evidence.md); [owner decision request](milestone-2-criterion-2-owner-decision-request.md) |
 | Milestone 2 Criterion 4 real-time performance/reliability (2026-12-26) | **PASS on owner-approved measured baseline/scope — zero steady-state callback allocations/deallocations, bounded RT seek, queue saturation/replacement/retirement/recovery lifecycle tests, representative five-channel strict + derived stress workloads, JACK 40/40 clean hardware protocol, uninstrumented confirmation, CPAL xrun-observability limits and preserved PulseAudio secondary warm-up failures; independent QA PASS; M2 overall and Criterion 5 remain separate** | [implementation/evidence](milestone-2-criterion-4-implementation-and-evidence.md); [independent QA](milestone-2-criterion-4-independent-qa.md); [owner approval §6](milestone-2-owner-decisions.md); [raw measurements](../../verification/m2-c4/README.md) |
-| Phase 3: Domain→engine compiler, macros, loops, checkpoint, mock/CPAL controllers, consumer workflow | **M3 implementation completed 2026-12-26 under explicit owner exception while M2 remains BLOCKED/not accepted: acceptance criteria A1–A4 met with deterministic evidence; strict target/export parity and physical-device validation remain gated; M2 status/criteria unchanged and not accepted** | [milestone-3-completion.md](milestone-3-completion.md); historical [phase-3-domain-engine-integration.md](phase-3-domain-engine-integration.md) |
-| Beta GUI prototype (BETA-01 + authorized first editor slice) | **Internal-only prototype executed 2026-12-26; framework not adopted, Phase 0 NOT EXITED, M2 BLOCKED/M1 closed unchanged; `cargo deny` license/advisory gate failed** | [beta-gui-framework-spike-report.md](beta-gui-framework-spike-report.md) |
+| Milestone 2 Criterion 1 base channel/frame/mixer NTSC/PAL | **PASS on documented test-evidence scope** (base channel/frame/mixer and `region_matrix` tests; C2 causal golden/test refresh) | [remediation report §3](../review/milestone-2-remediation-report.md); [Criterion 2 evidence](milestone-2-criterion-2-implementation-and-evidence.md) |
+| Milestone 2 Criterion 5 representative composition/reference validation (2026-12-26) | **PASS on documented scope — derived M3-strict production-compiled composition plus owner COMP-1 unchanged v1 exact replay (all 110 ops/read open-bus/DMC/order preserved); pinned rsemu 0.2.2/0.2.3 standalone test-only reference; exact all-five-channel/dense/loop/fetch/status-read digital comparisons, exhaustive + root-recomputed mixer bounds and 718,816 per-frame ≤456 checks, independent different-renderer host PCM metrics/tolerances/negative controls; QA first NOT MET on missing COMP-1 input then independently reproduced remediation and returned PASS; `BandLimitedBox4` provisional; M2 overall remains separate owner decision** | [implementation/evidence](milestone-2-criterion-5-implementation-and-evidence.md); [independent QA](milestone-2-criterion-5-independent-qa.md); [verification corpus](../../verification/m2-c5/README.md) |
+| Milestone 2 Criterion 3 offline/manual stepped block-partition equivalence | **PASS on tested fixture/timeline scope** (`offline_and_manual_stepping_are_block_partition_invariant` and related renderer tests; C2 causal golden/test refresh; not device-output equivalence) | [remediation report §3](../review/milestone-2-remediation-report.md); `crates/nes-engine/tests/engine.rs` |
+| **Mandatory Milestone 2 final acceptance (2026-12-27)** | **ACCEPTED on documented scope — technical criteria C1–C5 = 5/5 PASS; owner direction recorded; all limitations/exclusions/provisional items unchanged; no physical NES/analog validation, production driver approval, ADR-006/Phase 0 resolution, or unrelated milestone authorization implied; subsequent milestone authorization separate** | [final acceptance record](milestone-2-acceptance.md); [owner decision §7](milestone-2-owner-decisions.md) |
+| Phase 3: Domain→engine compiler, macros, loops, checkpoint, mock/CPAL controllers, consumer workflow | **M3 implementation completed 2026-12-26 under explicit owner exception (at that time M2 was not yet accepted): acceptance criteria A1–A4 met with deterministic evidence; strict target/export parity and physical-device validation remain gated. M2 final acceptance (2026-12-27) does not alter M3's recorded exception/status/gates** | [milestone-3-completion.md](milestone-3-completion.md); historical [phase-3-domain-engine-integration.md](phase-3-domain-engine-integration.md) |
+| Beta GUI prototype (BETA-01 + authorized first editor slice) | **Internal-only prototype executed 2026-12-26; framework not adopted, Phase 0 NOT EXITED, M1 closed; at that time M2 was not accepted (see final M2 acceptance row); `cargo deny` license/advisory gate failed** | [beta-gui-framework-spike-report.md](beta-gui-framework-spike-report.md) |
 | Phase 1F: Owner-decision remediation (Strict Target static hardware, historical v1 golden, typed package errors, preset extensions, API/status reconciliation) | **Prior remediation record; later Milestone 1 closure and scoped Record A approval are recorded below** | [phase-1f-owner-decision-remediation.md](phase-1f-owner-decision-remediation.md) |
 | Milestone 1 closure: Project JSON v2 scope, exact inventory, package/store boundaries | **Record A APPROVED; Record B/Milestone 1 ACCEPTED within stated scope; Phase 0 NOT EXITED** | [closure packet](milestone-1-remediation/13-milestone-1-acceptance-preparation.md) |
 
@@ -181,19 +190,23 @@ where their provisional broad-freeze language conflicts.
 5. External APU trace/ROM conformance before any hardware-accuracy claim.
 6. Project-owner approval of shared ADRs/contracts where the documents still mark them proposed or provisional.
 7. Preset/effect registry schema freeze and final effect-ID/driver-mapping review.
-8. Milestone 2 independent composition/reference evidence (Criterion 5) and owner
-   acceptance of milestone closure. Criterion 4's baseline is approved within
-   its documented host/workload/build scope (`milestone-2-owner-decisions.md`
-   §6); the earlier limited two-run silent baseline remains historical.
+Milestone 2 final acceptance was recorded on 2026-12-27
+(`milestone-2-acceptance.md`; `milestone-2-owner-decisions.md` §7) and is no
+longer a pending approval gate. The other listed gates remain open/provisional
+and are not implied by that acceptance.
 
 ## Next milestone
 
-**Milestone 2 remains BLOCKED / not accepted.** Criterion 4 is PASS on its
-owner-approved measured baseline/scope; Criterion 5 remains unmet and is not
-changed by that closure. On 2026-12-26 the owner
-explicitly authorized completing the remaining Mandatory Milestone 3
-implementation despite M2 remaining blocked; that exception did not change M2
-status or acceptance criteria. The completed M3 implementation and A1–A4
+**Mandatory Milestone 2 is formally ACCEPTED on the documented C1–C5 scopes
+(owner decision 2026-12-27).** Technical criteria are 5/5 PASS (C1–C5), with
+limitations, exclusions, provisional items, and unresolved hardware questions
+preserved unchanged; the acceptance does not imply physical NES/analog
+validation, production driver approval, ADR-006/Phase 0 resolution, or
+subsequent milestone authorization. Subsequent milestone decisions remain
+separate. On 2026-12-26 the owner explicitly authorized completing the
+remaining Mandatory Milestone 3 implementation under an exception; that
+exception and the recorded M3 implementation/status are unchanged by M2
+acceptance. The completed M3 implementation and A1–A4
 evidence are recorded in `milestone-3-completion.md`. Remaining M3 work is
 gated target-driver encoding/parity, approved driver provenance, and
 physical-device recovery/latency validation. M4 may consume the mock-backed

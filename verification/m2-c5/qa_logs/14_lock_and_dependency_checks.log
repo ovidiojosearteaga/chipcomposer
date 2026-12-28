@@ -1,0 +1,9 @@
+=== compare tool lock to base-apu lock (excluding package name) ===
+m2-c5 package name occurrences: 1 base-apu names: ['name = "m2-rsemu-base-apu"']
+diff bytes after root-name substitution: False
+=== lock sources ===
+     25 source = "registry+https://github.com/rust-lang/crates.io-index"
+=== rsemu git/non-registry? ===
+no git sources
+=== cargo tree root has no rsemu ===
+no rsemu in root workspace tree

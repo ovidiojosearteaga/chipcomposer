@@ -1,0 +1,4448 @@
+{
+  "cases": [
+    {
+      "case_id": "ntsc",
+      "compiler": {
+        "compilation_identity_hash": "746e63211974d61aa19c4c3cd3b70b0683076ba3553ff83ee81dfe29bab97d85",
+        "compiler_version": 2,
+        "diagnostics": [
+          {
+            "message": "driver-level relative volume operation has no strict direct-engine mapping and was ignored",
+            "rule_id": "COMPILER-VOLUME-DRIVER-OFFSET",
+            "severity": "warning"
+          }
+        ],
+        "driver_binary_hash": null,
+        "driver_profile_hash": "809be466127a17a43c1487dffba13548675bc7fc35e87fb64bb2e98e15b34656",
+        "driver_profile_version": 1,
+        "driver_reference": {
+          "id": "test-driver",
+          "version": "1"
+        },
+        "driver_source_hash": null,
+        "duration_cycles": 2088068,
+        "effect_registry_hash": "b2558092e502ae2f203b30bf9451df21e90ecd1992e9835bfa84de5cdd54308e",
+        "effect_registry_version": 1,
+        "loop_range": {
+          "end": 1193181,
+          "start": 596590
+        },
+        "project_revision": 7,
+        "refresh_hz": 60,
+        "song_id": 2,
+        "timeline_content_hash": "6978ae679038b20275e002ded243e3d7b8071ea0c55edaf1100c081c68ceb723"
+      },
+      "dmc_memory": {
+        "base_address": 49152,
+        "bytes_hex": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "sha256": "8bc2f9347debccbc6296d74931951820dd222e4409283905bbab256206d01a5e"
+      },
+      "hardware_model": "rp2a03",
+      "operation_count": 360,
+      "operations": [
+        {
+          "address": 16407,
+          "cycle": 0,
+          "kind": "write",
+          "value": 64
+        },
+        {
+          "address": 16405,
+          "cycle": 0,
+          "kind": "write",
+          "value": 15
+        },
+        {
+          "address": 16384,
+          "cycle": 0,
+          "kind": "write",
+          "value": 191
+        },
+        {
+          "address": 16385,
+          "cycle": 0,
+          "kind": "write",
+          "value": 161
+        },
+        {
+          "address": 16386,
+          "cycle": 0,
+          "kind": "write",
+          "value": 171
+        },
+        {
+          "address": 16387,
+          "cycle": 0,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16388,
+          "cycle": 0,
+          "kind": "write",
+          "value": 95
+        },
+        {
+          "address": 16389,
+          "cycle": 0,
+          "kind": "write",
+          "value": 0
+        },
+        {
+          "address": 16390,
+          "cycle": 0,
+          "kind": "write",
+          "value": 82
+        },
+        {
+          "address": 16391,
+          "cycle": 0,
+          "kind": "write",
+          "value": 1
+        },
+        {
+          "address": 16392,
+          "cycle": 0,
+          "kind": "write",
+          "value": 255
+        },
+        {
+          "address": 16394,
+          "cycle": 0,
+          "kind": "write",
+          "value": 171
+        },
+        {
+          "address": 16395,
+          "cycle": 0,
+          "kind": "write",
+          "value": 9
+        },
+        {
+          "address": 16396,
+          "cycle": 0,
+          "kind": "write",
+          "value": 36
+        },
+        {
+          "address": 16398,
+          "cycle": 0,
+          "kind": "write",
+          "value": 133
+        },
+        {
+          "address": 16399,
+          "cycle": 0,
+          "kind": "write",
+          "value": 16
+        },
+        {
+          "address": 16400,
+          "cycle": 0,
+          "kind": "write",
+          "value": 67
+        },
+        {
+          "address": 16401,
+          "cycle": 0,
+          "kind": "write",
+          "value": 64
+        },
+        {
+          "address": 16402,
+          "cycle": 0,
+          "kind": "write",
+          "value": 0
+        },
+        {
+          "address": 16403,
+          "cycle": 0,
+          "kind": "write",
+          "value": 1
+        },
+        {
+          "address": 16405,
+          "cycle": 0,
+          "kind": "write",
+          "value": 15
+        },
+        {
+          "address": 16405,
+          "cycle": 0,
+          "kind": "write",
+          "value": 31
+        },
+        {
+          "address": 16386,
+          "cycle": 0,
+          "kind": "write",
+          "value": 172
+        },
+        {
+          "address": 16387,
+          "cycle": 0,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 0,
+          "kind": "write",
+          "value": 171
+        },
+        {
+          "address": 16387,
+          "cycle": 0,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 0,
+          "kind": "write",
+          "value": 167
+        },
+        {
+          "address": 16387,
+          "cycle": 0,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16394,
+          "cycle": 0,
+          "kind": "write",
+          "value": 172
+        },
+        {
+          "address": 16395,
+          "cycle": 0,
+          "kind": "write",
+          "value": 9
+        },
+        {
+          "address": 16384,
+          "cycle": 0,
+          "kind": "write",
+          "value": 191
+        },
+        {
+          "address": 16386,
+          "cycle": 0,
+          "kind": "write",
+          "value": 171
+        },
+        {
+          "address": 16387,
+          "cycle": 0,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 29829,
+          "kind": "write",
+          "value": 172
+        },
+        {
+          "address": 16387,
+          "cycle": 29829,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 29829,
+          "kind": "write",
+          "value": 171
+        },
+        {
+          "address": 16387,
+          "cycle": 29829,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 29829,
+          "kind": "write",
+          "value": 167
+        },
+        {
+          "address": 16387,
+          "cycle": 29829,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16394,
+          "cycle": 29829,
+          "kind": "write",
+          "value": 173
+        },
+        {
+          "address": 16395,
+          "cycle": 29829,
+          "kind": "write",
+          "value": 9
+        },
+        {
+          "address": 16384,
+          "cycle": 29829,
+          "kind": "write",
+          "value": 127
+        },
+        {
+          "address": 16386,
+          "cycle": 29829,
+          "kind": "write",
+          "value": 82
+        },
+        {
+          "address": 16387,
+          "cycle": 29829,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 59659,
+          "kind": "write",
+          "value": 83
+        },
+        {
+          "address": 16387,
+          "cycle": 59659,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 59659,
+          "kind": "write",
+          "value": 82
+        },
+        {
+          "address": 16387,
+          "cycle": 59659,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 59659,
+          "kind": "write",
+          "value": 78
+        },
+        {
+          "address": 16387,
+          "cycle": 59659,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16394,
+          "cycle": 59659,
+          "kind": "write",
+          "value": 174
+        },
+        {
+          "address": 16395,
+          "cycle": 59659,
+          "kind": "write",
+          "value": 9
+        },
+        {
+          "address": 16384,
+          "cycle": 59659,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 59659,
+          "kind": "write",
+          "value": 28
+        },
+        {
+          "address": 16387,
+          "cycle": 59659,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 89488,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 89488,
+          "kind": "write",
+          "value": 45
+        },
+        {
+          "address": 16387,
+          "cycle": 89488,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 119318,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 119318,
+          "kind": "write",
+          "value": 45
+        },
+        {
+          "address": 16387,
+          "cycle": 119318,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 149147,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 149147,
+          "kind": "write",
+          "value": 45
+        },
+        {
+          "address": 16387,
+          "cycle": 149147,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 178977,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 178977,
+          "kind": "write",
+          "value": 12
+        },
+        {
+          "address": 16387,
+          "cycle": 178977,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 208806,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 208806,
+          "kind": "write",
+          "value": 12
+        },
+        {
+          "address": 16387,
+          "cycle": 208806,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 238636,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 238636,
+          "kind": "write",
+          "value": 12
+        },
+        {
+          "address": 16387,
+          "cycle": 238636,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 268465,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 268465,
+          "kind": "write",
+          "value": 28
+        },
+        {
+          "address": 16387,
+          "cycle": 268465,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16392,
+          "cycle": 298295,
+          "kind": "write",
+          "value": 0
+        },
+        {
+          "address": 16384,
+          "cycle": 298295,
+          "kind": "write",
+          "value": 179
+        },
+        {
+          "address": 16388,
+          "cycle": 298295,
+          "kind": "write",
+          "value": 83
+        },
+        {
+          "address": 16396,
+          "cycle": 298295,
+          "kind": "write",
+          "value": 54
+        },
+        {
+          "address": 16384,
+          "cycle": 298295,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 298295,
+          "kind": "write",
+          "value": 28
+        },
+        {
+          "address": 16387,
+          "cycle": 298295,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 328125,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 328125,
+          "kind": "write",
+          "value": 28
+        },
+        {
+          "address": 16387,
+          "cycle": 328125,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 357954,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 357954,
+          "kind": "write",
+          "value": 45
+        },
+        {
+          "address": 16387,
+          "cycle": 357954,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 387784,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 387784,
+          "kind": "write",
+          "value": 45
+        },
+        {
+          "address": 16387,
+          "cycle": 387784,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 417613,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 417613,
+          "kind": "write",
+          "value": 45
+        },
+        {
+          "address": 16387,
+          "cycle": 417613,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 447443,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 447443,
+          "kind": "write",
+          "value": 12
+        },
+        {
+          "address": 16387,
+          "cycle": 447443,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 477272,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 477272,
+          "kind": "write",
+          "value": 12
+        },
+        {
+          "address": 16387,
+          "cycle": 477272,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 507102,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 507102,
+          "kind": "write",
+          "value": 12
+        },
+        {
+          "address": 16387,
+          "cycle": 507102,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 536931,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 536931,
+          "kind": "write",
+          "value": 28
+        },
+        {
+          "address": 16387,
+          "cycle": 536931,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 566761,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 566761,
+          "kind": "write",
+          "value": 28
+        },
+        {
+          "address": 16387,
+          "cycle": 566761,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 596590,
+          "kind": "write",
+          "value": 191
+        },
+        {
+          "address": 16385,
+          "cycle": 596590,
+          "kind": "write",
+          "value": 161
+        },
+        {
+          "address": 16386,
+          "cycle": 596590,
+          "kind": "write",
+          "value": 28
+        },
+        {
+          "address": 16387,
+          "cycle": 596590,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 596590,
+          "kind": "write",
+          "value": 185
+        },
+        {
+          "address": 16388,
+          "cycle": 596590,
+          "kind": "write",
+          "value": 80
+        },
+        {
+          "address": 16392,
+          "cycle": 596590,
+          "kind": "write",
+          "value": 255
+        },
+        {
+          "address": 16394,
+          "cycle": 596590,
+          "kind": "write",
+          "value": 45
+        },
+        {
+          "address": 16395,
+          "cycle": 596590,
+          "kind": "write",
+          "value": 9
+        },
+        {
+          "address": 16396,
+          "cycle": 596590,
+          "kind": "write",
+          "value": 16
+        },
+        {
+          "address": 16405,
+          "cycle": 596590,
+          "kind": "write",
+          "value": 15
+        },
+        {
+          "address": 16386,
+          "cycle": 596590,
+          "kind": "write",
+          "value": 30
+        },
+        {
+          "address": 16387,
+          "cycle": 596590,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 596590,
+          "kind": "write",
+          "value": 191
+        },
+        {
+          "address": 16386,
+          "cycle": 596590,
+          "kind": "write",
+          "value": 28
+        },
+        {
+          "address": 16387,
+          "cycle": 596590,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 626420,
+          "kind": "write",
+          "value": 30
+        },
+        {
+          "address": 16387,
+          "cycle": 626420,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 626420,
+          "kind": "write",
+          "value": 127
+        },
+        {
+          "address": 16386,
+          "cycle": 626420,
+          "kind": "write",
+          "value": 225
+        },
+        {
+          "address": 16387,
+          "cycle": 626420,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16386,
+          "cycle": 656250,
+          "kind": "write",
+          "value": 227
+        },
+        {
+          "address": 16387,
+          "cycle": 656250,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 656250,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 656250,
+          "kind": "write",
+          "value": 189
+        },
+        {
+          "address": 16387,
+          "cycle": 656250,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 686079,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 686079,
+          "kind": "write",
+          "value": 201
+        },
+        {
+          "address": 16387,
+          "cycle": 686079,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 715909,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 715909,
+          "kind": "write",
+          "value": 201
+        },
+        {
+          "address": 16387,
+          "cycle": 715909,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 745738,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 745738,
+          "kind": "write",
+          "value": 201
+        },
+        {
+          "address": 16387,
+          "cycle": 745738,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 775568,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 775568,
+          "kind": "write",
+          "value": 179
+        },
+        {
+          "address": 16387,
+          "cycle": 775568,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 805397,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 805397,
+          "kind": "write",
+          "value": 179
+        },
+        {
+          "address": 16387,
+          "cycle": 805397,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 835227,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 835227,
+          "kind": "write",
+          "value": 179
+        },
+        {
+          "address": 16387,
+          "cycle": 835227,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 865056,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 865056,
+          "kind": "write",
+          "value": 189
+        },
+        {
+          "address": 16387,
+          "cycle": 865056,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 894886,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 894886,
+          "kind": "write",
+          "value": 189
+        },
+        {
+          "address": 16387,
+          "cycle": 894886,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 924715,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 924715,
+          "kind": "write",
+          "value": 189
+        },
+        {
+          "address": 16387,
+          "cycle": 924715,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 954545,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 954545,
+          "kind": "write",
+          "value": 201
+        },
+        {
+          "address": 16387,
+          "cycle": 954545,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 984375,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 984375,
+          "kind": "write",
+          "value": 201
+        },
+        {
+          "address": 16387,
+          "cycle": 984375,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 1014204,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 1014204,
+          "kind": "write",
+          "value": 201
+        },
+        {
+          "address": 16387,
+          "cycle": 1014204,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 1044034,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 1044034,
+          "kind": "write",
+          "value": 179
+        },
+        {
+          "address": 16387,
+          "cycle": 1044034,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 1073863,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 1073863,
+          "kind": "write",
+          "value": 179
+        },
+        {
+          "address": 16387,
+          "cycle": 1073863,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 1103693,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 1103693,
+          "kind": "write",
+          "value": 179
+        },
+        {
+          "address": 16387,
+          "cycle": 1103693,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 1133522,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 1133522,
+          "kind": "write",
+          "value": 189
+        },
+        {
+          "address": 16387,
+          "cycle": 1133522,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 1163352,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 1163352,
+          "kind": "write",
+          "value": 189
+        },
+        {
+          "address": 16387,
+          "cycle": 1163352,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 1193181,
+          "kind": "write",
+          "value": 191
+        },
+        {
+          "address": 16385,
+          "cycle": 1193181,
+          "kind": "write",
+          "value": 161
+        },
+        {
+          "address": 16386,
+          "cycle": 1193181,
+          "kind": "write",
+          "value": 171
+        },
+        {
+          "address": 16387,
+          "cycle": 1193181,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16392,
+          "cycle": 1193181,
+          "kind": "write",
+          "value": 255
+        },
+        {
+          "address": 16394,
+          "cycle": 1193181,
+          "kind": "write",
+          "value": 171
+        },
+        {
+          "address": 16395,
+          "cycle": 1193181,
+          "kind": "write",
+          "value": 9
+        },
+        {
+          "address": 16400,
+          "cycle": 1193181,
+          "kind": "write",
+          "value": 67
+        },
+        {
+          "address": 16401,
+          "cycle": 1193181,
+          "kind": "write",
+          "value": 64
+        },
+        {
+          "address": 16402,
+          "cycle": 1193181,
+          "kind": "write",
+          "value": 0
+        },
+        {
+          "address": 16403,
+          "cycle": 1193181,
+          "kind": "write",
+          "value": 1
+        },
+        {
+          "address": 16405,
+          "cycle": 1193181,
+          "kind": "write",
+          "value": 15
+        },
+        {
+          "address": 16405,
+          "cycle": 1193181,
+          "kind": "write",
+          "value": 31
+        },
+        {
+          "address": 16386,
+          "cycle": 1193181,
+          "kind": "write",
+          "value": 172
+        },
+        {
+          "address": 16387,
+          "cycle": 1193181,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 1193181,
+          "kind": "write",
+          "value": 171
+        },
+        {
+          "address": 16387,
+          "cycle": 1193181,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 1193181,
+          "kind": "write",
+          "value": 167
+        },
+        {
+          "address": 16387,
+          "cycle": 1193181,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16394,
+          "cycle": 1193181,
+          "kind": "write",
+          "value": 172
+        },
+        {
+          "address": 16395,
+          "cycle": 1193181,
+          "kind": "write",
+          "value": 9
+        },
+        {
+          "address": 16384,
+          "cycle": 1193181,
+          "kind": "write",
+          "value": 191
+        },
+        {
+          "address": 16386,
+          "cycle": 1193181,
+          "kind": "write",
+          "value": 171
+        },
+        {
+          "address": 16387,
+          "cycle": 1193181,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 1223011,
+          "kind": "write",
+          "value": 172
+        },
+        {
+          "address": 16387,
+          "cycle": 1223011,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 1223011,
+          "kind": "write",
+          "value": 171
+        },
+        {
+          "address": 16387,
+          "cycle": 1223011,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 1223011,
+          "kind": "write",
+          "value": 167
+        },
+        {
+          "address": 16387,
+          "cycle": 1223011,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16394,
+          "cycle": 1223011,
+          "kind": "write",
+          "value": 173
+        },
+        {
+          "address": 16395,
+          "cycle": 1223011,
+          "kind": "write",
+          "value": 9
+        },
+        {
+          "address": 16384,
+          "cycle": 1223011,
+          "kind": "write",
+          "value": 127
+        },
+        {
+          "address": 16386,
+          "cycle": 1223011,
+          "kind": "write",
+          "value": 82
+        },
+        {
+          "address": 16387,
+          "cycle": 1223011,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 1252840,
+          "kind": "write",
+          "value": 83
+        },
+        {
+          "address": 16387,
+          "cycle": 1252840,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 1252840,
+          "kind": "write",
+          "value": 82
+        },
+        {
+          "address": 16387,
+          "cycle": 1252840,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 1252840,
+          "kind": "write",
+          "value": 78
+        },
+        {
+          "address": 16387,
+          "cycle": 1252840,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16394,
+          "cycle": 1252840,
+          "kind": "write",
+          "value": 174
+        },
+        {
+          "address": 16395,
+          "cycle": 1252840,
+          "kind": "write",
+          "value": 9
+        },
+        {
+          "address": 16384,
+          "cycle": 1252840,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 1252840,
+          "kind": "write",
+          "value": 28
+        },
+        {
+          "address": 16387,
+          "cycle": 1252840,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1282670,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 1282670,
+          "kind": "write",
+          "value": 45
+        },
+        {
+          "address": 16387,
+          "cycle": 1282670,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1312500,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 1312500,
+          "kind": "write",
+          "value": 45
+        },
+        {
+          "address": 16387,
+          "cycle": 1312500,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1342329,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 1342329,
+          "kind": "write",
+          "value": 45
+        },
+        {
+          "address": 16387,
+          "cycle": 1342329,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1372159,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 1372159,
+          "kind": "write",
+          "value": 12
+        },
+        {
+          "address": 16387,
+          "cycle": 1372159,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1401988,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 1401988,
+          "kind": "write",
+          "value": 12
+        },
+        {
+          "address": 16387,
+          "cycle": 1401988,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1431818,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 1431818,
+          "kind": "write",
+          "value": 12
+        },
+        {
+          "address": 16387,
+          "cycle": 1431818,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1461647,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 1461647,
+          "kind": "write",
+          "value": 28
+        },
+        {
+          "address": 16387,
+          "cycle": 1461647,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16392,
+          "cycle": 1491477,
+          "kind": "write",
+          "value": 0
+        },
+        {
+          "address": 16384,
+          "cycle": 1491477,
+          "kind": "write",
+          "value": 179
+        },
+        {
+          "address": 16384,
+          "cycle": 1491477,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 1491477,
+          "kind": "write",
+          "value": 28
+        },
+        {
+          "address": 16387,
+          "cycle": 1491477,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1521306,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 1521306,
+          "kind": "write",
+          "value": 28
+        },
+        {
+          "address": 16387,
+          "cycle": 1521306,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1551136,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 1551136,
+          "kind": "write",
+          "value": 45
+        },
+        {
+          "address": 16387,
+          "cycle": 1551136,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1580965,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 1580965,
+          "kind": "write",
+          "value": 45
+        },
+        {
+          "address": 16387,
+          "cycle": 1580965,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1610795,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 1610795,
+          "kind": "write",
+          "value": 45
+        },
+        {
+          "address": 16387,
+          "cycle": 1610795,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1640625,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 1640625,
+          "kind": "write",
+          "value": 12
+        },
+        {
+          "address": 16387,
+          "cycle": 1640625,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1670454,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 1670454,
+          "kind": "write",
+          "value": 12
+        },
+        {
+          "address": 16387,
+          "cycle": 1670454,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1700284,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 1700284,
+          "kind": "write",
+          "value": 12
+        },
+        {
+          "address": 16387,
+          "cycle": 1700284,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1730113,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 1730113,
+          "kind": "write",
+          "value": 28
+        },
+        {
+          "address": 16387,
+          "cycle": 1730113,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1759943,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 1759943,
+          "kind": "write",
+          "value": 28
+        },
+        {
+          "address": 16387,
+          "cycle": 1759943,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 191
+        },
+        {
+          "address": 16385,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 161
+        },
+        {
+          "address": 16386,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 171
+        },
+        {
+          "address": 16387,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16388,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 95
+        },
+        {
+          "address": 16389,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 0
+        },
+        {
+          "address": 16390,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 82
+        },
+        {
+          "address": 16391,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 1
+        },
+        {
+          "address": 16392,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 255
+        },
+        {
+          "address": 16394,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 171
+        },
+        {
+          "address": 16395,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 9
+        },
+        {
+          "address": 16396,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 36
+        },
+        {
+          "address": 16398,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 133
+        },
+        {
+          "address": 16399,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 16
+        },
+        {
+          "address": 16400,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 67
+        },
+        {
+          "address": 16401,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 64
+        },
+        {
+          "address": 16402,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 0
+        },
+        {
+          "address": 16403,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 1
+        },
+        {
+          "address": 16405,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 15
+        },
+        {
+          "address": 16405,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 31
+        },
+        {
+          "address": 16386,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 172
+        },
+        {
+          "address": 16387,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 171
+        },
+        {
+          "address": 16387,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 167
+        },
+        {
+          "address": 16387,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16394,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 172
+        },
+        {
+          "address": 16395,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 9
+        },
+        {
+          "address": 16384,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 191
+        },
+        {
+          "address": 16386,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 171
+        },
+        {
+          "address": 16387,
+          "cycle": 1789772,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 1819602,
+          "kind": "write",
+          "value": 172
+        },
+        {
+          "address": 16387,
+          "cycle": 1819602,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 1819602,
+          "kind": "write",
+          "value": 171
+        },
+        {
+          "address": 16387,
+          "cycle": 1819602,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 1819602,
+          "kind": "write",
+          "value": 167
+        },
+        {
+          "address": 16387,
+          "cycle": 1819602,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16394,
+          "cycle": 1819602,
+          "kind": "write",
+          "value": 173
+        },
+        {
+          "address": 16395,
+          "cycle": 1819602,
+          "kind": "write",
+          "value": 9
+        },
+        {
+          "address": 16384,
+          "cycle": 1819602,
+          "kind": "write",
+          "value": 127
+        },
+        {
+          "address": 16386,
+          "cycle": 1819602,
+          "kind": "write",
+          "value": 82
+        },
+        {
+          "address": 16387,
+          "cycle": 1819602,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 1849431,
+          "kind": "write",
+          "value": 83
+        },
+        {
+          "address": 16387,
+          "cycle": 1849431,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 1849431,
+          "kind": "write",
+          "value": 82
+        },
+        {
+          "address": 16387,
+          "cycle": 1849431,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 1849431,
+          "kind": "write",
+          "value": 78
+        },
+        {
+          "address": 16387,
+          "cycle": 1849431,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16394,
+          "cycle": 1849431,
+          "kind": "write",
+          "value": 174
+        },
+        {
+          "address": 16395,
+          "cycle": 1849431,
+          "kind": "write",
+          "value": 9
+        },
+        {
+          "address": 16384,
+          "cycle": 1849431,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 1849431,
+          "kind": "write",
+          "value": 28
+        },
+        {
+          "address": 16387,
+          "cycle": 1849431,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1879261,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 1879261,
+          "kind": "write",
+          "value": 45
+        },
+        {
+          "address": 16387,
+          "cycle": 1879261,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1909090,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 1909090,
+          "kind": "write",
+          "value": 45
+        },
+        {
+          "address": 16387,
+          "cycle": 1909090,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1938920,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 1938920,
+          "kind": "write",
+          "value": 45
+        },
+        {
+          "address": 16387,
+          "cycle": 1938920,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1968750,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 1968750,
+          "kind": "write",
+          "value": 12
+        },
+        {
+          "address": 16387,
+          "cycle": 1968750,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1998579,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 1998579,
+          "kind": "write",
+          "value": 12
+        },
+        {
+          "address": 16387,
+          "cycle": 1998579,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 2028409,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 2028409,
+          "kind": "write",
+          "value": 12
+        },
+        {
+          "address": 16387,
+          "cycle": 2028409,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 2058238,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 2058238,
+          "kind": "write",
+          "value": 28
+        },
+        {
+          "address": 16387,
+          "cycle": 2058238,
+          "kind": "write",
+          "value": 25
+        }
+      ],
+      "region": "ntsc",
+      "source_project_path": "verification/m2-c5/fixtures/c5_composition_ntsc.json",
+      "source_project_sha256": "e4e68c2f099d765209ef985a76a67250a2ffe06251f93778908e8323503b292b"
+    },
+    {
+      "case_id": "pal",
+      "compiler": {
+        "compilation_identity_hash": "62378b46c686709830269292118606e87a9dec60cae71d0bb41231101959bdd8",
+        "compiler_version": 2,
+        "diagnostics": [
+          {
+            "message": "driver-level relative volume operation has no strict direct-engine mapping and was ignored",
+            "rule_id": "COMPILER-VOLUME-DRIVER-OFFSET",
+            "severity": "warning"
+          }
+        ],
+        "driver_binary_hash": null,
+        "driver_profile_hash": "809be466127a17a43c1487dffba13548675bc7fc35e87fb64bb2e98e15b34656",
+        "driver_profile_version": 1,
+        "driver_reference": {
+          "id": "test-driver",
+          "version": "1"
+        },
+        "driver_source_hash": null,
+        "duration_cycles": 2327649,
+        "effect_registry_hash": "b2558092e502ae2f203b30bf9451df21e90ecd1992e9835bfa84de5cdd54308e",
+        "effect_registry_version": 1,
+        "loop_range": {
+          "end": 1330085,
+          "start": 665042
+        },
+        "project_revision": 7,
+        "refresh_hz": 50,
+        "song_id": 2,
+        "timeline_content_hash": "57cc45107779f20866e9f1a08fa07f2a786a55e419ce90b92b9f25b4304c563a"
+      },
+      "dmc_memory": {
+        "base_address": 49216,
+        "bytes_hex": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "sha256": "33d2db65b1fa78e26f4e4e50465a7331dfac9f41b3b45202a71b059d5ac70538"
+      },
+      "hardware_model": "rp2a07",
+      "operation_count": 360,
+      "operations": [
+        {
+          "address": 16407,
+          "cycle": 0,
+          "kind": "write",
+          "value": 64
+        },
+        {
+          "address": 16405,
+          "cycle": 0,
+          "kind": "write",
+          "value": 15
+        },
+        {
+          "address": 16384,
+          "cycle": 0,
+          "kind": "write",
+          "value": 191
+        },
+        {
+          "address": 16385,
+          "cycle": 0,
+          "kind": "write",
+          "value": 161
+        },
+        {
+          "address": 16386,
+          "cycle": 0,
+          "kind": "write",
+          "value": 140
+        },
+        {
+          "address": 16387,
+          "cycle": 0,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16388,
+          "cycle": 0,
+          "kind": "write",
+          "value": 95
+        },
+        {
+          "address": 16389,
+          "cycle": 0,
+          "kind": "write",
+          "value": 0
+        },
+        {
+          "address": 16390,
+          "cycle": 0,
+          "kind": "write",
+          "value": 58
+        },
+        {
+          "address": 16391,
+          "cycle": 0,
+          "kind": "write",
+          "value": 1
+        },
+        {
+          "address": 16392,
+          "cycle": 0,
+          "kind": "write",
+          "value": 255
+        },
+        {
+          "address": 16394,
+          "cycle": 0,
+          "kind": "write",
+          "value": 140
+        },
+        {
+          "address": 16395,
+          "cycle": 0,
+          "kind": "write",
+          "value": 9
+        },
+        {
+          "address": 16396,
+          "cycle": 0,
+          "kind": "write",
+          "value": 36
+        },
+        {
+          "address": 16398,
+          "cycle": 0,
+          "kind": "write",
+          "value": 133
+        },
+        {
+          "address": 16399,
+          "cycle": 0,
+          "kind": "write",
+          "value": 16
+        },
+        {
+          "address": 16400,
+          "cycle": 0,
+          "kind": "write",
+          "value": 67
+        },
+        {
+          "address": 16401,
+          "cycle": 0,
+          "kind": "write",
+          "value": 64
+        },
+        {
+          "address": 16402,
+          "cycle": 0,
+          "kind": "write",
+          "value": 1
+        },
+        {
+          "address": 16403,
+          "cycle": 0,
+          "kind": "write",
+          "value": 2
+        },
+        {
+          "address": 16405,
+          "cycle": 0,
+          "kind": "write",
+          "value": 15
+        },
+        {
+          "address": 16405,
+          "cycle": 0,
+          "kind": "write",
+          "value": 31
+        },
+        {
+          "address": 16386,
+          "cycle": 0,
+          "kind": "write",
+          "value": 141
+        },
+        {
+          "address": 16387,
+          "cycle": 0,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 0,
+          "kind": "write",
+          "value": 140
+        },
+        {
+          "address": 16387,
+          "cycle": 0,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 0,
+          "kind": "write",
+          "value": 136
+        },
+        {
+          "address": 16387,
+          "cycle": 0,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16394,
+          "cycle": 0,
+          "kind": "write",
+          "value": 141
+        },
+        {
+          "address": 16395,
+          "cycle": 0,
+          "kind": "write",
+          "value": 9
+        },
+        {
+          "address": 16384,
+          "cycle": 0,
+          "kind": "write",
+          "value": 191
+        },
+        {
+          "address": 16386,
+          "cycle": 0,
+          "kind": "write",
+          "value": 140
+        },
+        {
+          "address": 16387,
+          "cycle": 0,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 33252,
+          "kind": "write",
+          "value": 141
+        },
+        {
+          "address": 16387,
+          "cycle": 33252,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 33252,
+          "kind": "write",
+          "value": 140
+        },
+        {
+          "address": 16387,
+          "cycle": 33252,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 33252,
+          "kind": "write",
+          "value": 136
+        },
+        {
+          "address": 16387,
+          "cycle": 33252,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16394,
+          "cycle": 33252,
+          "kind": "write",
+          "value": 142
+        },
+        {
+          "address": 16395,
+          "cycle": 33252,
+          "kind": "write",
+          "value": 9
+        },
+        {
+          "address": 16384,
+          "cycle": 33252,
+          "kind": "write",
+          "value": 127
+        },
+        {
+          "address": 16386,
+          "cycle": 33252,
+          "kind": "write",
+          "value": 58
+        },
+        {
+          "address": 16387,
+          "cycle": 33252,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 66504,
+          "kind": "write",
+          "value": 59
+        },
+        {
+          "address": 16387,
+          "cycle": 66504,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 66504,
+          "kind": "write",
+          "value": 58
+        },
+        {
+          "address": 16387,
+          "cycle": 66504,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 66504,
+          "kind": "write",
+          "value": 54
+        },
+        {
+          "address": 16387,
+          "cycle": 66504,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16394,
+          "cycle": 66504,
+          "kind": "write",
+          "value": 143
+        },
+        {
+          "address": 16395,
+          "cycle": 66504,
+          "kind": "write",
+          "value": 9
+        },
+        {
+          "address": 16384,
+          "cycle": 66504,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 66504,
+          "kind": "write",
+          "value": 8
+        },
+        {
+          "address": 16387,
+          "cycle": 66504,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 99756,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 99756,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16387,
+          "cycle": 99756,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 133008,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 133008,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16387,
+          "cycle": 133008,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 166260,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 166260,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16387,
+          "cycle": 166260,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 199512,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 199512,
+          "kind": "write",
+          "value": 249
+        },
+        {
+          "address": 16387,
+          "cycle": 199512,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 232764,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 232764,
+          "kind": "write",
+          "value": 249
+        },
+        {
+          "address": 16387,
+          "cycle": 232764,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 266017,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 266017,
+          "kind": "write",
+          "value": 249
+        },
+        {
+          "address": 16387,
+          "cycle": 266017,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 299269,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 299269,
+          "kind": "write",
+          "value": 8
+        },
+        {
+          "address": 16387,
+          "cycle": 299269,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16392,
+          "cycle": 332521,
+          "kind": "write",
+          "value": 0
+        },
+        {
+          "address": 16384,
+          "cycle": 332521,
+          "kind": "write",
+          "value": 179
+        },
+        {
+          "address": 16388,
+          "cycle": 332521,
+          "kind": "write",
+          "value": 83
+        },
+        {
+          "address": 16396,
+          "cycle": 332521,
+          "kind": "write",
+          "value": 54
+        },
+        {
+          "address": 16384,
+          "cycle": 332521,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 332521,
+          "kind": "write",
+          "value": 8
+        },
+        {
+          "address": 16387,
+          "cycle": 332521,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 365773,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 365773,
+          "kind": "write",
+          "value": 8
+        },
+        {
+          "address": 16387,
+          "cycle": 365773,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 399025,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 399025,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16387,
+          "cycle": 399025,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 432277,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 432277,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16387,
+          "cycle": 432277,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 465529,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 465529,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16387,
+          "cycle": 465529,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 498782,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 498782,
+          "kind": "write",
+          "value": 249
+        },
+        {
+          "address": 16387,
+          "cycle": 498782,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 532034,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 532034,
+          "kind": "write",
+          "value": 249
+        },
+        {
+          "address": 16387,
+          "cycle": 532034,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 565286,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 565286,
+          "kind": "write",
+          "value": 249
+        },
+        {
+          "address": 16387,
+          "cycle": 565286,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 598538,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 598538,
+          "kind": "write",
+          "value": 8
+        },
+        {
+          "address": 16387,
+          "cycle": 598538,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 631790,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 631790,
+          "kind": "write",
+          "value": 8
+        },
+        {
+          "address": 16387,
+          "cycle": 631790,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 665042,
+          "kind": "write",
+          "value": 191
+        },
+        {
+          "address": 16385,
+          "cycle": 665042,
+          "kind": "write",
+          "value": 161
+        },
+        {
+          "address": 16386,
+          "cycle": 665042,
+          "kind": "write",
+          "value": 8
+        },
+        {
+          "address": 16387,
+          "cycle": 665042,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 665042,
+          "kind": "write",
+          "value": 185
+        },
+        {
+          "address": 16388,
+          "cycle": 665042,
+          "kind": "write",
+          "value": 80
+        },
+        {
+          "address": 16392,
+          "cycle": 665042,
+          "kind": "write",
+          "value": 255
+        },
+        {
+          "address": 16394,
+          "cycle": 665042,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16395,
+          "cycle": 665042,
+          "kind": "write",
+          "value": 9
+        },
+        {
+          "address": 16396,
+          "cycle": 665042,
+          "kind": "write",
+          "value": 16
+        },
+        {
+          "address": 16405,
+          "cycle": 665042,
+          "kind": "write",
+          "value": 15
+        },
+        {
+          "address": 16386,
+          "cycle": 665042,
+          "kind": "write",
+          "value": 10
+        },
+        {
+          "address": 16387,
+          "cycle": 665042,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 665042,
+          "kind": "write",
+          "value": 191
+        },
+        {
+          "address": 16386,
+          "cycle": 665042,
+          "kind": "write",
+          "value": 8
+        },
+        {
+          "address": 16387,
+          "cycle": 665042,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 698294,
+          "kind": "write",
+          "value": 10
+        },
+        {
+          "address": 16387,
+          "cycle": 698294,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 698294,
+          "kind": "write",
+          "value": 127
+        },
+        {
+          "address": 16386,
+          "cycle": 698294,
+          "kind": "write",
+          "value": 209
+        },
+        {
+          "address": 16387,
+          "cycle": 698294,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16386,
+          "cycle": 731547,
+          "kind": "write",
+          "value": 211
+        },
+        {
+          "address": 16387,
+          "cycle": 731547,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 731547,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 731547,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16387,
+          "cycle": 731547,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 764799,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 764799,
+          "kind": "write",
+          "value": 186
+        },
+        {
+          "address": 16387,
+          "cycle": 764799,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 798051,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 798051,
+          "kind": "write",
+          "value": 186
+        },
+        {
+          "address": 16387,
+          "cycle": 798051,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 831303,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 831303,
+          "kind": "write",
+          "value": 186
+        },
+        {
+          "address": 16387,
+          "cycle": 831303,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 864555,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 864555,
+          "kind": "write",
+          "value": 166
+        },
+        {
+          "address": 16387,
+          "cycle": 864555,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 897807,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 897807,
+          "kind": "write",
+          "value": 166
+        },
+        {
+          "address": 16387,
+          "cycle": 897807,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 931059,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 931059,
+          "kind": "write",
+          "value": 166
+        },
+        {
+          "address": 16387,
+          "cycle": 931059,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 964312,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 964312,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16387,
+          "cycle": 964312,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 997564,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 997564,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16387,
+          "cycle": 997564,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 1030816,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 1030816,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16387,
+          "cycle": 1030816,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 1064068,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 1064068,
+          "kind": "write",
+          "value": 186
+        },
+        {
+          "address": 16387,
+          "cycle": 1064068,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 1097320,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 1097320,
+          "kind": "write",
+          "value": 186
+        },
+        {
+          "address": 16387,
+          "cycle": 1097320,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 1130572,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 1130572,
+          "kind": "write",
+          "value": 186
+        },
+        {
+          "address": 16387,
+          "cycle": 1130572,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 1163824,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 1163824,
+          "kind": "write",
+          "value": 166
+        },
+        {
+          "address": 16387,
+          "cycle": 1163824,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 1197077,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 1197077,
+          "kind": "write",
+          "value": 166
+        },
+        {
+          "address": 16387,
+          "cycle": 1197077,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 1230329,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 1230329,
+          "kind": "write",
+          "value": 166
+        },
+        {
+          "address": 16387,
+          "cycle": 1230329,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 1263581,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 1263581,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16387,
+          "cycle": 1263581,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 1296833,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 1296833,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16387,
+          "cycle": 1296833,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 1330085,
+          "kind": "write",
+          "value": 191
+        },
+        {
+          "address": 16385,
+          "cycle": 1330085,
+          "kind": "write",
+          "value": 161
+        },
+        {
+          "address": 16386,
+          "cycle": 1330085,
+          "kind": "write",
+          "value": 140
+        },
+        {
+          "address": 16387,
+          "cycle": 1330085,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16392,
+          "cycle": 1330085,
+          "kind": "write",
+          "value": 255
+        },
+        {
+          "address": 16394,
+          "cycle": 1330085,
+          "kind": "write",
+          "value": 140
+        },
+        {
+          "address": 16395,
+          "cycle": 1330085,
+          "kind": "write",
+          "value": 9
+        },
+        {
+          "address": 16400,
+          "cycle": 1330085,
+          "kind": "write",
+          "value": 67
+        },
+        {
+          "address": 16401,
+          "cycle": 1330085,
+          "kind": "write",
+          "value": 64
+        },
+        {
+          "address": 16402,
+          "cycle": 1330085,
+          "kind": "write",
+          "value": 1
+        },
+        {
+          "address": 16403,
+          "cycle": 1330085,
+          "kind": "write",
+          "value": 2
+        },
+        {
+          "address": 16405,
+          "cycle": 1330085,
+          "kind": "write",
+          "value": 15
+        },
+        {
+          "address": 16405,
+          "cycle": 1330085,
+          "kind": "write",
+          "value": 31
+        },
+        {
+          "address": 16386,
+          "cycle": 1330085,
+          "kind": "write",
+          "value": 141
+        },
+        {
+          "address": 16387,
+          "cycle": 1330085,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 1330085,
+          "kind": "write",
+          "value": 140
+        },
+        {
+          "address": 16387,
+          "cycle": 1330085,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 1330085,
+          "kind": "write",
+          "value": 136
+        },
+        {
+          "address": 16387,
+          "cycle": 1330085,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16394,
+          "cycle": 1330085,
+          "kind": "write",
+          "value": 141
+        },
+        {
+          "address": 16395,
+          "cycle": 1330085,
+          "kind": "write",
+          "value": 9
+        },
+        {
+          "address": 16384,
+          "cycle": 1330085,
+          "kind": "write",
+          "value": 191
+        },
+        {
+          "address": 16386,
+          "cycle": 1330085,
+          "kind": "write",
+          "value": 140
+        },
+        {
+          "address": 16387,
+          "cycle": 1330085,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 1363337,
+          "kind": "write",
+          "value": 141
+        },
+        {
+          "address": 16387,
+          "cycle": 1363337,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 1363337,
+          "kind": "write",
+          "value": 140
+        },
+        {
+          "address": 16387,
+          "cycle": 1363337,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 1363337,
+          "kind": "write",
+          "value": 136
+        },
+        {
+          "address": 16387,
+          "cycle": 1363337,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16394,
+          "cycle": 1363337,
+          "kind": "write",
+          "value": 142
+        },
+        {
+          "address": 16395,
+          "cycle": 1363337,
+          "kind": "write",
+          "value": 9
+        },
+        {
+          "address": 16384,
+          "cycle": 1363337,
+          "kind": "write",
+          "value": 127
+        },
+        {
+          "address": 16386,
+          "cycle": 1363337,
+          "kind": "write",
+          "value": 58
+        },
+        {
+          "address": 16387,
+          "cycle": 1363337,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 1396589,
+          "kind": "write",
+          "value": 59
+        },
+        {
+          "address": 16387,
+          "cycle": 1396589,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 1396589,
+          "kind": "write",
+          "value": 58
+        },
+        {
+          "address": 16387,
+          "cycle": 1396589,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 1396589,
+          "kind": "write",
+          "value": 54
+        },
+        {
+          "address": 16387,
+          "cycle": 1396589,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16394,
+          "cycle": 1396589,
+          "kind": "write",
+          "value": 143
+        },
+        {
+          "address": 16395,
+          "cycle": 1396589,
+          "kind": "write",
+          "value": 9
+        },
+        {
+          "address": 16384,
+          "cycle": 1396589,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 1396589,
+          "kind": "write",
+          "value": 8
+        },
+        {
+          "address": 16387,
+          "cycle": 1396589,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1429842,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 1429842,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16387,
+          "cycle": 1429842,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1463094,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 1463094,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16387,
+          "cycle": 1463094,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1496346,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 1496346,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16387,
+          "cycle": 1496346,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1529598,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 1529598,
+          "kind": "write",
+          "value": 249
+        },
+        {
+          "address": 16387,
+          "cycle": 1529598,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 1562850,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 1562850,
+          "kind": "write",
+          "value": 249
+        },
+        {
+          "address": 16387,
+          "cycle": 1562850,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 1596102,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 1596102,
+          "kind": "write",
+          "value": 249
+        },
+        {
+          "address": 16387,
+          "cycle": 1596102,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 1629354,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 1629354,
+          "kind": "write",
+          "value": 8
+        },
+        {
+          "address": 16387,
+          "cycle": 1629354,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16392,
+          "cycle": 1662607,
+          "kind": "write",
+          "value": 0
+        },
+        {
+          "address": 16384,
+          "cycle": 1662607,
+          "kind": "write",
+          "value": 179
+        },
+        {
+          "address": 16384,
+          "cycle": 1662607,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 1662607,
+          "kind": "write",
+          "value": 8
+        },
+        {
+          "address": 16387,
+          "cycle": 1662607,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1695859,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 1695859,
+          "kind": "write",
+          "value": 8
+        },
+        {
+          "address": 16387,
+          "cycle": 1695859,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1729111,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 1729111,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16387,
+          "cycle": 1729111,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1762363,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 1762363,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16387,
+          "cycle": 1762363,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1795615,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 1795615,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16387,
+          "cycle": 1795615,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1828867,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 1828867,
+          "kind": "write",
+          "value": 249
+        },
+        {
+          "address": 16387,
+          "cycle": 1828867,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 1862119,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 1862119,
+          "kind": "write",
+          "value": 249
+        },
+        {
+          "address": 16387,
+          "cycle": 1862119,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 1895372,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 1895372,
+          "kind": "write",
+          "value": 249
+        },
+        {
+          "address": 16387,
+          "cycle": 1895372,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 1928624,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 1928624,
+          "kind": "write",
+          "value": 8
+        },
+        {
+          "address": 16387,
+          "cycle": 1928624,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1961876,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 1961876,
+          "kind": "write",
+          "value": 8
+        },
+        {
+          "address": 16387,
+          "cycle": 1961876,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 191
+        },
+        {
+          "address": 16385,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 161
+        },
+        {
+          "address": 16386,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 140
+        },
+        {
+          "address": 16387,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16388,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 95
+        },
+        {
+          "address": 16389,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 0
+        },
+        {
+          "address": 16390,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 58
+        },
+        {
+          "address": 16391,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 1
+        },
+        {
+          "address": 16392,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 255
+        },
+        {
+          "address": 16394,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 140
+        },
+        {
+          "address": 16395,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 9
+        },
+        {
+          "address": 16396,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 36
+        },
+        {
+          "address": 16398,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 133
+        },
+        {
+          "address": 16399,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 16
+        },
+        {
+          "address": 16400,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 67
+        },
+        {
+          "address": 16401,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 64
+        },
+        {
+          "address": 16402,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 1
+        },
+        {
+          "address": 16403,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 2
+        },
+        {
+          "address": 16405,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 15
+        },
+        {
+          "address": 16405,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 31
+        },
+        {
+          "address": 16386,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 141
+        },
+        {
+          "address": 16387,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 140
+        },
+        {
+          "address": 16387,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 136
+        },
+        {
+          "address": 16387,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16394,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 141
+        },
+        {
+          "address": 16395,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 9
+        },
+        {
+          "address": 16384,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 191
+        },
+        {
+          "address": 16386,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 140
+        },
+        {
+          "address": 16387,
+          "cycle": 1995128,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 2028380,
+          "kind": "write",
+          "value": 141
+        },
+        {
+          "address": 16387,
+          "cycle": 2028380,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 2028380,
+          "kind": "write",
+          "value": 140
+        },
+        {
+          "address": 16387,
+          "cycle": 2028380,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 2028380,
+          "kind": "write",
+          "value": 136
+        },
+        {
+          "address": 16387,
+          "cycle": 2028380,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16394,
+          "cycle": 2028380,
+          "kind": "write",
+          "value": 142
+        },
+        {
+          "address": 16395,
+          "cycle": 2028380,
+          "kind": "write",
+          "value": 9
+        },
+        {
+          "address": 16384,
+          "cycle": 2028380,
+          "kind": "write",
+          "value": 127
+        },
+        {
+          "address": 16386,
+          "cycle": 2028380,
+          "kind": "write",
+          "value": 58
+        },
+        {
+          "address": 16387,
+          "cycle": 2028380,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 2061632,
+          "kind": "write",
+          "value": 59
+        },
+        {
+          "address": 16387,
+          "cycle": 2061632,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 2061632,
+          "kind": "write",
+          "value": 58
+        },
+        {
+          "address": 16387,
+          "cycle": 2061632,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16386,
+          "cycle": 2061632,
+          "kind": "write",
+          "value": 54
+        },
+        {
+          "address": 16387,
+          "cycle": 2061632,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16394,
+          "cycle": 2061632,
+          "kind": "write",
+          "value": 143
+        },
+        {
+          "address": 16395,
+          "cycle": 2061632,
+          "kind": "write",
+          "value": 9
+        },
+        {
+          "address": 16384,
+          "cycle": 2061632,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 2061632,
+          "kind": "write",
+          "value": 8
+        },
+        {
+          "address": 16387,
+          "cycle": 2061632,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 2094884,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 2094884,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16387,
+          "cycle": 2094884,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 2128137,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 2128137,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16387,
+          "cycle": 2128137,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 2161389,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 2161389,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16387,
+          "cycle": 2161389,
+          "kind": "write",
+          "value": 25
+        },
+        {
+          "address": 16384,
+          "cycle": 2194641,
+          "kind": "write",
+          "value": 184
+        },
+        {
+          "address": 16386,
+          "cycle": 2194641,
+          "kind": "write",
+          "value": 249
+        },
+        {
+          "address": 16387,
+          "cycle": 2194641,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 2227893,
+          "kind": "write",
+          "value": 120
+        },
+        {
+          "address": 16386,
+          "cycle": 2227893,
+          "kind": "write",
+          "value": 249
+        },
+        {
+          "address": 16387,
+          "cycle": 2227893,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 2261145,
+          "kind": "write",
+          "value": 176
+        },
+        {
+          "address": 16386,
+          "cycle": 2261145,
+          "kind": "write",
+          "value": 249
+        },
+        {
+          "address": 16387,
+          "cycle": 2261145,
+          "kind": "write",
+          "value": 24
+        },
+        {
+          "address": 16384,
+          "cycle": 2294397,
+          "kind": "write",
+          "value": 112
+        },
+        {
+          "address": 16386,
+          "cycle": 2294397,
+          "kind": "write",
+          "value": 8
+        },
+        {
+          "address": 16387,
+          "cycle": 2294397,
+          "kind": "write",
+          "value": 25
+        }
+      ],
+      "region": "pal",
+      "source_project_path": "verification/m2-c5/fixtures/c5_composition_pal.json",
+      "source_project_sha256": "6421d32509afbf6d8d18825ea281dc0601783585cce0a6d98858cfa70e3bea40"
+    }
+  ],
+  "description": "Compiled register-operation input for the independent rsemu M2 Criterion 5 representative-composition reference. Produced by the production ChipComposer compiler from the checked-in C5 source composition fixtures; this file is a reference input, not expected output.",
+  "fixture_id": "c5_reference_input_v1",
+  "provenance": {
+    "compiled_timeline_provenance": "production compiler output; deterministically re-verified by the C5 root comparator against the source project fixtures",
+    "generated_by": "ChipComposer production nes_engine::compile_song (COMPILER_VERSION 2) with provisional builtin EffectExecutionRegistry, injected test-driver v1 profile, and checked-in DMC assets under verification/m2-c5/assets/",
+    "reference_tool_input_rule": "The independent rsemu reference tool consumes this file without ChipComposer code; its expected output is generated only by the pinned rsemu model."
+  },
+  "reference_config": {
+    "checkpoint_min_cycle": 4,
+    "checkpoint_stride_cycles": 8192,
+    "host_audio": {
+      "include_looped": false,
+      "include_unlooped": true,
+      "looped_horizon": "declared_duration_cycles",
+      "sample_rates_hz": [
+        44100,
+        48000
+      ]
+    },
+    "include_final_checkpoint": true,
+    "include_operation_cycle_checkpoints": true,
+    "per_frame_mixer": {
+      "include_looped": true,
+      "include_unlooped": true,
+      "looped_horizon": "declared_duration_cycles",
+      "modes": [
+        "trace",
+        "band_limited_box4"
+      ],
+      "sample_rate_hz": 44100
+    }
+  },
+  "schema": "chipcomposer.m2-c5-reference-input.v1",
+  "schema_version": 1
+}

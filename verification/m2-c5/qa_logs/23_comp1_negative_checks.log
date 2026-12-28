@@ -1,0 +1,40 @@
+=== negative: combined expected trailing newline removed ===
+    Finished `release` profile [optimized] target(s) in 0.06s
+     Running `verification/m2-c5/target/release/m2-c5 check-comp1 verification/m2-c5/fixtures/c5_reference_input_v1_comp1.json /tmp/opencode/comp1_mut_trailing.json`
+error: output mismatch: expected sha256 fc37952e8677a8bc54e4a7db1ee04c8c7cfa677f208395415f358a0c9a0cb764, generated sha256 9ef5397e1abe26061750bc2d858e3522e3a0887f39c01bf07668166afbe285fa
+EXIT=1
+=== negative: combined expected byte mutated offset 1000 ===
+    Finished `release` profile [optimized] target(s) in 0.01s
+     Running `verification/m2-c5/target/release/m2-c5 check-comp1 verification/m2-c5/fixtures/c5_reference_input_v1_comp1.json /tmp/opencode/comp1_mut_byte.json`
+error: output mismatch: expected sha256 f21ad3be6ca46f8ebbaf92119c9169491cc2c657ab0eba1334ceb7b7beeaac01, generated sha256 9ef5397e1abe26061750bc2d858e3522e3a0887f39c01bf07668166afbe285fa
+EXIT=1
+=== negative: combined input v1 mutation: order ===
+    Finished `release` profile [optimized] target(s) in 0.01s
+     Running `verification/m2-c5/target/release/m2-c5 check-comp1 /tmp/opencode/comp1_mut_order.json verification/m2-c5/expected/c5_reference_v1_comp1.output.json`
+error: v1 case `v1_ntsc`: operations are not in original nondecreasing cycle order (op 1 cycle 0 after 200000)
+EXIT=1
+=== negative: combined input v1 mutation: value ===
+    Finished `release` profile [optimized] target(s) in 0.01s
+     Running `verification/m2-c5/target/release/m2-c5 check-comp1 /tmp/opencode/comp1_mut_value.json verification/m2-c5/expected/c5_reference_v1_comp1.output.json`
+error: output mismatch: expected sha256 9ef5397e1abe26061750bc2d858e3522e3a0887f39c01bf07668166afbe285fa, generated sha256 995308f633c9398c4a3b4816b3cfa270bec7d9852666b134dd0630d3c94e310b
+EXIT=1
+=== negative: combined input v1 mutation: read_openbus ===
+    Finished `release` profile [optimized] target(s) in 0.01s
+     Running `verification/m2-c5/target/release/m2-c5 check-comp1 /tmp/opencode/comp1_mut_read_openbus.json verification/m2-c5/expected/c5_reference_v1_comp1.output.json`
+error: output mismatch: expected sha256 9ef5397e1abe26061750bc2d858e3522e3a0887f39c01bf07668166afbe285fa, generated sha256 b765f9eca9caa79b79919fa16cf3986c06de6805a55d0a2bb985ed80dfa082f8
+EXIT=1
+=== negative: combined input v1 mutation: read_cycle ===
+    Finished `release` profile [optimized] target(s) in 0.01s
+     Running `verification/m2-c5/target/release/m2-c5 check-comp1 /tmp/opencode/comp1_mut_read_cycle.json verification/m2-c5/expected/c5_reference_v1_comp1.output.json`
+error: output mismatch: expected sha256 9ef5397e1abe26061750bc2d858e3522e3a0887f39c01bf07668166afbe285fa, generated sha256 b765f9eca9caa79b79919fa16cf3986c06de6805a55d0a2bb985ed80dfa082f8
+EXIT=1
+=== negative: combined input v1 read open_bus 0x20 -> 0x00 ===
+    Finished `release` profile [optimized] target(s) in 0.01s
+     Running `verification/m2-c5/target/release/m2-c5 check-comp1 /tmp/opencode/comp1_mut_read_openbus2.json verification/m2-c5/expected/c5_reference_v1_comp1.output.json`
+error: output mismatch: expected sha256 9ef5397e1abe26061750bc2d858e3522e3a0887f39c01bf07668166afbe285fa, generated sha256 20603b0c57565bba23a2e171e5e5fa642fa5cd0321f93fdbd2e7220ac41de6a2
+EXIT=1
+=== negative: combined input v1 read cycle 2500000 -> 2499999 ===
+    Finished `release` profile [optimized] target(s) in 0.01s
+     Running `verification/m2-c5/target/release/m2-c5 check-comp1 /tmp/opencode/comp1_mut_read_cycle2.json verification/m2-c5/expected/c5_reference_v1_comp1.output.json`
+error: output mismatch: expected sha256 9ef5397e1abe26061750bc2d858e3522e3a0887f39c01bf07668166afbe285fa, generated sha256 06a27151176a8d8f1de8f978efaaa482eb898591c3885e8ce901433bda7118e7
+EXIT=1

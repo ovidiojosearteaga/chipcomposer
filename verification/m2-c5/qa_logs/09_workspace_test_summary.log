@@ -1,0 +1,17 @@
+=== workspace test summary counts (clean repo) ===
+passed=413 failed=0 ignored=6
+exit line: EXIT=0
+ignored tests:
+test host_dependent_lifecycle_recovery_and_invalid_config ... ignored, host-dependent lifecycle/recovery and invalid-config test without callback-probe; run explicitly: cargo test --release -p nes-audio-output --test hardware -- --ignored --exact host_dependent_lifecycle_recovery_and_invalid_config --nocapture
+test uninstrumented_hardware_workload_baseline ... ignored, host-dependent uninstrumented hardware workload baseline; run explicitly: cargo test --release -p nes-audio-output --test hardware -- --ignored --exact uninstrumented_hardware_workload_baseline --nocapture
+test regenerate_golden_fixture ... ignored, run explicitly to regenerate the checked-in golden fixture
+test regenerate_c5_reference_input_fixture ... ignored
+test regenerate_expected_fields_for_composition_fixture ... ignored, run explicitly to regenerate only causally affected expected fields in the checked-in fixture
+test regenerate_expected_fields_for_composition_fixture ... ignored, run explicitly to regenerate only causally affected expected fields in the checked-in fixture
+=== final git status/diff before QA report ===
+?? crates/nes-engine/tests/m2_criterion5_composition_coverage.rs
+?? crates/nes-engine/tests/m2_criterion5_reference.rs
+?? verification/m2-c5/
+=== root lock/manifest hashes ===
+fe2d557bc1337e382b60c44be71fe624805467303c61af079a2d36b987f557dc  Cargo.lock
+9451b19c2509abb7ee26d10e76a348b2203f1e1f5878205f6319f244efe76c57  Cargo.toml

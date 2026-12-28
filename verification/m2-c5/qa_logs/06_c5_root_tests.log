@@ -1,0 +1,78 @@
+=== clean rebuid: m2_criterion5_composition_coverage ===
+   Compiling nes-hardware v0.1.0 (/home/ovidio/Projects/chipcomposer/crates/nes-hardware)
+   Compiling nes-apu v0.1.0 (/home/ovidio/Projects/chipcomposer/crates/nes-apu)
+   Compiling nes-domain v0.1.0 (/home/ovidio/Projects/chipcomposer/crates/nes-domain)
+   Compiling nes-engine v0.1.0 (/home/ovidio/Projects/chipcomposer/crates/nes-engine)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.16s
+     Running tests/m2_criterion5_composition_coverage.rs (target/debug/build/nes-engine/f7abb7baf1be0b4d/out/m2_criterion5_composition_coverage-f7abb7baf1be0b4d)
+
+running 6 tests
+test c5_macros_groove_row_midi54_and_strict_effects_compile_to_expected_writes ... ok
+test c5_pattern_reuse_dmc_playback_and_tail_operations_are_preserved ... ok
+test c5_source_and_compiled_cover_all_channels_constructs_and_outputs ... ok
+test c5_fixtures_match_pinned_provenance_and_compile_to_reference_cases ... ok
+test c5_timing_policy_exclusion_audit_has_no_frame_clock_or_d4011_timer_collisions ... ok
+test c5_loop_ranges_render_and_seek_use_only_loop_range_while_unlooped_continues ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
+EXIT=0
+=== clean rebuild: m2_criterion5_reference ===
+   Compiling nes-engine v0.1.0 (/home/ovidio/Projects/chipcomposer/crates/nes-engine)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.01s
+     Running tests/m2_criterion5_reference.rs (target/debug/build/nes-engine/5510ce0369632a89/out/m2_criterion5_reference-5510ce0369632a89)
+
+running 7 tests
+test regenerate_c5_reference_input_fixture ... ignored
+test regeneration_helper_serialization_matches_checked_in_input_bytes ... ok
+test recompiled_sources_match_input_and_digital_surfaces_exactly ... ok
+FRAME_TIMER_AUDIT case=ntsc loop=false frame_clock_events=279 collisions=0 first_collisions=[]
+FRAME_TIMER_AUDIT case=ntsc loop=true frame_clock_events=279 collisions=0 first_collisions=[]
+FRAME_TIMER_AUDIT case=pal loop=false frame_clock_events=279 collisions=0 first_collisions=[]
+FRAME_TIMER_AUDIT case=pal loop=true frame_clock_events=279 collisions=0 first_collisions=[]
+FRAME_TIMER_AUDIT_SUMMARY frame_clock_events=1116 collisions=0
+test frame_clock_timer_collision_audit_reports_unlooped_and_looped ... ok
+PER_FRAME case=ntsc loop=unlooped mode=trace rate=44100 frames=51450 max_abs_delta=403 mean_abs_delta=166.233547 rms_abs_delta=210.829107 count_over_bound=0 bound=456
+HOST_PCM case=ntsc rate=44100 production_mode=trace ref_frames=51449 compared=32766 lag=2 corr=0.853674 env_corr=0.993983 spectral_cos=0.975229 max_band_delta=0.116863 rms_err=0.393322 peak_err=0.416191 passes=true
+PER_FRAME case=ntsc loop=unlooped mode=band_limited_box4 rate=44100 frames=51450 max_abs_delta=403 mean_abs_delta=165.979728 rms_abs_delta=210.521404 count_over_bound=0 bound=456
+test artifacts_schema_hashes_and_metadata_validate ... ok
+PER_FRAME case=ntsc loop=looped mode=trace rate=44100 frames=51450 max_abs_delta=403 mean_abs_delta=153.341749 rms_abs_delta=190.069601 count_over_bound=0 bound=456
+PER_FRAME case=ntsc loop=looped mode=band_limited_box4 rate=44100 frames=51450 max_abs_delta=403 mean_abs_delta=153.183732 rms_abs_delta=189.845052 count_over_bound=0 bound=456
+HOST_PCM case=ntsc rate=44100 production_mode=band_limited_box4 ref_frames=51449 compared=32765 lag=3 corr=0.854994 env_corr=0.994084 spectral_cos=0.972036 max_band_delta=0.124181 rms_err=0.394001 peak_err=0.397504 passes=true
+PER_FRAME case=pal loop=unlooped mode=trace rate=44100 frames=61740 max_abs_delta=455 mean_abs_delta=233.889229 rms_abs_delta=253.740086 count_over_bound=0 bound=456
+PER_FRAME case=pal loop=unlooped mode=band_limited_box4 rate=44100 frames=61740 max_abs_delta=455 mean_abs_delta=233.810706 rms_abs_delta=253.405895 count_over_bound=0 bound=456
+HOST_NEG case=ntsc rate=44100 control=silence corr=0.000000 env_corr=0.000000 spectral_cos=0.000000 rms_err=1.000000 peak_err=1.000000 passes=false
+PER_FRAME case=pal loop=looped mode=trace rate=44100 frames=61740 max_abs_delta=443 mean_abs_delta=245.834678 rms_abs_delta=264.650741 count_over_bound=0 bound=456
+HOST_NEG case=ntsc rate=44100 control=time_shift_256 corr=0.094300 env_corr=0.862465 spectral_cos=0.975374 rms_err=0.387611 peak_err=0.415985 passes=false
+PER_FRAME case=pal loop=looped mode=band_limited_box4 rate=44100 frames=61740 max_abs_delta=443 mean_abs_delta=245.797052 rms_abs_delta=264.460156 count_over_bound=0 bound=456
+PER_FRAME_SUMMARY results=8 frames=452760 max_abs_delta=455 bound=456
+test per_frame_combined_mixer_within_pinned_exhaustive_bound ... ok
+HOST_NEG case=ntsc rate=44100 control=amplitude_half corr=0.853674 env_corr=0.993985 spectral_cos=0.975228 rms_err=0.696670 peak_err=0.708094 passes=false
+HOST_NEG case=ntsc rate=44100 control=cross_region_pal corr=0.136692 env_corr=0.122451 spectral_cos=0.994029 rms_err=0.396777 peak_err=0.382791 passes=false
+HOST_NEG case=ntsc rate=44100 control=reversed_render corr=0.087487 env_corr=0.093082 spectral_cos=0.803176 rms_err=0.432152 peak_err=0.529533 passes=false
+HOST_PCM case=ntsc rate=48000 production_mode=trace ref_frames=55999 compared=32765 lag=3 corr=0.853910 env_corr=0.993469 spectral_cos=0.972215 max_band_delta=0.125049 rms_err=0.393930 peak_err=0.430543 passes=true
+HOST_PCM case=ntsc rate=48000 production_mode=band_limited_box4 ref_frames=55999 compared=32765 lag=3 corr=0.857352 env_corr=0.993328 spectral_cos=0.971715 max_band_delta=0.127875 rms_err=0.395776 peak_err=0.406305 passes=true
+HOST_NEG case=ntsc rate=48000 control=silence corr=0.000000 env_corr=0.000000 spectral_cos=0.000000 rms_err=1.000000 peak_err=1.000000 passes=false
+HOST_NEG case=ntsc rate=48000 control=time_shift_256 corr=0.157616 env_corr=0.830610 spectral_cos=0.973213 rms_err=0.388317 peak_err=0.430426 passes=false
+HOST_NEG case=ntsc rate=48000 control=amplitude_half corr=0.853911 env_corr=0.993470 spectral_cos=0.972214 rms_err=0.696974 peak_err=0.715270 passes=false
+HOST_NEG case=ntsc rate=48000 control=cross_region_pal corr=0.150945 env_corr=0.079184 spectral_cos=0.990073 rms_err=0.396403 peak_err=0.401796 passes=false
+HOST_NEG case=ntsc rate=48000 control=reversed_render corr=0.083576 env_corr=0.076783 spectral_cos=0.764644 rms_err=0.450917 peak_err=0.532346 passes=false
+HOST_PCM case=pal rate=44100 production_mode=trace ref_frames=61739 compared=32765 lag=3 corr=0.863121 env_corr=0.994120 spectral_cos=0.977204 max_band_delta=0.128550 rms_err=0.393344 peak_err=0.417469 passes=true
+HOST_PCM case=pal rate=44100 production_mode=band_limited_box4 ref_frames=61739 compared=32765 lag=3 corr=0.866031 env_corr=0.994348 spectral_cos=0.976758 max_band_delta=0.130196 rms_err=0.394150 peak_err=0.415135 passes=true
+HOST_NEG case=pal rate=44100 control=silence corr=0.000000 env_corr=0.000000 spectral_cos=0.000000 rms_err=1.000000 peak_err=1.000000 passes=false
+HOST_NEG case=pal rate=44100 control=time_shift_256 corr=0.162769 env_corr=0.844805 spectral_cos=0.978949 rms_err=0.386045 peak_err=0.418318 passes=false
+HOST_NEG case=pal rate=44100 control=amplitude_half corr=0.863115 env_corr=0.994116 spectral_cos=0.977205 rms_err=0.696673 peak_err=0.708731 passes=false
+HOST_NEG case=pal rate=44100 control=cross_region_ntsc corr=0.134086 env_corr=0.132244 spectral_cos=0.940638 rms_err=0.389791 peak_err=0.448985 passes=false
+HOST_NEG case=pal rate=44100 control=reversed_render corr=0.017075 env_corr=0.073178 spectral_cos=0.804979 rms_err=0.448246 peak_err=0.478459 passes=false
+HOST_PCM case=pal rate=48000 production_mode=trace ref_frames=67199 compared=32765 lag=3 corr=0.866967 env_corr=0.993922 spectral_cos=0.976479 max_band_delta=0.130098 rms_err=0.392828 peak_err=0.401751 passes=true
+HOST_PCM case=pal rate=48000 production_mode=band_limited_box4 ref_frames=67199 compared=32765 lag=3 corr=0.868383 env_corr=0.993764 spectral_cos=0.975372 max_band_delta=0.133133 rms_err=0.395544 peak_err=0.414543 passes=true
+HOST_NEG case=pal rate=48000 control=silence corr=0.000000 env_corr=0.000000 spectral_cos=0.000000 rms_err=1.000000 peak_err=1.000000 passes=false
+HOST_NEG case=pal rate=48000 control=time_shift_256 corr=0.151673 env_corr=0.845891 spectral_cos=0.980520 rms_err=0.389752 peak_err=0.401717 passes=false
+HOST_NEG case=pal rate=48000 control=amplitude_half corr=0.866960 env_corr=0.993919 spectral_cos=0.976482 rms_err=0.696416 peak_err=0.700875 passes=false
+HOST_NEG case=pal rate=48000 control=cross_region_ntsc corr=0.145285 env_corr=0.099829 spectral_cos=0.949742 rms_err=0.390323 peak_err=0.430497 passes=false
+HOST_NEG case=pal rate=48000 control=reversed_render corr=0.013360 env_corr=-0.001748 spectral_cos=0.817672 rms_err=0.462897 peak_err=0.472451 passes=false
+test independent_host_audio_metrics_pass_and_negative_controls_fail ... ok
+
+test result: ok. 6 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 6.35s
+
+EXIT=0

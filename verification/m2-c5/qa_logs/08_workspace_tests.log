@@ -1,0 +1,745 @@
+   Compiling nes-apu v0.1.0 (/home/ovidio/Projects/chipcomposer/crates/nes-apu)
+   Compiling nes-domain v0.1.0 (/home/ovidio/Projects/chipcomposer/crates/nes-domain)
+   Compiling nes-hardware v0.1.0 (/home/ovidio/Projects/chipcomposer/crates/nes-hardware)
+   Compiling nes-engine v0.1.0 (/home/ovidio/Projects/chipcomposer/crates/nes-engine)
+   Compiling chipcomposer-gui v0.1.0 (/home/ovidio/Projects/chipcomposer/crates/chipcomposer-gui)
+   Compiling nes-audio-output v0.1.0 (/home/ovidio/Projects/chipcomposer/crates/nes-audio-output)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 24.45s
+     Running unittests src/lib.rs (target/debug/build/chipcomposer-gui/43b7addcb2ddb64b/out/chipcomposer_gui-43b7addcb2ddb64b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/build/chipcomposer-gui/a86ccb91586b982f/out/chipcomposer_gui-a86ccb91586b982f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/editor_flow.rs (target/debug/build/chipcomposer-gui/bd51301fc0e237bd/out/editor_flow-bd51301fc0e237bd)
+
+running 10 tests
+test editor_rejects_domain_errors_without_changing_state ... ok
+test edits_instrument_volume_effect_and_reports_rejected_commands ... ok
+test unresolved_driver_warning_appears_in_command_result_diagnostics ... ok
+test physical_key_note_entry_and_logical_shortcuts_are_distinct ... ok
+test keyboard_navigation_escape_and_order_stepping ... ok
+test keyboard_edits_note_and_undo_redo_through_domain_commands ... ok
+test strict_target_driver_unavailable_preserves_active_session ... ok
+test save_reopen_round_trip_preserves_project_and_assets ... ok
+test failed_save_preserves_active_session_and_assets ... ok
+test failed_open_and_session_initialization_preserve_active_state_and_assets ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/gui_kittest.rs (target/debug/build/chipcomposer-gui/078f43bcd989399d/out/gui_kittest-078f43bcd989399d)
+
+running 7 tests
+test tracker_panel_controls_and_cells_have_accessible_names ... ok
+test tracker_virtualizes_large_fixture_rows ... ok
+test ui_failure_injection_preserves_active_state_and_assets ... ok
+test focus_routing_between_text_field_and_tracker_is_unambiguous ... ok
+test accessible_tracker_diagnostics_and_keyboard_workflow ... ok
+test high_contrast_and_large_text_settings_apply ... ok
+test ui_arrangement_inspector_commands_and_layout_controls ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.72s
+
+     Running tests/new_project.rs (target/debug/build/chipcomposer-gui/bb23ca1635481b41/out/new_project-bb23ca1635481b41)
+
+running 6 tests
+test new_project_creates_valid_empty_project_with_all_channel_patterns ... ok
+test undo_and_redo_immediately_after_creating_new_project ... ok
+test new_project_opens_in_piano_roll_and_first_note_can_be_inserted_and_edited ... ok
+test new_project_saves_as_native_package_and_reopens_with_note_preserved ... ok
+test new_project_button_shows_project_in_piano_roll_and_supports_undo_redo ... ok
+test dirty_project_requires_confirmation_before_new_project_replaces_it ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.67s
+
+     Running tests/piano_roll.rs (target/debug/build/chipcomposer-gui/4159e9de190a6e5c/out/piano_roll-4159e9de190a6e5c)
+
+running 6 tests
+test piano_roll_derives_note_blocks_from_real_fixture_project ... ok
+test piano_roll_edits_use_domain_commands_with_undo_and_redo ... ok
+test piano_roll_save_and_reopen_preserves_edited_notes ... ok
+test piano_roll_panel_has_accessible_named_controls ... ok
+test piano_roll_mouse_drag_moves_and_resizes_notes ... ok
+test piano_roll_ui_inserts_selects_moves_resizes_deletes_and_switches ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.17s
+
+     Running tests/tracker_model.rs (target/debug/build/chipcomposer-gui/095e7042ee82893d/out/tracker_model-095e7042ee82893d)
+
+running 4 tests
+test channel_specific_note_tokens_parse_and_clear ... ok
+test chromatic_note_tokens_parse_and_format_canonically ... ok
+test effect_mnemonics_use_the_domain_registry ... ok
+test instrument_and_volume_tokens_parse_and_clear ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/workspace_layout.rs (target/debug/build/chipcomposer-gui/83ab508771df752d/out/workspace_layout-83ab508771df752d)
+
+running 2 tests
+test app_state_loads_default_on_missing_or_invalid_layout ... ok
+test layout_json_round_trip_save_restore_and_reset ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/build/nes-apu/cecc1bd1317e3ec8/out/nes_apu-cecc1bd1317e3ec8)
+
+running 28 tests
+test dmc::tests::address_and_length_encoding_match_documentation ... ok
+test dmc::tests::direct_load_is_seven_bit_and_delta_is_conditional ... ok
+test dmc::tests::disable_preserves_buffered_byte_when_shifter_is_idle ... ok
+test dmc::tests::fetching_irq_while_irq_enable_stays_set_is_preserved ... ok
+test dmc::tests::disable_preserves_output_level_shift_register_and_buffer ... ok
+test dmc::tests::looping_sample_reloads_address_and_length_without_irq ... ok
+test dmc::tests::empty_buffer_holds_output_level_for_eight_timer_clocks_and_repeats ... ok
+test dmc::tests::level_126_with_delta_one_is_unchanged ... ok
+test dmc::tests::non_looping_sample_sets_irq_on_final_fetch_and_control_clears ... ok
+test dmc::tests::output_unit_consumes_all_eight_bits_lsb_first_from_distinct_bytes ... ok
+test dmc::tests::reader_wraps_from_ffff_to_8000_once_per_fetched_byte ... ok
+test dmc::tests::reenable_restarts_only_when_bytes_remaining_is_zero ... ok
+test frame_counter::tests::four_step_irq_events_raise_flag_with_inhibit_and_clear_on_inhibited_wrap ... ok
+test frame_counter::tests::irq_inhibit_clears_pending_irq_and_five_step_has_no_irq_events ... ok
+test frame_counter::tests::pending_write_applies_after_delay_and_resets_sequence ... ok
+test frame_counter::tests::read_clear_arms_next_get_cycle_and_set_wins_same_cycle ... ok
+test frame_counter::tests::sequence_offsets_and_wrap_are_deterministic ... ok
+test mixer::tests::fixed_point_output_tracks_documented_formula ... ok
+test mixer::tests::maximum_levels_do_not_overflow_or_clip_pathologically ... ok
+test mixer::tests::mixer_version_is_stable ... ok
+test mixer::tests::output_is_monotonic_in_pulse_and_tnd_inputs ... ok
+test mixer::tests::silence_is_exactly_zero ... ok
+test noise::tests::mode_change_does_not_reset_the_lfsr ... ok
+test noise::tests::noise_period_write_sets_region_specific_timer ... ok
+test noise::tests::output_requires_nonzero_length_and_lfsr_bit_zero_clear ... ok
+test noise::tests::short_lfsr_sequence_returns_after_93_shifts_from_reset_state ... ok
+test noise::tests::normal_lfsr_sequence_returns_after_32767_shifts ... ok
+test noise::tests::short_lfsr_sequence_can_be_31_shifts_from_a_normal_sequence_state ... ok
+
+test result: ok. 28 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/dmc_mixer_pcm.rs (target/debug/build/nes-apu/8b7bd263b25188ef/out/dmc_mixer_pcm-8b7bd263b25188ef)
+
+running 16 tests
+test batched_and_fine_grained_advances_report_identical_fetch_events ... ok
+test dmc_direct_load_and_length_status_are_visible ... ok
+test dmc_disable_preserves_active_shifter_and_buffered_byte ... ok
+test dmc_custom_memory_and_fetch_observer_report_cycle_and_address ... ok
+test dmc_irq_is_reported_without_read_clear_and_clears_by_writes ... ok
+test dmc_irq_is_not_set_when_looping_or_irq_disabled ... ok
+test dmc_disable_preserves_buffered_byte_when_shifter_is_idle ... ok
+test dmc_reenable_restarts_only_when_bytes_remaining_is_zero ... ok
+test dmc_level_126_ignores_delta_one_and_feeds_mixer ... ok
+test dmc_region_rates_and_byte_timing_cover_ntsc_and_pal ... ok
+test mixer_output_is_deterministic_with_held_reset_dac_baseline ... ok
+test pulse_and_dmc_contribute_to_canonical_pcm ... ok
+test band_limited_mode_is_distinct_and_block_partition_invariant ... ok
+test pcm_rendering_is_block_partition_invariant ... ok
+test dmc_wrap_from_ffff_to_8000_uses_region_period_in_both_regions ... ok
+test rational_sample_phase_covers_expected_cpu_cycles ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/dmc_timer_grid.rs (target/debug/build/nes-apu/ab341c9d1250f41f/out/dmc_timer_grid-ab341c9d1250f41f)
+
+running 3 tests
+test dmc_4010_mid_count_writes_at_odd_and_even_cycles_preserve_countdown_until_next_reload ... ok
+test dmc_timer_advances_only_on_apu_grid_and_is_split_invariant ... ok
+test dmc_period_spacing_matches_even_cpu_rate_table_on_selected_grid ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/golden_trace.rs (target/debug/build/nes-apu/c8474b3e91963aba/out/golden_trace-c8474b3e91963aba)
+
+running 1 test
+test representative_trace_pcm_hash_matches_fixture ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/hardware_corrections.rs (target/debug/build/nes-apu/173467b82c524df3/out/hardware_corrections-173467b82c524df3)
+
+running 11 tests
+test mode_one_immediate_clocks_keep_frame_clocks_after_timers_policy ... ok
+test frame_read_clear_set_event_wins_on_same_get_cycle_in_both_regions ... ok
+test frame_inhibit_transient_flag_offsets_cover_both_regions ... ok
+test frame_read_clear_get_put_race_and_jump_cover_both_regions ... ok
+test frame_uninhibited_flag_set_offsets_cover_both_regions ... ok
+test noise_400e_mid_countdown_preserves_timer_and_next_reload_uses_new_period ... ok
+test triangle_timer_runs_while_gated_and_preserves_phase_in_both_regions ... ok
+test triangle_held_dac_survives_gating_and_resumes_its_phase_in_both_regions ... ok
+test frame_read_clear_advance_partition_and_jump_invariance_cover_both_regions ... ok
+test pulse_sweep_skips_update_when_low_timer_or_overflow_muted ... ok
+test triangle_reset_is_phase_zero_and_held_dac_15_in_both_regions ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/m2_mesen_pulse_reference.rs (target/debug/build/nes-apu/043904c3379d891f/out/m2_mesen_pulse_reference-043904c3379d891f)
+
+running 1 test
+test m2_mesen_pulse_reference_differential ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/m2_mesence_probe_reference.rs (target/debug/build/nes-apu/6b39cc42398675d2/out/m2_mesence_probe_reference-6b39cc42398675d2)
+
+running 2 tests
+test checked_in_mesence_probe_artifacts_match_pinned_hashes_and_schema ... ok
+test m2_mesence_probe_reference_differential ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/m2_rsemu_base_apu_reference.rs (target/debug/build/nes-apu/d92ae68cf173f81b/out/m2_rsemu_base_apu_reference-d92ae68cf173f81b)
+
+running 4 tests
+test artifacts_validate_schema_order_counts_and_hashes ... ok
+test shared_algorithm_pcm_matches_chipcomposer_exactly ... ok
+test mixer_quantitative_bounds_hold_exhaustively_with_production_formula ... ok
+test digital_reference_surfaces_match_chipcomposer_exactly ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.70s
+
+     Running tests/m2_rsemu_dmc_reference.rs (target/debug/build/nes-apu/4fea8e92ce4fe3df/out/m2_rsemu_dmc_reference-4fea8e92ce4fe3df)
+
+running 2 tests
+test checked_in_rsemu_dmc_artifacts_match_pinned_hashes_and_schema ... ok
+test chipcomposer_dmc_output_status_and_request_trace_matches_rsemu_reference ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/noise_frame_counter_trace.rs (target/debug/build/nes-apu/0ef1440712321eae/out/noise_frame_counter_trace-0ef1440712321eae)
+
+running 9 tests
+test frame_counter_event_positions_and_irq_clear ... ok
+test frame_write_delay_tracks_apu_phase ... ok
+test noise_length_halt_enable_and_status_bit ... ok
+test irq_inhibit_keeps_transient_flag_and_clears_at_wrap ... ok
+test noise_short_mode_sequence_length_depends_on_lfsr_state ... ok
+test mode_one_applies_immediate_quarter_and_half_clocks_without_irq ... ok
+test noise_lfsr_normal_sequence_and_output_gate_trace_exactly ... ok
+test pal_frame_counter_uses_pal_offsets ... ok
+test noise_period_table_selects_region_values ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/pulse_triangle_reference.rs (target/debug/build/nes-apu/0c8a19e7235ba113/out/pulse_triangle_reference-0c8a19e7235ba113)
+
+running 1 test
+test hand_authored_pulse_triangle_reference_trace_matches ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/pulse_triangle_trace.rs (target/debug/build/nes-apu/303480ca8df07cd4/out/pulse_triangle_trace-303480ca8df07cd4)
+
+running 18 tests
+test all_four_duty_sequences_trace_exactly ... ok
+test envelope_loop_decay_and_constant_modes ... ok
+test envelope_start_consumes_the_quarter_frame ... ok
+test length_counter_half_frame_and_halt ... ok
+test length_loads_only_when_enabled_and_disable_clears_it ... ok
+test pulse_low_timer_is_writable_but_silent ... ok
+test non_monotonic_cycles_and_unsupported_registers_are_typed_errors ... ok
+test pulse_one_and_two_negation_differ_by_one ... ok
+test non_monotonic_advance_does_not_mutate_state ... ok
+test pulse_timer_duty_and_period_are_deterministic ... ok
+test same_cycle_writes_preserve_caller_order ... ok
+test status_irq_and_dmc_bits_are_zero ... ok
+test status_read_reports_lengths_and_open_bus_bit_five ... ok
+test sweep_target_overflow_mutes_even_when_sweep_is_disabled ... ok
+test sweep_zero_shift_uses_full_period_and_negative_target_does_not_wrap ... ok
+test triangle_control_sustains_the_linear_reload_flag ... ok
+test triangle_linear_counter_gates_sequencer ... ok
+test triangle_sequence_and_held_dac ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/region_matrix.rs (target/debug/build/nes-apu/99ce7075fadbcaa3/out/region_matrix-99ce7075fadbcaa3)
+
+running 8 tests
+test frame_event_boundaries_update_half_frame_channels_in_both_regions ... ok
+test frame_irq_offsets_and_get_put_read_races_cover_both_regions ... ok
+test mixer_current_sample_matches_channel_outputs_in_both_regions ... ok
+test noise_period_selection_covers_both_regions ... ok
+test mode_one_delayed_write_immediate_clocks_and_no_irq_cover_both_regions ... ok
+test pulse_and_triangle_digital_traces_cover_both_regions ... ok
+test short_noise_31_and_93_sequences_cover_both_regions ... ok
+test pal_rational_sample_phase_covers_expected_cpu_cycles ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running unittests src/lib.rs (target/debug/build/nes-audio-output/0dd89cbb88095c6e/out/nes_audio_output-0dd89cbb88095c6e)
+
+running 35 tests
+test choose_config_tests::adapter_supported_formats_are_exact ... ok
+test choose_config_tests::requested_rate_fails_when_no_range_contains_rate ... ok
+test choose_config_tests::requested_rate_fails_when_only_unsupported_format_covers_rate ... ok
+test choose_config_tests::requested_rate_preserves_order_among_supported_ranges ... ok
+test choose_config_tests::requested_rate_skips_adapter_unsupported_formats ... ok
+test controller::c4_tests::cancelled_replacement_zero_alloc_and_dealloc ... ok
+test controller::c4_tests::recovery_detach_reclaims_preserves_pending_cancellation_and_install_swaps_fields ... ok
+test controller::c4_tests::callback_event_ring_saturation_is_bounded_alloc_free_and_reports_overflow ... ok
+test controller::c4_tests::replacement_queue_saturation_callback_zero_alloc_and_dealloc ... ok
+test controller::c4_tests::cancelled_generation_watermark_blocks_older_cancelled_replacements_until_newer_installs ... ok
+test controller::c4_tests::poisoned_control_plane_fails_closed_explicitly ... ok
+test controller::m3_tests::replacement_queue_saturation_reports_full_and_recovers ... ok
+test controller::tests::cancelled_replacement_is_retired_without_swapping ... ok
+test controller::c4_tests::command_drain_play_pause_stop_setloop_panic_small_seek_zero_alloc_and_dealloc ... ok
+test controller::tests::control_pending_is_generation_scoped ... ok
+test controller::tests::repeated_replacements_are_bounded_and_generation_safe ... ok
+test controller::tests::replacement_swaps_context_and_returns_old_to_reclamation ... ok
+test controller::tests::retirement_overflow_defers_drop_until_control_reclaims ... ok
+test controller::m3_tests::callback_errors_xruns_and_latency_are_observable ... ok
+test format::tests::conversion_maps_canonical_signed_values ... ok
+test format::tests::converter_interleaves_and_chunks_without_allocation ... ok
+test format::tests::negotiated_format_is_stable ... ok
+test controller::c4_tests::seed_initial_commands_rejects_unsupported_replay_initial_seek ... ok
+test controller::m3_tests::command_queue_saturation_reports_full_and_recovers ... ok
+test controller::c4_tests::no_dmc_stop_reset_and_seek_zero_alloc_and_dealloc ... ok
+test controller::m3_tests::mock_and_cpal_controller_parity_for_identical_compiled_input ... ok
+test controller::c4_tests::retirement_queue_saturation_zero_alloc_and_dealloc_no_callback_drop ... ok
+test controller::m3_tests::cpal_callback_output_matches_direct_engine_for_identical_compiled_input ... ok
+test controller::c4_tests::seed_initial_commands_preapplies_play_and_recovery_seek_off_rt ... ok
+test controller::c4_tests::stalled_context_seed_is_bounded_and_start_recovery_fail_closed ... ok
+test controller::c4_tests::repeated_replacement_deferred_retirement_zero_alloc_and_dealloc ... ok
+test controller::m3_tests::recovery_api_fails_closed_for_unknown_device ... ok
+test controller::c4_tests::recovery_failure_fails_closed_without_stale_usable_rings ... ok
+test controller::m3_tests::callback_replacement_and_retirement_allocate_nothing ... ok
+test controller::c4_tests::representative_and_stress_workloads_callback_zero_alloc_and_dealloc ... ok
+
+test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.29s
+
+     Running tests/c4_seek.rs (target/debug/build/nes-audio-output/d3c850ec828073d3/out/c4_seek-d3c850ec828073d3)
+
+running 7 tests
+test small_seek_still_completes_synchronously_in_one_callback ... ok
+test replay_operation_budget_bounds_dense_timeline_and_matches_direct ... ok
+test latest_seek_resets_pending_and_stop_cancels_pending ... ok
+test pending_seek_progresses_while_paused_and_resumes_after_play ... ok
+test checkpoint_restore_during_pending_seek_is_exact ... ok
+test set_loop_and_panic_flags_apply_in_order_around_pending_seek ... ok
+test large_seek_progresses_bounded_over_multiple_callbacks_and_matches_direct_seek ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/c4_workloads.rs (target/debug/build/nes-audio-output/3d4ed11e035ac978/out/c4_workloads-3d4ed11e035ac978)
+
+running 3 tests
+test stress_fixture_matches_documented_derivation ... ok
+test strict_and_stress_workloads_exercise_all_five_channels_dmc_effects_and_loop ... ok
+test public_format_converter_with_real_timeline_zero_alloc_and_dealloc ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.68s
+
+     Running tests/hardware.rs (target/debug/build/nes-audio-output/e13eaf94301e56d1/out/hardware-e13eaf94301e56d1)
+
+running 2 tests
+test host_dependent_lifecycle_recovery_and_invalid_config ... ignored, host-dependent lifecycle/recovery and invalid-config test without callback-probe; run explicitly: cargo test --release -p nes-audio-output --test hardware -- --ignored --exact host_dependent_lifecycle_recovery_and_invalid_config --nocapture
+test uninstrumented_hardware_workload_baseline ... ignored, host-dependent uninstrumented hardware workload baseline; run explicitly: cargo test --release -p nes-audio-output --test hardware -- --ignored --exact uninstrumented_hardware_workload_baseline --nocapture
+
+test result: ok. 0 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/output.rs (target/debug/build/nes-audio-output/165445faf5cf8a12/out/output-165445faf5cf8a12)
+
+running 8 tests
+test canonical_conversion_targets_are_stable ... ok
+test converter_handles_more_frames_than_one_scratch_block ... ok
+test default_config_uses_system_defaults ... ok
+test steady_state_device_conversion_allocates_nothing ... ok
+test sample_format_names_are_stable ... ok
+test format_conversion_all_targets_channels_sizes_zero_alloc_and_dealloc ... ok
+test cpal_controller_fails_closed_for_unknown_device ... ok
+test unknown_device_name_fails_closed ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running unittests src/lib.rs (target/debug/build/nes-domain/e955ca347f025e85/out/nes_domain-e955ca347f025e85)
+
+running 36 tests
+test driver::tests::inverted_note_range_is_rejected ... ok
+test effect::tests::registry_replacement_is_deterministic ... ok
+test hardware_validation::tests::ntsc_pulse_timer_boundary_matches_conversion ... ok
+test hardware_validation::tests::dmc_region_variant_is_strict_error_and_composer_warning ... ok
+test effect::tests::unknown_effects_are_warnings_for_composer_data ... ok
+test effect::tests::builtins_validate_matching_operands_and_channels ... ok
+test effect::tests::operand_and_channel_mismatches_are_errors ... ok
+test hardware_validation::tests::pal_pulse_timer_boundary_and_low_timer_warning ... ok
+test hardware_validation::tests::triangle_timer_boundary_is_channel_specific ... ok
+test hardware_validation::tests::unreferenced_dmc_sample_is_not_target_validated ... ok
+test migration::tests::backwards_chain_is_rejected ... ok
+test migration::tests::builtin_chain_accepts_current_version_without_a_report ... ok
+test hardware_validation::tests::referenced_dmc_wrap_is_a_warning_not_an_error ... ok
+test migration::tests::failing_step_reports_source_and_destination ... ok
+test migration::tests::malformed_version_one_document_is_rejected ... ok
+test migration::tests::missing_step_is_reported_before_mutation ... ok
+test migration::tests::sequential_steps_are_applied_in_order ... ok
+test migration::tests::version_one_documents_gain_explicit_preset_metadata_default ... ok
+test package::tests::duplicate_entry_guard_rejects_repeated_names ... ok
+test package::tests::package_paths_reject_traversal_and_absolute_forms ... ok
+test preset::tests::channel_mismatch_is_a_preset_integrity_error ... ok
+test preset::tests::pulse_preset_import_allocates_a_new_instrument_id ... ok
+test preset::tests::unresolved_dmc_sample_requires_an_explicit_mapping ... ok
+test preset_codec::tests::preset_asset_path_traversal_is_rejected ... ok
+test timing::tests::a4_frequency_is_exact_display_value ... ok
+test package::tests::json_depth_ceiling_is_enforced ... ok
+test timing::tests::low_and_high_boundaries_are_reported ... ok
+test timing::tests::ntsc_pulse_and_triangle_a4_use_expected_timers ... ok
+test timing::tests::pal_a4_produces_lower_timers_for_the_same_note ... ok
+test preset_codec::tests::oversized_preset_sample_list_is_rejected ... ok
+test preset_codec::tests::pulse_preset_round_trips_through_a_package ... ok
+test preset_codec::tests::memory_preset_store_saves_and_loads ... ok
+test preset_codec::tests::tampered_preset_payload_is_rejected ... ok
+test timing::tests::triangle_timer_tracks_half_the_pulse_period ... ok
+test timing::tests::higher_notes_never_increase_the_timer ... ok
+test package::tests::json_string_ceiling_is_enforced ... ok
+
+test result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/golden_fixture.rs (target/debug/build/nes-domain/fb2f45665a0477ca/out/golden_fixture-fb2f45665a0477ca)
+
+running 5 tests
+test regenerate_golden_fixture ... ignored, run explicitly to regenerate the checked-in golden fixture
+test golden_fixture_matches_the_builder ... ok
+test golden_fixture_is_structurally_valid ... ok
+test golden_fixture_round_trips_through_the_store ... ok
+test golden_fixture_round_trips_byte_identically ... ok
+
+test result: ok. 4 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/migration_golden.rs (target/debug/build/nes-domain/315773259709358a/out/migration_golden-315773259709358a)
+
+running 2 tests
+test historical_v1_effect_semantics_are_documented_as_limited_not_normalized ... ok
+test historical_v1_fixture_migrates_to_canonical_v2_and_resaves_deterministically ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/preset.rs (target/debug/build/nes-domain/0eb9a9e6db7217f0/out/preset-0eb9a9e6db7217f0)
+
+running 16 tests
+test preset_package_errors_expose_a_typed_failure_kind ... ok
+test preset_validation_and_effect_fixture_remain_consistent ... ok
+test unresolved_preset_requires_and_uses_an_explicit_mapping ... ok
+test empty_extensions_omit_the_entry_and_manifest_names ... ok
+test colliding_preset_asset_paths_are_remapped ... ok
+test embedded_preset_round_trips_and_imports_with_sample_remapping ... ok
+test preset_extensions_survive_round_trip_without_changing_instrument_document ... ok
+test failed_file_preset_save_preserves_the_previous_target ... ok
+test file_preset_store_round_trips_metadata_and_assets ... ok
+test preset_import_preserves_extensions_in_the_package_only ... ok
+test file_preset_write_failure_preserves_the_previous_target ... ok
+test extension_content_changes_the_semantic_content_hash_and_resaves_deterministically ... ok
+test preset_manifest_names_require_an_extension_entry ... ok
+test preset_extension_manifest_names_must_match_the_entry ... ok
+test preset_extension_entry_without_manifest_names_is_rejected ... ok
+test tampered_extension_payload_fails_checksum_verification ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/property_roundtrip.rs (target/debug/build/nes-domain/e76becea859b4c10/out/property_roundtrip-e76becea859b4c10)
+
+running 1 test
+test generated_valid_projects_round_trip ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.35s
+
+     Running tests/public_api.rs (target/debug/build/nes-domain/a2a6458d218b4e99/out/public_api-a2a6458d218b4e99)
+
+running 4 tests
+test project_read_accessors_expose_the_canonical_graph ... ok
+test diagnostic_envelope_version_is_explicit ... ok
+test optional_session_capabilities_are_available_through_extension_traits ... ok
+test consumer_can_load_edit_save_reload_and_undo_through_public_apis ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/session.rs (target/debug/build/nes-domain/66daf13a2019a259/out/session-66daf13a2019a259)
+
+running 34 tests
+test batch_is_atomic_and_one_history_item ... ok
+test composer_commits_out_of_range_note_with_hardware_diagnostic ... ok
+test composer_commits_driver_errors_and_strict_rejects_the_switch ... ok
+test delete_order_row_rejects_a_loop_target ... ok
+test composer_initial_state_accepts_out_of_range_note ... ok
+test composer_reports_an_unregistered_driver_without_blocking ... ok
+test failed_batch_leaves_the_project_and_history_untouched ... ok
+test composer_to_strict_switch_rejects_existing_out_of_range_note ... ok
+test no_op_command_does_not_create_history ... ok
+test effect_registry_errors_reject_transactions ... ok
+test integrity_errors_are_rejected_in_composer_mode ... ok
+test note_edit_reports_changed_pattern_and_advances_revision ... ok
+test order_row_limit_is_a_driver_error ... ok
+test duplicate_song_loop_scopes_reject_transaction_without_changing_history ... ok
+test preset_import_is_atomic_and_undoable ... ok
+test set_effect_requires_the_command_column_to_match ... ok
+test history_limit_bounds_undo_and_redo ... ok
+test strict_initial_state_rejects_missing_active_region_dmc_variant ... ok
+test strict_initial_state_rejects_out_of_range_note ... ok
+test strict_allows_pulse_low_timer_warning ... ok
+test strict_session_requires_a_registered_driver ... ok
+test strict_rejects_out_of_range_pulse_note_atomically ... ok
+test strict_accepts_representable_boundary_notes ... ok
+test sample_import_allocates_a_new_id_and_delete_is_guarded ... ok
+test strict_rejects_out_of_range_triangle_note_atomically ... ok
+test triangle_volume_and_out_of_range_volume_are_rejected ... ok
+test strict_transaction_rolls_back_on_driver_error ... ok
+test pattern_create_duplicate_rename_and_guarded_delete ... ok
+test volume_edits_are_undoable ... ok
+test strict_mode_rejects_each_driver_capability_error ... ok
+test song_section_and_order_commands_are_transactional ... ok
+test undo_and_redo_restore_canonical_documents ... ok
+test applied_note_edits_are_undone_exactly ... ok
+test applied_effect_edits_are_undone_exactly ... ok
+
+test result: ok. 34 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/store.rs (target/debug/build/nes-domain/ce6459cc9f01bdf0/out/store-ce6459cc9f01bdf0)
+
+running 10 tests
+test invalid_project_is_not_saved ... ok
+test symlink_package_entries_are_rejected ... ok
+test memory_save_target_is_available_on_the_file_store_too ... ok
+test file_store_saves_atomically_and_loads_from_disk ... ok
+test memory_store_saves_and_loads_a_complete_package ... ok
+test interrupted_save_does_not_replace_the_previous_target ... ok
+test deeply_nested_json_is_rejected_on_save_and_load ... ok
+test unsupported_migration_version_is_a_typed_load_error ... ok
+test failed_load_does_not_replace_previous_assets ... ok
+test legacy_v1_package_migrates_to_current_format ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/walking_skeleton.rs (target/debug/build/nes-domain/721d55c039cdc972/out/walking_skeleton-721d55c039cdc972)
+
+running 37 tests
+test all_project_tagged_enum_variants_reject_unknown_payload_fields ... ok
+test case_colliding_sample_paths_are_rejected_before_save ... ok
+test dangling_order_reference_blocks_save ... ok
+test downmix_channel_uses_the_external_json_variant_form ... ok
+test effect_operand_none_accepts_explicit_null_but_serializes_canonically_without_value ... ok
+test duplicate_effect_columns_are_rejected ... ok
+test hardware_region_is_derived_and_not_serialized ... ok
+test order_truncation_is_a_warning_not_an_integrity_error ... ok
+test omitted_optional_v2_fields_are_accepted_and_canonicalized_as_null ... ok
+test path_traversal_is_rejected_before_packaging ... ok
+test omitted_v2_preset_metadata_is_accepted_but_canonical_output_emits_null ... ok
+test remaining_tagged_enum_payloads_reject_unknown_fields ... ok
+test tagged_enum_payloads_reject_unknown_core_fields_and_accept_known_forms ... ok
+test validation_accepts_distinct_loop_scopes ... ok
+test validation_rejects_bad_timing_and_row_order ... ok
+test project_resource_limits_are_enforced ... ok
+test validation_rejects_duplicate_ids_and_invalid_next_id ... ok
+test unknown_core_fields_are_rejected_by_deserialization ... ok
+test validation_rejects_duplicate_loop_scopes_at_the_song ... ok
+test tampered_asset_bytes_are_rejected ... ok
+test validation_rejects_duplicate_section_and_order_loop_scopes ... ok
+test validation_rejects_instrument_and_sample_ranges ... ok
+test validation_rejects_invalid_loop_targets ... ok
+test walking_skeleton_fixture_is_structurally_valid ... ok
+test wrong_pattern_channel_is_rejected ... ok
+test non_ascii_asset_paths_round_trip ... ok
+test project_round_trips_through_zip_with_five_channels ... ok
+test extensions_are_preserved_at_documented_scopes ... ok
+test atomic_save_failure_does_not_publish_a_partial_target ... ok
+test future_package_format_is_rejected ... ok
+test load_side_path_traversal_is_rejected ... ok
+test atomic_file_save_and_load_preserve_the_project ... ok
+test nested_unknown_project_fields_fail_package_load_instead_of_being_resaved ... ok
+test load_time_integrity_is_checked_before_returning_a_project ... ok
+test canonical_encoding_is_deterministic ... ok
+test load_side_absolute_backslash_and_case_collisions_are_rejected ... ok
+test zip_bomb_compression_ratio_is_rejected ... ok
+
+test result: ok. 37 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running unittests src/lib.rs (target/debug/build/nes-engine/49919a5edef35ee3/out/nes_engine-49919a5edef35ee3)
+
+running 8 tests
+test command::tests::queue_is_bounded_and_preserves_order ... ok
+test compiler::tests::macro_value_clamps_loops_and_uses_release_point ... ok
+test effect::tests::provisional_registry_is_deterministic_and_versioned ... ok
+test parity::tests::missing_target_never_claims_parity ... ok
+test effect::tests::registry_content_changes_identity_hash ... ok
+test timeline::tests::loop_operations_after_the_boundary_are_preserved ... ok
+test parity::tests::matching_and_diverging_targets_are_explicit ... ok
+test timeline::tests::builder_sorts_stably_and_hashes_deterministically ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/compiler.rs (target/debug/build/nes-engine/e346fe9318cdf78a/out/compiler-e346fe9318cdf78a)
+
+running 13 tests
+test driver_limits_are_enforced ... ok
+test custom_refresh_song_compiles_with_requested_rate ... ok
+test dmc_register_writes_and_memory_image_are_exact ... ok
+test missing_dmc_asset_is_a_typed_compile_error ... ok
+test groove_compiles_absolute_row_ordinal_timing ... ok
+test pulse_and_triangle_timer_high_writes_preserve_length_bits ... ok
+test pattern_longer_than_order_is_truncated_without_silencing_active_channel ... ok
+test compilation_identity_includes_driver_and_registry_provenance ... ok
+test macros_compile_volume_duty_arpeggio_pitch_and_release ... ok
+test strict_effects_compile_to_expected_register_writes ... ok
+test unsupported_effects_and_driver_capabilities_fail_closed ... ok
+test compiles_strict_fixture_with_dmc_reused_patterns_and_tail ... ok
+test loop_scopes_compile_correctly_and_preserve_sections_beyond_boundary ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/controller.rs (target/debug/build/nes-engine/e9dbb7e1a18ad226/out/controller-e9dbb7e1a18ad226)
+
+running 10 tests
+test cancel_after_install_is_reported_as_already_installed ... ok
+test cancellation_clears_the_pending_reservation ... ok
+test command_queue_saturation_reports_overflow_and_recovers ... ok
+test commands_are_bounded_recorded_and_reported ... ok
+test injected_events_are_drained ... ok
+test prepared_context_can_be_stepped_through_the_mock_boundary ... ok
+test replacement_reservation_is_generation_safe ... ok
+test stale_permit_is_rejected_after_newer_reservation ... ok
+test repeated_replacements_advance_generation_and_clear_reservation ... ok
+test transport_commands_update_coalesced_mock_state ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/engine.rs (target/debug/build/nes-engine/6641182372002403/out/engine-6641182372002403)
+
+running 13 tests
+test invalid_render_requests_are_typed_errors ... ok
+test panic_silence_zeroes_output_and_suspends_processing ... ok
+test checkpoint_restore_resumes_exactly ... ok
+test prepared_context_identity_and_factory_are_deterministic ... ok
+test loops_repeat_operations_while_apu_state_continues ... ok
+test pause_play_stop_and_seek_update_transport_state ... ok
+test replay_seek_reconstructs_play_through_state ... ok
+test reset_voices_recovery_seeks_to_last_position_and_matches_deterministic_reset ... ok
+test band_limited_engine_mode_is_distinct_and_block_invariant ... ok
+test offline_and_manual_stepping_are_block_partition_invariant ... ok
+test streaming_sink_matches_offline_render ... ok
+test steady_state_stepping_reports_zero_allocations ... ok
+test loop_range_ignores_operations_after_boundary_and_disabling_loop_reaches_tail ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/engine_golden.rs (target/debug/build/nes-engine/a8e09afb1c0c8950/out/engine_golden-a8e09afb1c0c8950)
+
+running 1 test
+test engine_reproduces_the_apu_representative_pcm_fixture ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/m2_criterion5_composition_coverage.rs (target/debug/build/nes-engine/aacaf9c4b343725c/out/m2_criterion5_composition_coverage-aacaf9c4b343725c)
+
+running 6 tests
+test c5_macros_groove_row_midi54_and_strict_effects_compile_to_expected_writes ... ok
+test c5_pattern_reuse_dmc_playback_and_tail_operations_are_preserved ... ok
+test c5_source_and_compiled_cover_all_channels_constructs_and_outputs ... ok
+test c5_fixtures_match_pinned_provenance_and_compile_to_reference_cases ... ok
+test c5_timing_policy_exclusion_audit_has_no_frame_clock_or_d4011_timer_collisions ... ok
+test c5_loop_ranges_render_and_seek_use_only_loop_range_while_unlooped_continues ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/m2_criterion5_reference.rs (target/debug/build/nes-engine/1f10a7ea02d26fd8/out/m2_criterion5_reference-1f10a7ea02d26fd8)
+
+running 7 tests
+test regenerate_c5_reference_input_fixture ... ignored
+test regeneration_helper_serialization_matches_checked_in_input_bytes ... ok
+test recompiled_sources_match_input_and_digital_surfaces_exactly ... ok
+test frame_clock_timer_collision_audit_reports_unlooped_and_looped ... ok
+test artifacts_schema_hashes_and_metadata_validate ... ok
+test per_frame_combined_mixer_within_pinned_exhaustive_bound ... ok
+test independent_host_audio_metrics_pass_and_negative_controls_fail ... ok
+
+test result: ok. 6 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 6.44s
+
+     Running tests/m2_representative_composition.rs (target/debug/build/nes-engine/2ea19dcfa93d59b0/out/m2_representative_composition-2ea19dcfa93d59b0)
+
+running 2 tests
+test regenerate_expected_fields_for_composition_fixture ... ignored, run explicitly to regenerate only causally affected expected fields in the checked-in fixture
+test manual_composition_fixture_renders_whole_duration_for_ntsc_and_pal ... ok
+
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.51s
+
+     Running tests/m2_representative_composition_v2.rs (target/debug/build/nes-engine/25570164178c372b/out/m2_representative_composition_v2-25570164178c372b)
+
+running 2 tests
+test regenerate_expected_fields_for_composition_fixture ... ignored, run explicitly to regenerate only causally affected expected fields in the checked-in fixture
+test manual_composition_fixture_renders_whole_duration_for_ntsc_and_pal ... ok
+
+test result: ok. 1 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.50s
+
+     Running tests/public_consumer.rs (target/debug/build/nes-engine/958913c3798d4784/out/public_consumer-958913c3798d4784)
+
+running 1 test
+test consumer_builds_validates_plays_renders_saves_and_reloads_a_song ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/semantic_gap.rs (target/debug/build/nes-engine/cf76e9e5aea61535/out/semantic_gap-cf76e9e5aea61535)
+
+running 1 test
+test semantic_gap_corpus_covers_supported_behavior_and_explicit_gaps ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running unittests src/lib.rs (target/debug/build/nes-hardware/73935b2c84297673/out/nes_hardware-73935b2c84297673)
+
+running 16 tests
+test channel::tests::channel_order_and_names_are_stable ... ok
+test channel::tests::region_names_are_stable ... ok
+test clock::tests::pulse_low_timers_are_silent_but_representable ... ok
+test clock::tests::pulse_period_and_frequency_use_16_t_plus_1 ... ok
+test clock::tests::nominal_clock_ratios_are_exact ... ok
+test dmc::tests::dmc_rate_tables_match_documented_values ... ok
+test frame::tests::frame_sequences_match_documented_event_positions ... ok
+test clock::tests::triangle_uses_32_t_plus_1_and_has_no_low_timer_mute ... ok
+test noise::tests::noise_period_tables_match_documented_values ... ok
+test tables::exhaustive_table_tests::all_four_duty_sequences_match_documented_values ... ok
+test tables::exhaustive_table_tests::length_table_matches_all_32_documented_values ... ok
+test tables::tests::duty_three_is_complement_of_duty_one ... ok
+test tables::tests::length_table_boundaries_match_documentation ... ok
+test tables::tests::triangle_sequence_is_the_documented_32_step_shape ... ok
+test clock::tests::pulse_period_strictly_increases_with_timer ... ok
+test clock::tests::triangle_frequency_never_exceeds_cpu_clock ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests chipcomposer_gui
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests nes_apu
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests nes_audio_output
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests nes_domain
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests nes_engine
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests nes_hardware
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+EXIT=0

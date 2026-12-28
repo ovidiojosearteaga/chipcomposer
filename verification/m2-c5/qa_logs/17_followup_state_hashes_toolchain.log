@@ -1,0 +1,29 @@
+=== git status --short ===
+?? crates/nes-engine/tests/m2_criterion5_composition_coverage.rs
+?? crates/nes-engine/tests/m2_criterion5_reference.rs
+?? docs/implementation/milestone-2-criterion-5-independent-qa.md
+?? verification/m2-c5/
+=== git diff --stat ===
+=== hashes ===
+4f3c20876629f1807280e09a796136a5122ed8115644e2bf1000ca5aebcbbe2d  verification/m2-c5/Cargo.lock
+95ab28cdc68cc7df42a87293a5dfcc3dfd66219664f3ffb80fb815ddec7e96ed  verification/m2-c5/fixtures/c5_reference_input_v1.json
+3860e9ab7c82d12c245c3a899d6580905d21d17f9fe2370a8d63ec2fb8df4438  verification/m2-c5/expected/c5_reference_v1.output.json
+18d17343676385d7067695822273161b0603c3fcdbc130e087d195ed0a8b2ac9  verification/m2-c5/fixtures/c5_reference_input_v1_comp1.json
+9ef5397e1abe26061750bc2d858e3522e3a0887f39c01bf07668166afbe285fa  verification/m2-c5/expected/c5_reference_v1_comp1.output.json
+e4e68c2f099d765209ef985a76a67250a2ffe06251f93778908e8323503b292b  verification/m2-c5/fixtures/c5_composition_ntsc.json
+6421d32509afbf6d8d18825ea281dc0601783585cce0a6d98858cfa70e3bea40  verification/m2-c5/fixtures/c5_composition_pal.json
+b3a8bdfcb922b1f7c24457761920f1da6a12079d719d2b740603fd9f8430914e  verification/m2-c5/assets/samples/60/source.wav
+8bc2f9347debccbc6296d74931951820dd222e4409283905bbab256206d01a5e  verification/m2-c5/assets/samples/60/ntsc.dmc
+33d2db65b1fa78e26f4e4e50465a7331dfac9f41b3b45202a71b059d5ac70538  verification/m2-c5/assets/samples/60/pal.dmc
+543e726489fde75752e8dd0a350d2a77c396d97b6cf7dd9363597c4a286735f4  crates/nes-engine/tests/fixtures/m2_representative_composition_v1/composition.json
+=== sizes ===
+verification/m2-c5/fixtures/c5_reference_input_v1.json 95380
+verification/m2-c5/expected/c5_reference_v1.output.json 7518937
+verification/m2-c5/fixtures/c5_reference_input_v1_comp1.json 127772
+verification/m2-c5/expected/c5_reference_v1_comp1.output.json 15786059
+crates/nes-engine/tests/fixtures/m2_representative_composition_v1/composition.json 49171
+=== toolchain ===
+rustc 1.101.0 (4fe83d837 2026-12-22) (Arch Linux rust 1:1.101.0-1)
+cargo 1.101.0 (6b5fa4792 2026-12-16) (Arch Linux rust 1:1.101.0-1)
+zsh:8: command not found: rustup
+rustup not installed

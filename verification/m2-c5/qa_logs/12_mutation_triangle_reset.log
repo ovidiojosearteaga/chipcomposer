@@ -1,0 +1,72 @@
+=== MUTATION 2: production triangle reset DAC TRIANGLE_SEQUENCE[0] (15) -> TRIANGLE_SEQUENCE[1] (14) ===
+command: CARGO_TARGET_DIR=/home/ovidio/Projects/chipcomposer/target cargo test -p nes-engine --locked --test m2_criterion5_reference -- --nocapture
+   Compiling nes-apu v0.1.0 (/tmp/opencode/qa_mut_repo/crates/nes-apu)
+   Compiling nes-engine v0.1.0 (/tmp/opencode/qa_mut_repo/crates/nes-engine)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.27s
+     Running tests/m2_criterion5_reference.rs (/home/ovidio/Projects/chipcomposer/target/debug/build/nes-engine/5510ce0369632a89/out/m2_criterion5_reference-5510ce0369632a89)
+
+running 7 tests
+test regenerate_c5_reference_input_fixture ... ignored
+test regeneration_helper_serialization_matches_checked_in_input_bytes ... ok
+FRAME_TIMER_AUDIT case=ntsc loop=false frame_clock_events=279 collisions=0 first_collisions=[]
+FRAME_TIMER_AUDIT case=ntsc loop=true frame_clock_events=279 collisions=0 first_collisions=[]
+FRAME_TIMER_AUDIT case=pal loop=false frame_clock_events=279 collisions=0 first_collisions=[]
+FRAME_TIMER_AUDIT case=pal loop=true frame_clock_events=279 collisions=0 first_collisions=[]
+FRAME_TIMER_AUDIT_SUMMARY frame_clock_events=1116 collisions=0
+test frame_clock_timer_collision_audit_reports_unlooped_and_looped ... ok
+
+thread 'recompiled_sources_match_input_and_digital_surfaces_exactly' (257033) panicked at crates/nes-engine/tests/m2_criterion5_reference.rs:1341:5:
+case=ntsc unlooped: exact comparison failed:
+reset_outputs.triangle: expected=15 observed=14
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test recompiled_sources_match_input_and_digital_surfaces_exactly ... FAILED
+PER_FRAME case=ntsc loop=unlooped mode=trace rate=44100 frames=51450 max_abs_delta=403 mean_abs_delta=167.064218 rms_abs_delta=211.432723 count_over_bound=0 bound=456
+HOST_PCM case=ntsc rate=44100 production_mode=trace ref_frames=51449 compared=32766 lag=2 corr=0.853686 env_corr=0.993981 spectral_cos=0.975255 max_band_delta=0.116793 rms_err=0.393332 peak_err=0.416501 passes=true
+PER_FRAME case=ntsc loop=unlooped mode=band_limited_box4 rate=44100 frames=51450 max_abs_delta=403 mean_abs_delta=166.811642 rms_abs_delta=211.125589 count_over_bound=0 bound=456
+PER_FRAME case=ntsc loop=looped mode=trace rate=44100 frames=51450 max_abs_delta=403 mean_abs_delta=154.172420 rms_abs_delta=190.738925 count_over_bound=0 bound=456
+test artifacts_schema_hashes_and_metadata_validate ... ok
+PER_FRAME case=ntsc loop=looped mode=band_limited_box4 rate=44100 frames=51450 max_abs_delta=403 mean_abs_delta=154.015646 rms_abs_delta=190.514820 count_over_bound=0 bound=456
+HOST_PCM case=ntsc rate=44100 production_mode=band_limited_box4 ref_frames=51449 compared=32765 lag=3 corr=0.855006 env_corr=0.994082 spectral_cos=0.972064 max_band_delta=0.124110 rms_err=0.394012 peak_err=0.397813 passes=true
+PER_FRAME case=pal loop=unlooped mode=trace rate=44100 frames=61740 max_abs_delta=455 mean_abs_delta=234.390914 rms_abs_delta=254.019414 count_over_bound=0 bound=456
+PER_FRAME case=pal loop=unlooped mode=band_limited_box4 rate=44100 frames=61740 max_abs_delta=455 mean_abs_delta=234.314820 rms_abs_delta=253.686129 count_over_bound=0 bound=456
+HOST_NEG case=ntsc rate=44100 control=silence corr=0.000000 env_corr=0.000000 spectral_cos=0.000000 rms_err=1.000000 peak_err=1.000000 passes=false
+PER_FRAME case=pal loop=looped mode=trace rate=44100 frames=61740 max_abs_delta=443 mean_abs_delta=246.336362 rms_abs_delta=264.918566 count_over_bound=0 bound=456
+HOST_NEG case=ntsc rate=44100 control=time_shift_256 corr=0.094303 env_corr=0.862458 spectral_cos=0.975400 rms_err=0.387623 peak_err=0.416294 passes=false
+PER_FRAME case=pal loop=looped mode=band_limited_box4 rate=44100 frames=61740 max_abs_delta=443 mean_abs_delta=246.301166 rms_abs_delta=264.728690 count_over_bound=0 bound=456
+PER_FRAME_SUMMARY results=8 frames=452760 max_abs_delta=455 bound=456
+test per_frame_combined_mixer_within_pinned_exhaustive_bound ... ok
+HOST_NEG case=ntsc rate=44100 control=amplitude_half corr=0.853686 env_corr=0.993983 spectral_cos=0.975255 rms_err=0.696675 peak_err=0.708249 passes=false
+HOST_NEG case=ntsc rate=44100 control=cross_region_pal corr=0.136682 env_corr=0.122456 spectral_cos=0.994038 rms_err=0.396788 peak_err=0.383119 passes=false
+HOST_NEG case=ntsc rate=44100 control=reversed_render corr=0.087487 env_corr=0.093082 spectral_cos=0.803176 rms_err=0.432152 peak_err=0.529533 passes=false
+HOST_PCM case=ntsc rate=48000 production_mode=trace ref_frames=55999 compared=32765 lag=3 corr=0.853928 env_corr=0.993468 spectral_cos=0.972242 max_band_delta=0.124979 rms_err=0.393944 peak_err=0.430850 passes=true
+HOST_PCM case=ntsc rate=48000 production_mode=band_limited_box4 ref_frames=55999 compared=32765 lag=3 corr=0.857370 env_corr=0.993328 spectral_cos=0.971743 max_band_delta=0.127804 rms_err=0.395790 peak_err=0.406613 passes=true
+HOST_NEG case=ntsc rate=48000 control=silence corr=0.000000 env_corr=0.000000 spectral_cos=0.000000 rms_err=1.000000 peak_err=1.000000 passes=false
+HOST_NEG case=ntsc rate=48000 control=time_shift_256 corr=0.157622 env_corr=0.830604 spectral_cos=0.973240 rms_err=0.388336 peak_err=0.430733 passes=false
+HOST_NEG case=ntsc rate=48000 control=amplitude_half corr=0.853929 env_corr=0.993470 spectral_cos=0.972242 rms_err=0.696981 peak_err=0.715424 passes=false
+HOST_NEG case=ntsc rate=48000 control=cross_region_pal corr=0.150943 env_corr=0.079198 spectral_cos=0.990088 rms_err=0.396417 peak_err=0.402119 passes=false
+HOST_NEG case=ntsc rate=48000 control=reversed_render corr=0.083576 env_corr=0.076783 spectral_cos=0.764644 rms_err=0.450917 peak_err=0.532346 passes=false
+HOST_PCM case=pal rate=44100 production_mode=trace ref_frames=61739 compared=32765 lag=3 corr=0.863121 env_corr=0.994121 spectral_cos=0.977204 max_band_delta=0.128551 rms_err=0.393344 peak_err=0.417483 passes=true
+HOST_PCM case=pal rate=44100 production_mode=band_limited_box4 ref_frames=61739 compared=32765 lag=3 corr=0.866031 env_corr=0.994348 spectral_cos=0.976757 max_band_delta=0.130197 rms_err=0.394150 peak_err=0.415163 passes=true
+HOST_NEG case=pal rate=44100 control=silence corr=0.000000 env_corr=0.000000 spectral_cos=0.000000 rms_err=1.000000 peak_err=1.000000 passes=false
+HOST_NEG case=pal rate=44100 control=time_shift_256 corr=0.162768 env_corr=0.844804 spectral_cos=0.978949 rms_err=0.386045 peak_err=0.418332 passes=false
+HOST_NEG case=pal rate=44100 control=amplitude_half corr=0.863115 env_corr=0.994116 spectral_cos=0.977205 rms_err=0.696673 peak_err=0.708738 passes=false
+HOST_NEG case=pal rate=44100 control=cross_region_ntsc corr=0.134086 env_corr=0.132245 spectral_cos=0.940637 rms_err=0.389791 peak_err=0.448998 passes=false
+HOST_NEG case=pal rate=44100 control=reversed_render corr=0.017075 env_corr=0.073178 spectral_cos=0.804979 rms_err=0.448246 peak_err=0.478459 passes=false
+HOST_PCM case=pal rate=48000 production_mode=trace ref_frames=67199 compared=32765 lag=3 corr=0.866967 env_corr=0.993922 spectral_cos=0.976479 max_band_delta=0.130098 rms_err=0.392828 peak_err=0.401763 passes=true
+HOST_PCM case=pal rate=48000 production_mode=band_limited_box4 ref_frames=67199 compared=32765 lag=3 corr=0.868383 env_corr=0.993764 spectral_cos=0.975372 max_band_delta=0.133133 rms_err=0.395544 peak_err=0.414568 passes=true
+HOST_NEG case=pal rate=48000 control=silence corr=0.000000 env_corr=0.000000 spectral_cos=0.000000 rms_err=1.000000 peak_err=1.000000 passes=false
+HOST_NEG case=pal rate=48000 control=time_shift_256 corr=0.151673 env_corr=0.845890 spectral_cos=0.980519 rms_err=0.389752 peak_err=0.401728 passes=false
+HOST_NEG case=pal rate=48000 control=amplitude_half corr=0.866960 env_corr=0.993919 spectral_cos=0.976482 rms_err=0.696416 peak_err=0.700881 passes=false
+HOST_NEG case=pal rate=48000 control=cross_region_ntsc corr=0.145283 env_corr=0.099828 spectral_cos=0.949742 rms_err=0.390323 peak_err=0.430508 passes=false
+HOST_NEG case=pal rate=48000 control=reversed_render corr=0.013360 env_corr=-0.001748 spectral_cos=0.817672 rms_err=0.462897 peak_err=0.472451 passes=false
+test independent_host_audio_metrics_pass_and_negative_controls_fail ... ok
+
+failures:
+
+failures:
+    recompiled_sources_match_input_and_digital_surfaces_exactly
+
+test result: FAILED. 5 passed; 1 failed; 1 ignored; 0 measured; 0 filtered out; finished in 6.23s
+
+error: test failed, to rerun pass `-p nes-engine --test m2_criterion5_reference`
+TEST_EXIT=101

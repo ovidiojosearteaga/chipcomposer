@@ -1,0 +1,45 @@
+=== tool tests ===
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s
+     Running unittests src/lib.rs (verification/m2-c5/target/debug/build/m2-c5/0caa09ea9b1f9829/out/m2_c5-0caa09ea9b1f9829)
+
+running 16 tests
+test comp1::tests::reset_initial_state_and_first_noise_shift_align ... ok
+test comp1::tests::pinned_v4_layout_patch_offsets_markers_roundtrip_and_fail_closed ... ok
+test tests::pinned_v4_layout_patch_offsets_markers_roundtrip_and_fail_closed ... ok
+test tests::reset_initial_state_and_first_noise_shift_align ... ok
+test comp1::tests::synthetic_host_audio_integration_is_non_silent_deterministic_and_pinned ... ok
+test tests::synthetic_host_audio_integration_is_non_silent_deterministic_and_pinned ... ok
+test tests::synthetic_replay_loop_expansion_service_ordering_and_checkpoints ... ok
+test tests::input_schema_order_hash_loop_dmc_and_pending_window_rejections ... ok
+test comp1::tests::synthetic_replay_loop_expansion_service_ordering_and_checkpoints ... ok
+test comp1::tests::input_schema_order_hash_loop_dmc_and_pending_window_rejections ... ok
+test tests::checked_in_expected_pins_validate_and_mirror_tool_metadata ... ok
+test tests::mixer_reference_bounds_are_recomputed_exact ... ok
+test comp1::tests::mixer_reference_bounds_are_recomputed_exact ... ok
+test comp1::tests::checked_in_expected_pins_validate_and_mirror_tool_metadata ... ok
+test tests::canonical_expected_and_check_mutation_plus_trailing_newline ... ok
+test comp1::tests::canonical_expected_and_check_mutation_plus_trailing_newline ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.10s
+
+     Running unittests src/main.rs (verification/m2-c5/target/debug/build/m2-c5/a7f6a24fea82fc76/out/m2_c5-a7f6a24fea82fc76)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests m2_c5
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+TEST_EXIT=0
+=== tool fmt ===
+FMT_EXIT=0
+=== tool clippy ===
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.06s
+CLIPPY_EXIT=0

@@ -1,0 +1,5 @@
+    Finished `release` profile [optimized] target(s) in 0.03s
+     Running `verification/m2-c5/target/release/m2-c5 generate-comp1 verification/m2-c5/fixtures/c5_reference_input_v1_comp1.json /tmp/opencode/qa_c5_comp1_expected.json`
+fixture_sha256=18d17343676385d7067695822273161b0603c3fcdbc130e087d195ed0a8b2ac9
+output_sha256=9ef5397e1abe26061750bc2d858e3522e3a0887f39c01bf07668166afbe285fa
+EXIT=0

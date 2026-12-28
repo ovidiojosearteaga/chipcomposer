@@ -1,0 +1,82 @@
+=== MUTATION 1: production PULSE_COEFFICIENT 95_880_000 -> 97_880_000 ===
+copy: /tmp/opencode/qa_mut_repo (repo copy, repo untouched)
+command: CARGO_TARGET_DIR=/home/ovidio/Projects/chipcomposer/target cargo test -p nes-engine --locked --test m2_criterion5_reference -- --nocapture
+   Compiling nes-apu v0.1.0 (/tmp/opencode/qa_mut_repo/crates/nes-apu)
+   Compiling nes-engine v0.1.0 (/tmp/opencode/qa_mut_repo/crates/nes-engine)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.19s
+     Running tests/m2_criterion5_reference.rs (/home/ovidio/Projects/chipcomposer/target/debug/build/nes-engine/5510ce0369632a89/out/m2_criterion5_reference-5510ce0369632a89)
+
+running 7 tests
+test regenerate_c5_reference_input_fixture ... ignored
+test regeneration_helper_serialization_matches_checked_in_input_bytes ... ok
+FRAME_TIMER_AUDIT case=ntsc loop=false frame_clock_events=279 collisions=0 first_collisions=[]
+FRAME_TIMER_AUDIT case=ntsc loop=true frame_clock_events=279 collisions=0 first_collisions=[]
+FRAME_TIMER_AUDIT case=pal loop=false frame_clock_events=279 collisions=0 first_collisions=[]
+FRAME_TIMER_AUDIT case=pal loop=true frame_clock_events=279 collisions=0 first_collisions=[]
+FRAME_TIMER_AUDIT_SUMMARY frame_clock_events=1116 collisions=0
+test frame_clock_timer_collision_audit_reports_unlooped_and_looped ... ok
+test recompiled_sources_match_input_and_digital_surfaces_exactly ... ok
+PER_FRAME case=ntsc loop=unlooped mode=trace rate=44100 frames=51450 max_abs_delta=579 mean_abs_delta=182.426084 rms_abs_delta=226.968535 count_over_bound=196 bound=456
+
+thread 'per_frame_combined_mixer_within_pinned_exhaustive_bound' (256445) panicked at crates/nes-engine/tests/m2_criterion5_reference.rs:2118:9:
+assertion `left == right` failed: per-frame combined mixer bound exceeded: case=ntsc loop=unlooped mode=trace rate=44100 count_over_bound=196 first_diff=Some((338, 16250, 15767, 483)) bound=456
+  left: 196
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test per_frame_combined_mixer_within_pinned_exhaustive_bound ... FAILED
+HOST_PCM case=ntsc rate=44100 production_mode=trace ref_frames=51449 compared=32766 lag=2 corr=0.853530 env_corr=0.993929 spectral_cos=0.974755 max_band_delta=0.118165 rms_err=0.381449 peak_err=0.405306 passes=true
+test artifacts_schema_hashes_and_metadata_validate ... ok
+HOST_PCM case=ntsc rate=44100 production_mode=band_limited_box4 ref_frames=51449 compared=32765 lag=3 corr=0.854839 env_corr=0.994008 spectral_cos=0.971615 max_band_delta=0.125341 rms_err=0.382119 peak_err=0.386806 passes=true
+HOST_NEG case=ntsc rate=44100 control=silence corr=0.000000 env_corr=0.000000 spectral_cos=0.000000 rms_err=1.000000 peak_err=1.000000 passes=false
+HOST_NEG case=ntsc rate=44100 control=time_shift_256 corr=0.093786 env_corr=0.862329 spectral_cos=0.974864 rms_err=0.375632 peak_err=0.405097 passes=false
+HOST_NEG case=ntsc rate=44100 control=amplitude_half corr=0.853531 env_corr=0.993929 spectral_cos=0.974759 rms_err=0.690727 peak_err=0.702642 passes=false
+HOST_NEG case=ntsc rate=44100 control=cross_region_pal corr=0.137143 env_corr=0.121620 spectral_cos=0.993819 rms_err=0.384972 peak_err=0.371283 passes=false
+HOST_NEG case=ntsc rate=44100 control=reversed_render corr=0.087583 env_corr=0.092738 spectral_cos=0.802665 rms_err=0.420953 peak_err=0.522468 passes=false
+HOST_PCM case=ntsc rate=48000 production_mode=trace ref_frames=55999 compared=32765 lag=3 corr=0.853796 env_corr=0.993388 spectral_cos=0.971716 max_band_delta=0.126517 rms_err=0.382123 peak_err=0.420086 passes=true
+HOST_PCM case=ntsc rate=48000 production_mode=band_limited_box4 ref_frames=55999 compared=32765 lag=3 corr=0.857173 env_corr=0.993248 spectral_cos=0.971211 max_band_delta=0.129300 rms_err=0.383966 peak_err=0.395577 passes=true
+HOST_NEG case=ntsc rate=48000 control=silence corr=0.000000 env_corr=0.000000 spectral_cos=0.000000 rms_err=1.000000 peak_err=1.000000 passes=false
+HOST_NEG case=ntsc rate=48000 control=time_shift_256 corr=0.156956 env_corr=0.830654 spectral_cos=0.972713 rms_err=0.376382 peak_err=0.419971 passes=false
+HOST_NEG case=ntsc rate=48000 control=amplitude_half corr=0.853797 env_corr=0.993389 spectral_cos=0.971719 rms_err=0.691064 peak_err=0.710033 passes=false
+HOST_NEG case=ntsc rate=48000 control=cross_region_pal corr=0.151413 env_corr=0.078234 spectral_cos=0.989771 rms_err=0.384644 peak_err=0.390812 passes=false
+HOST_NEG case=ntsc rate=48000 control=reversed_render corr=0.083651 env_corr=0.076114 spectral_cos=0.763947 rms_err=0.440061 peak_err=0.525391 passes=false
+HOST_PCM case=pal rate=44100 production_mode=trace ref_frames=61739 compared=32765 lag=3 corr=0.863146 env_corr=0.994103 spectral_cos=0.976848 max_band_delta=0.129814 rms_err=0.381069 peak_err=0.406308 passes=true
+HOST_PCM case=pal rate=44100 production_mode=band_limited_box4 ref_frames=61739 compared=32765 lag=3 corr=0.866027 env_corr=0.994327 spectral_cos=0.976414 max_band_delta=0.131414 rms_err=0.381885 peak_err=0.403994 passes=true
+HOST_NEG case=pal rate=44100 control=silence corr=0.000000 env_corr=0.000000 spectral_cos=0.000000 rms_err=1.000000 peak_err=1.000000 passes=false
+HOST_NEG case=pal rate=44100 control=time_shift_256 corr=0.163096 env_corr=0.844836 spectral_cos=0.978614 rms_err=0.373614 peak_err=0.407159 passes=false
+HOST_NEG case=pal rate=44100 control=amplitude_half corr=0.863143 env_corr=0.994096 spectral_cos=0.976853 rms_err=0.690526 peak_err=0.703158 passes=false
+HOST_NEG case=pal rate=44100 control=cross_region_ntsc corr=0.134347 env_corr=0.131862 spectral_cos=0.940096 rms_err=0.377444 peak_err=0.438427 passes=false
+HOST_NEG case=pal rate=44100 control=reversed_render corr=0.016845 env_corr=0.072687 spectral_cos=0.804732 rms_err=0.437169 peak_err=0.467293 passes=false
+HOST_PCM case=pal rate=48000 production_mode=trace ref_frames=67199 compared=32765 lag=3 corr=0.866999 env_corr=0.993889 spectral_cos=0.976137 max_band_delta=0.131312 rms_err=0.380584 peak_err=0.390690 passes=true
+HOST_PCM case=pal rate=48000 production_mode=band_limited_box4 ref_frames=67199 compared=32765 lag=3 corr=0.868370 env_corr=0.993727 spectral_cos=0.975049 max_band_delta=0.134273 rms_err=0.383312 peak_err=0.403406 passes=true
+HOST_NEG case=pal rate=48000 control=silence corr=0.000000 env_corr=0.000000 spectral_cos=0.000000 rms_err=1.000000 peak_err=1.000000 passes=false
+HOST_NEG case=pal rate=48000 control=time_shift_256 corr=0.152009 env_corr=0.845854 spectral_cos=0.980208 rms_err=0.377451 peak_err=0.390655 passes=false
+HOST_NEG case=pal rate=48000 control=amplitude_half corr=0.866994 env_corr=0.993885 spectral_cos=0.976139 rms_err=0.690285 peak_err=0.695352 passes=false
+HOST_NEG case=pal rate=48000 control=cross_region_ntsc corr=0.145508 env_corr=0.099338 spectral_cos=0.949251 rms_err=0.378029 peak_err=0.419967 passes=false
+HOST_NEG case=pal rate=48000 control=reversed_render corr=0.013134 env_corr=-0.002516 spectral_cos=0.817385 rms_err=0.452123 peak_err=0.461294 passes=false
+test independent_host_audio_metrics_pass_and_negative_controls_fail ... ok
+
+failures:
+
+failures:
+    per_frame_combined_mixer_within_pinned_exhaustive_bound
+
+test result: FAILED. 5 passed; 1 failed; 1 ignored; 0 measured; 0 filtered out; finished in 6.30s
+
+error: test failed, to rerun pass `-p nes-engine --test m2_criterion5_reference`
+TEST_EXIT=101
+=== companion: m2_criterion5_composition_coverage ===
+   Compiling nes-engine v0.1.0 (/tmp/opencode/qa_mut_repo/crates/nes-engine)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.38s
+     Running tests/m2_criterion5_composition_coverage.rs (/home/ovidio/Projects/chipcomposer/target/debug/build/nes-engine/f7abb7baf1be0b4d/out/m2_criterion5_composition_coverage-f7abb7baf1be0b4d)
+
+running 6 tests
+test c5_macros_groove_row_midi54_and_strict_effects_compile_to_expected_writes ... ok
+test c5_pattern_reuse_dmc_playback_and_tail_operations_are_preserved ... ok
+test c5_source_and_compiled_cover_all_channels_constructs_and_outputs ... ok
+test c5_fixtures_match_pinned_provenance_and_compile_to_reference_cases ... ok
+test c5_timing_policy_exclusion_audit_has_no_frame_clock_or_d4011_timer_collisions ... ok
+test c5_loop_ranges_render_and_seek_use_only_loop_range_while_unlooped_continues ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
+COVERAGE_EXIT=0

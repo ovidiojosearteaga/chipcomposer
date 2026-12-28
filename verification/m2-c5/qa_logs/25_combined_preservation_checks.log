@@ -1,0 +1,39 @@
+base input cases == combined cases: True
+reference_config equal: True
+description/provenance/schema equal: True
+combined v1_cases ids: ['v1_ntsc', 'v1_pal']
+base expected top keys: ['output_schema_version', 'tool', 'fixture', 'mixer_reference', 'cases', 'per_frame_mixer', 'host_audio_pcm', 'results_sha256']
+combined expected top keys: ['output_schema_version', 'tool', 'fixture', 'mixer_reference', 'cases', 'v1_cases', 'per_frame_mixer', 'host_audio_pcm', 'results_sha256']
+combined expected cases == base expected cases: False
+mixer_reference equal: True
+compiled per_frame subset equal: True
+compiled host subset equal: True
+original v1 events: 110 kinds {'write': 109, 'read_status': 1}
+original v1 cycles: [0, 200000, 400000, 600000, 800000, 1000000, 1200000, 1400000, 1600000, 1800000, 2000000, 2200000, 2400000, 2450000, 2500000]
+original v1 last event: {'cycle': 2500000, 'kind': 'read_status', 'open_bus': '0x20'}
+CASE v1_ntsc ops 110 declared_end 2600000 obs [('cycle0_setup', 0, False), ('phrase_a_end', 799999, True), ('phrase_a_repeat_end', 1599999, True), ('phrase_b_end', 2399999, True), ('tail_end', 2600000, True)] coinc [2341657, 2349115, 2356573, 2364031] window {'frames': 64064, 'loop_enabled': False, 'rendering_mode': 'Trace', 'sample_rate_hz': 44100, 'start_cycle': 0} dmc base/len/sha 49152 33 2d47fbd7f12f0ec76d5e9d97d277d83f8eb9648c9d460877f31e3c0082b976a5
+ exact 110 event order/cycle/address/value/open_bus match: True
+ status read op: [{'address': 16405, 'cycle': 2500000, 'kind': 'read', 'label': 'v1_status_read_2500000', 'open_bus': 32}]
+ op cycles count: 15 cycle0 ops: 19
+CASE v1_pal ops 110 declared_end 2600000 obs [('cycle0_setup', 0, False), ('phrase_a_end', 799999, True), ('phrase_a_repeat_end', 1599999, True), ('phrase_b_end', 2399999, True), ('tail_end', 2600000, True)] coinc [] window {'frames': 68964, 'loop_enabled': False, 'rendering_mode': 'Trace', 'sample_rate_hz': 44100, 'start_cycle': 0} dmc base/len/sha 49152 33 2d47fbd7f12f0ec76d5e9d97d277d83f8eb9648c9d460877f31e3c0082b976a5
+ exact 110 event order/cycle/address/value/open_bus match: True
+ status read op: [{'address': 16405, 'cycle': 2500000, 'kind': 'read', 'label': 'v1_status_read_2500000', 'open_bus': 32}]
+ op cycles count: 15 cycle0 ops: 19
+EXP v1_ntsc rendered? 2600000 obs meta same? True
+ reset {'pulse1': 0, 'pulse2': 0, 'triangle': 15, 'noise': 0, 'dmc': 0} 0 reads [{'cycle': 2500000, 'label': 'v1_status_read_2500000', 'address': 16405, 'open_bus': 32, 'value': 32}] coll {'dmc_clock_count': 24402, 'dmc_4011_write_cycles': [0, 2450000], 'dmc_4011_collisions': []}
+ primary 340 dense 5100 stride 512 gap 512 fetches 2828 final 2600000 {'pulse1': 0, 'pulse2': 0, 'triangle': 11, 'noise': 0, 'dmc': 2} 0
+ primary covers obs>=4: True
+ primary covers coinc: True
+ primary covers op cycles>=4: True
+ no primary cycle0: True all primary>=4: True
+ dense all>=4: True
+ final state keys ['pulse1', 'pulse2', 'triangle', 'noise', 'dmc', 'frame']
+EXP v1_pal rendered? 2600000 obs meta same? True
+ reset {'pulse1': 0, 'pulse2': 0, 'triangle': 15, 'noise': 0, 'dmc': 0} 0 reads [{'cycle': 2500000, 'label': 'v1_status_read_2500000', 'address': 16405, 'open_bus': 32, 'value': 32}] coll {'dmc_clock_count': 26377, 'dmc_4011_write_cycles': [0, 2450000], 'dmc_4011_collisions': []}
+ primary 336 dense 5096 stride 512 gap 512 fetches 3058 final 2600000 {'pulse1': 0, 'pulse2': 0, 'triangle': 12, 'noise': 0, 'dmc': 8} 0
+ primary covers obs>=4: True
+ primary covers coinc: True
+ primary covers op cycles>=4: True
+ no primary cycle0: True all primary>=4: True
+ dense all>=4: True
+ final state keys ['pulse1', 'pulse2', 'triangle', 'noise', 'dmc', 'frame']

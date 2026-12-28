@@ -1,0 +1,95 @@
+=== MUTATION 3: production compiler groove index shifted (ordinal -> ordinal+1) ===
+command: CARGO_TARGET_DIR=/home/ovidio/Projects/chipcomposer/target cargo test -p nes-engine --locked --test m2_criterion5_reference -- --nocapture
+   Compiling nes-apu v0.1.0 (/tmp/opencode/qa_mut_repo/crates/nes-apu)
+   Compiling nes-engine v0.1.0 (/tmp/opencode/qa_mut_repo/crates/nes-engine)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.33s
+     Running tests/m2_criterion5_reference.rs (/home/ovidio/Projects/chipcomposer/target/debug/build/nes-engine/5510ce0369632a89/out/m2_criterion5_reference-5510ce0369632a89)
+
+running 7 tests
+test regenerate_c5_reference_input_fixture ... ignored
+
+thread 'regeneration_helper_serialization_matches_checked_in_input_bytes' (257438) panicked at crates/nes-engine/tests/m2_criterion5_reference.rs:3192:5:
+assertion `left == right` failed
+  left: "8a0c08d458aded19f3d5554c7b4d390622405f1145eb1ca0a58425816c422d44"
+ right: "95ab28cdc68cc7df42a87293a5dfcc3dfd66219664f3ffb80fb815ddec7e96ed"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test regeneration_helper_serialization_matches_checked_in_input_bytes ... FAILED
+
+thread 'recompiled_sources_match_input_and_digital_surfaces_exactly' (257437) panicked at crates/nes-engine/tests/m2_criterion5_reference.rs:1026:5:
+assertion `left == right` failed
+  left: "8bec6fa08bac189acea76a248e6c4318e23626054d511d16564ba12a3eb6aea8"
+ right: "6978ae679038b20275e002ded243e3d7b8071ea0c55edaf1100c081c68ceb723"
+test recompiled_sources_match_input_and_digital_surfaces_exactly ... FAILED
+
+thread 'per_frame_combined_mixer_within_pinned_exhaustive_bound' (257436) panicked at crates/nes-engine/tests/m2_criterion5_reference.rs:1026:5:
+assertion `left == right` failed
+  left: "8bec6fa08bac189acea76a248e6c4318e23626054d511d16564ba12a3eb6aea8"
+ right: "6978ae679038b20275e002ded243e3d7b8071ea0c55edaf1100c081c68ceb723"
+test per_frame_combined_mixer_within_pinned_exhaustive_bound ... FAILED
+
+thread 'frame_clock_timer_collision_audit_reports_unlooped_and_looped' (257434) panicked at crates/nes-engine/tests/m2_criterion5_reference.rs:1026:5:
+assertion `left == right` failed
+  left: "8bec6fa08bac189acea76a248e6c4318e23626054d511d16564ba12a3eb6aea8"
+ right: "6978ae679038b20275e002ded243e3d7b8071ea0c55edaf1100c081c68ceb723"
+test frame_clock_timer_collision_audit_reports_unlooped_and_looped ... FAILED
+
+thread 'independent_host_audio_metrics_pass_and_negative_controls_fail' (257435) panicked at crates/nes-engine/tests/m2_criterion5_reference.rs:1026:5:
+assertion `left == right` failed
+  left: "8bec6fa08bac189acea76a248e6c4318e23626054d511d16564ba12a3eb6aea8"
+ right: "6978ae679038b20275e002ded243e3d7b8071ea0c55edaf1100c081c68ceb723"
+test independent_host_audio_metrics_pass_and_negative_controls_fail ... FAILED
+test artifacts_schema_hashes_and_metadata_validate ... ok
+
+failures:
+
+failures:
+    frame_clock_timer_collision_audit_reports_unlooped_and_looped
+    independent_host_audio_metrics_pass_and_negative_controls_fail
+    per_frame_combined_mixer_within_pinned_exhaustive_bound
+    recompiled_sources_match_input_and_digital_surfaces_exactly
+    regeneration_helper_serialization_matches_checked_in_input_bytes
+
+test result: FAILED. 1 passed; 5 failed; 1 ignored; 0 measured; 0 filtered out; finished in 1.03s
+
+error: test failed, to rerun pass `-p nes-engine --test m2_criterion5_reference`
+TEST_EXIT=101
+=== companion: m2_criterion5_composition_coverage ===
+   Compiling nes-engine v0.1.0 (/tmp/opencode/qa_mut_repo/crates/nes-engine)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.55s
+     Running tests/m2_criterion5_composition_coverage.rs (/home/ovidio/Projects/chipcomposer/target/debug/build/nes-engine/f7abb7baf1be0b4d/out/m2_criterion5_composition_coverage-f7abb7baf1be0b4d)
+
+running 6 tests
+
+thread 'c5_macros_groove_row_midi54_and_strict_effects_compile_to_expected_writes' (257614) panicked at crates/nes-engine/tests/m2_criterion5_composition_coverage.rs:1175:9:
+assertion `left == right` failed: C5 ntsc pulse1 row-0 tick-2 sustained slide/bend writes mismatch
+  left: [284]
+ right: [339, 338, 334, 284]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test c5_macros_groove_row_midi54_and_strict_effects_compile_to_expected_writes ... FAILED
+
+thread 'c5_timing_policy_exclusion_audit_has_no_frame_clock_or_d4011_timer_collisions' (257617) panicked at crates/nes-engine/tests/m2_criterion5_composition_coverage.rs:1961:13:
+C5 ntsc region=ntsc loop_enabled=false pulse/triangle/noise timer expiry coincides with frame-counter clock event cycle:
+cycle=126781 channels=["triangle"] pulse1(prev_counter=236,prev_period=301,cur_counter=236,cur_period=301,prev_duty_step=5,cur_duty_step=5) pulse2(prev_counter=3,prev_period=338,cur_counter=3,cur_period=338,prev_duty_step=3,cur_duty_step=3) triangle(prev_counter=0,prev_period=429,cur_counter=429,cur_period=429) noise(prev_counter=40,prev_period=96,cur_counter=39,cur_period=96)
+cycle=1118627 channels=["triangle"] pulse1(prev_counter=154,prev_period=179,cur_counter=154,cur_period=179,prev_duty_step=1,cur_duty_step=1) pulse2(prev_counter=37,prev_period=338,cur_counter=37,cur_period=338,prev_duty_step=2,cur_duty_step=2) triangle(prev_counter=0,prev_period=301,cur_counter=301,cur_period=301) noise(prev_counter=66,prev_period=96,cur_counter=65,cur_period=96)
+test c5_timing_policy_exclusion_audit_has_no_frame_clock_or_d4011_timer_collisions ... FAILED
+test c5_pattern_reuse_dmc_playback_and_tail_operations_are_preserved ... ok
+
+thread 'c5_fixtures_match_pinned_provenance_and_compile_to_reference_cases' (257612) panicked at crates/nes-engine/tests/m2_criterion5_composition_coverage.rs:655:9:
+assertion `left == right` failed
+  left: "1ef38bf69b4edbbdb4330a644aacaa120d4bdec50afef0ad6423b441019ea58d"
+ right: "746e63211974d61aa19c4c3cd3b70b0683076ba3553ff83ee81dfe29bab97d85"
+test c5_fixtures_match_pinned_provenance_and_compile_to_reference_cases ... FAILED
+test c5_source_and_compiled_cover_all_channels_constructs_and_outputs ... ok
+test c5_loop_ranges_render_and_seek_use_only_loop_range_while_unlooped_continues ... ok
+
+failures:
+
+failures:
+    c5_fixtures_match_pinned_provenance_and_compile_to_reference_cases
+    c5_macros_groove_row_midi54_and_strict_effects_compile_to_expected_writes
+    c5_timing_policy_exclusion_audit_has_no_frame_clock_or_d4011_timer_collisions
+
+test result: FAILED. 3 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+error: test failed, to rerun pass `-p nes-engine --test m2_criterion5_composition_coverage`
+COVERAGE_EXIT=101

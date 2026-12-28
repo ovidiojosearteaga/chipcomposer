@@ -1,0 +1,5 @@
+combinations 8388608
+keys {'combinations': 8388608, 'max_abs_delta': 456, 'sum_abs_delta': 1176534334, 'mean_abs_delta_micros': 140253822, 'sum_squared_delta': 243282929780, 'rms_delta_micros': 170298517, 'max_relative_delta_ppm': 45151, 'mean_relative_delta_ppm': 7426, 'rms_relative_delta_ppm': 9194, 'exact_match_count': 17695, 'correlation_ppb': 999584678}
+stored {'combinations': 8388608, 'max_abs_delta': 456, 'sum_abs_delta': 1176534334, 'mean_abs_delta_micros': 140253822, 'sum_squared_delta': 243282929780, 'rms_delta_micros': 170298517, 'max_relative_delta_ppm': 45151, 'mean_relative_delta_ppm': 7426, 'rms_relative_delta_ppm': 9194, 'exact_match_count': 17695, 'correlation_ppb': 999584678}
+ALL_MATCH True
+MISMATCHES {}

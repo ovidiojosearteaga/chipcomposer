@@ -1,0 +1,68 @@
+=== structural diff M3 strict_project vs c5_composition_ntsc ===
+-- M3 strict -> C5 NTSC --
+CHANGED /metadata/comments 'golden fixture' -> 'C5 representative composition fixture derived from the M3 strict project fixture; only ticks_per_row, the triangle row-8 pitch, and region model differ; compiled through the production compiler for independent rsemu reference validation'
+CHANGED /metadata/title 'All Entities' -> 'C5 Representative Composition'
+CHANGED /patterns[2]/rows[2]/note/value/midi 53 -> 54
+LEN /songs[0]/timing/ticks_per_row 3 2
+-- C5 NTSC -> C5 PAL --
+CHANGED /hardware/model 'rp2a03' -> 'rp2a07'
+song ids [2, 20] pattern ids [4, 5, 6, 7, 8]
+patterns[2].id 6 rows[2].row 8
+=== fixture/asset/input/expected/lock sizes ===
+verification/m2-c5/fixtures/c5_reference_input_v1.json 95380
+verification/m2-c5/fixtures/c5_composition_ntsc.json 15293
+verification/m2-c5/fixtures/c5_composition_pal.json 15293
+verification/m2-c5/expected/c5_reference_v1.output.json 7518937
+verification/m2-c5/Cargo.lock 5770
+verification/m2-c5/assets/samples/60/source.wav 17
+verification/m2-c5/assets/samples/60/ntsc.dmc 17
+verification/m2-c5/assets/samples/60/pal.dmc 33
+=== cargo metadata licenses for rsemu packages ===
+rsemu-core 0.2.3 MIT https://github.com/rsemu/rsemu-core registry+https://github.com/rust-lang/crates.io-index
+rsemu-cpu-mos6502 0.2.3 MIT https://github.com/rsemu/rsemu-cpu-mos6502 registry+https://github.com/rust-lang/crates.io-index
+rsemu-dev-nes 0.2.2 MIT https://github.com/rsemu/rsemu-dev-nes registry+https://github.com/rust-lang/crates.io-index
+=== shared C2 reset policy constants: m2-c5 vs m2-rsemu-base-apu ===
+verification/m2-c5/src/lib.rs:88:pub const NOISE_TIMER_OFFSET: usize = NOISE_OFFSET + 11; // 82
+verification/m2-c5/src/lib.rs:89:pub const DMC_BITS_REMAINING_OFFSET: usize = DMC_OFFSET + 13; // 99
+verification/m2-c5/src/lib.rs:90:pub const DMC_TIMER_OFFSET: usize = DMC_OFFSET + 15; // 101
+verification/m2-c5/src/lib.rs:92:const RESET_DMC_TIMER_NTSC: u16 = 213;
+verification/m2-c5/src/lib.rs:93:const RESET_DMC_TIMER_PAL: u16 = 198;
+verification/m2-c5/src/lib.rs:94:const RESET_NOISE_TIMER_APU_TICKS: u16 = 1;
+verification/m2-c5/src/lib.rs:1360:        || payload[DMC_BITS_REMAINING_OFFSET] != 8
+verification/m2-c5/src/lib.rs:1362:        || payload[DMC_TIMER_OFFSET..DMC_TIMER_OFFSET + 2] != [0, 0]
+verification/m2-c5/src/lib.rs:1408:        Region::Ntsc => RESET_DMC_TIMER_NTSC,
+verification/m2-c5/src/lib.rs:1409:        Region::Pal => RESET_DMC_TIMER_PAL,
+verification/m2-c5/src/lib.rs:1416:    payload[DMC_BITS_REMAINING_OFFSET] = 1;
+verification/m2-c5/src/lib.rs:1417:    payload[DMC_TIMER_OFFSET..DMC_TIMER_OFFSET + 2].copy_from_slice(&timer.to_le_bytes());
+verification/m2-c5/src/lib.rs:1418:    payload[NOISE_TIMER_OFFSET..NOISE_TIMER_OFFSET + 2]
+verification/m2-c5/src/lib.rs:1419:        .copy_from_slice(&RESET_NOISE_TIMER_APU_TICKS.to_le_bytes());
+verification/m2-c5/src/lib.rs:1427:        NOISE_TIMER_OFFSET,
+verification/m2-c5/src/lib.rs:1428:        DMC_BITS_REMAINING_OFFSET,
+verification/m2-c5/src/lib.rs:1429:        DMC_TIMER_OFFSET,
+verification/m2-c5/src/lib.rs:1438:    if payload[NOISE_TIMER_OFFSET..NOISE_TIMER_OFFSET + 2]
+verification/m2-c5/src/lib.rs:1439:        != RESET_NOISE_TIMER_APU_TICKS.to_le_bytes()
+verification/m2-c5/src/lib.rs:1440:        || payload[DMC_BITS_REMAINING_OFFSET] != 1
+verification/m2-c5/src/lib.rs:1441:        || payload[DMC_TIMER_OFFSET..DMC_TIMER_OFFSET + 2] != timer.to_le_bytes()
+verification/m2-c5/src/lib.rs:2106:        Region::Ntsc => RESET_DMC_TIMER_NTSC,
+verification/m2-c5/src/lib.rs:2107:        Region::Pal => RESET_DMC_TIMER_PAL,
+verification/m2-rsemu-base-apu/src/lib.rs:66:pub const NOISE_TIMER_OFFSET: usize = NOISE_OFFSET + 11; // 82
+verification/m2-rsemu-base-apu/src/lib.rs:67:pub const DMC_BITS_REMAINING_OFFSET: usize = DMC_OFFSET + 13; // 99
+verification/m2-rsemu-base-apu/src/lib.rs:68:pub const DMC_TIMER_OFFSET: usize = DMC_OFFSET + 15; // 101
+verification/m2-rsemu-base-apu/src/lib.rs:70:const RESET_DMC_TIMER_NTSC: u16 = 213;
+verification/m2-rsemu-base-apu/src/lib.rs:71:const RESET_DMC_TIMER_PAL: u16 = 198;
+verification/m2-rsemu-base-apu/src/lib.rs:72:const RESET_NOISE_TIMER_APU_TICKS: u16 = 1;
+verification/m2-rsemu-base-apu/src/lib.rs:906:        || payload[DMC_BITS_REMAINING_OFFSET] != 8
+verification/m2-rsemu-base-apu/src/lib.rs:908:        || payload[DMC_TIMER_OFFSET..DMC_TIMER_OFFSET + 2] != [0, 0]
+verification/m2-rsemu-base-apu/src/lib.rs:945:        Region::Ntsc => RESET_DMC_TIMER_NTSC,
+verification/m2-rsemu-base-apu/src/lib.rs:946:        Region::Pal => RESET_DMC_TIMER_PAL,
+verification/m2-rsemu-base-apu/src/lib.rs:953:    payload[DMC_BITS_REMAINING_OFFSET] = 1;
+verification/m2-rsemu-base-apu/src/lib.rs:954:    payload[DMC_TIMER_OFFSET..DMC_TIMER_OFFSET + 2].copy_from_slice(&timer.to_le_bytes());
+verification/m2-rsemu-base-apu/src/lib.rs:955:    payload[NOISE_TIMER_OFFSET..NOISE_TIMER_OFFSET + 2]
+verification/m2-rsemu-base-apu/src/lib.rs:956:        .copy_from_slice(&RESET_NOISE_TIMER_APU_TICKS.to_le_bytes());
+verification/m2-rsemu-base-apu/src/lib.rs:966:        NOISE_TIMER_OFFSET,
+verification/m2-rsemu-base-apu/src/lib.rs:967:        DMC_BITS_REMAINING_OFFSET,
+verification/m2-rsemu-base-apu/src/lib.rs:968:        DMC_TIMER_OFFSET,
+=== v1 fixture current hash and operation counts vs C5 compiled input ===
+v1 sha256 543e726489fde75752e8dd0a350d2a77c396d97b6cf7dd9363597c4a286735f4 events 110 kinds Counter({'write': 109, 'read_status': 1}) cycles [0, 200000, 400000, 600000, 800000, 1000000, 1200000, 1400000, 1600000, 1800000, 2000000, 2200000, 2400000, 2450000, 2500000]
+c5 ntsc ops 360 kinds Counter({'write': 360}) duration 2088068
+c5 pal ops 360 kinds Counter({'write': 360}) duration 2327649

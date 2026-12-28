@@ -5,8 +5,10 @@
   `docs/review/m2-owner-decision-package.md`
 - **Status:** DMC dispositions recorded; bounded independent-reference
   feasibility study and independent QA/Hardware Research follow-up reviews
-  completed; no candidate selected or validated by execution; **M2 remains
-  BLOCKED**.
+  completed; no candidate selected or validated by execution; historical
+  2026-12-22 status **M2 BLOCKED**. **Final update (2026-12-27): Milestone 2
+  formally ACCEPTED under §7; the earlier status statements below remain
+  historical record.**
 
 This record captures owner decisions for M2 criteria 2 and 5. It does not change
 the five criteria, make the exact rsemu comparator pass, establish hardware
@@ -193,3 +195,39 @@ representative workload scope recorded in
 This approval is limited to Criterion 4's documented host/workload/build
 environment and scope. It does not accept M2 overall, change M1, accept
 Criterion 5, alter ADR-006, or authorize M3/M4/GUI/MIDI/unrelated changes.
+
+## 7. Milestone 2 final acceptance (owner direction, 2026-12-27)
+
+The owner explicitly directed formal administrative closure of Mandatory
+Milestone 2 based on the existing verified evidence for all five criteria:
+
+- **C1 — PASS** on its documented test-evidence scope (base channel/frame/mixer
+  NTSC/PAL coverage; see `docs/review/milestone-2-remediation-report.md` §3 and
+  the C2 causal golden/test updates).
+- **C2 — PASS** on owner-approved C2-D1–D8 scope
+  (`milestone-2-owner-decisions.md` §5;
+  `milestone-2-criterion-2-implementation-and-evidence.md`;
+  `milestone-2-criterion-2-independent-reference.md` §10).
+- **C3 — PASS** on the documented tested offline/manual block-partition
+  invariance scope (`docs/review/milestone-2-remediation-report.md` §3).
+- **C4 — PASS** on the owner-approved measured baseline/scope
+  (`milestone-2-owner-decisions.md` §6;
+  `milestone-2-criterion-4-implementation-and-evidence.md`;
+  `milestone-2-criterion-4-independent-qa.md`).
+- **C5 — PASS** on the documented independent-reference and composition-render
+  scope after remediation and final independent QA PASS
+  (`milestone-2-criterion-5-implementation-and-evidence.md`;
+  `milestone-2-criterion-5-independent-qa.md` §10;
+  `verification/m2-c5/`).
+
+This records **formal acceptance of Milestone 2 on the documented scopes,
+limitations, exclusions, and provisional/deferred items preserved in the
+individual criterion records** (`milestone-2-acceptance.md`). It does not imply
+physical NES or analog hardware validation, production APU/driver selection or
+approval, export target-driver parity, ADR-006 resolution, Phase 0 exit,
+dependency/license baseline acceptance, or completion/authorization of unrelated
+milestones. Subsequent milestone authorization remains a separate decision;
+M3's recorded implementation exception, M3 status, and M4 authorization are
+unchanged by this acceptance. Existing limitations, exclusions, provisional
+components (including `BandLimitedBox4`), and unresolved hardware uncertainties
+remain visible and unchanged.

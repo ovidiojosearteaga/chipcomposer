@@ -1,0 +1,17 @@
+=== check base compiled corpus ===
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Finished `release` profile [optimized] target(s) in 0.02s
+     Running `verification/m2-c5/target/release/m2-c5 check verification/m2-c5/fixtures/c5_reference_input_v1.json verification/m2-c5/expected/c5_reference_v1.output.json`
+fixture_sha256=95ab28cdc68cc7df42a87293a5dfcc3dfd66219664f3ffb80fb815ddec7e96ed
+output_sha256=3860e9ab7c82d12c245c3a899d6580905d21d17f9fe2370a8d63ec2fb8df4438
+result=match
+EXIT=0
+=== check-comp1 combined corpus ===
+    Finished `release` profile [optimized] target(s) in 0.02s
+     Running `verification/m2-c5/target/release/m2-c5 check-comp1 verification/m2-c5/fixtures/c5_reference_input_v1_comp1.json verification/m2-c5/expected/c5_reference_v1_comp1.output.json`
+fixture_sha256=18d17343676385d7067695822273161b0603c3fcdbc130e087d195ed0a8b2ac9
+output_sha256=9ef5397e1abe26061750bc2d858e3522e3a0887f39c01bf07668166afbe285fa
+result=match
+EXIT=0

@@ -1,0 +1,23 @@
+=== negative: trailing newline removed ===
+    Finished `release` profile [optimized] target(s) in 0.07s
+     Running `verification/m2-c5/target/release/m2-c5 check verification/m2-c5/fixtures/c5_reference_input_v1.json /tmp/opencode/mut_trailing.json`
+error: output mismatch: expected sha256 abff75879cad983b649c334b28547a7cc6125f27b2510eca94d8a05d553ca07c, generated sha256 3860e9ab7c82d12c245c3a899d6580905d21d17f9fe2370a8d63ec2fb8df4438
+EXIT=1
+=== negative: byte mutated at offset 200 ===
+    Finished `release` profile [optimized] target(s) in 0.01s
+     Running `verification/m2-c5/target/release/m2-c5 check verification/m2-c5/fixtures/c5_reference_input_v1.json /tmp/opencode/mut_byte.json`
+error: output mismatch: expected sha256 6d4285441c4348bb6fed6a3d2d267c318e935c71992ba5b6697576145e1df5c6, generated sha256 3860e9ab7c82d12c245c3a899d6580905d21d17f9fe2370a8d63ec2fb8df4438
+EXIT=1
+=== negative: mutated input operation ===
+    Finished `release` profile [optimized] target(s) in 0.01s
+     Running `verification/m2-c5/target/release/m2-c5 check /tmp/opencode/mut_input_op.json verification/m2-c5/expected/c5_reference_v1.output.json`
+error: case `ntsc`: operations are not in nondecreasing cycle order (op 1 cycle 0 after 7)
+EXIT=1
+=== negative: mutated input operation value (order preserved) ===
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Finished `release` profile [optimized] target(s) in 0.06s
+     Running `verification/m2-c5/target/release/m2-c5 check /tmp/opencode/mut_input_value.json verification/m2-c5/expected/c5_reference_v1.output.json`
+error: output mismatch: expected sha256 3860e9ab7c82d12c245c3a899d6580905d21d17f9fe2370a8d63ec2fb8df4438, generated sha256 70c2c9d37eaae6597b0a2114c397f924b27d4e08392efd4694489d37d648bf62
+EXIT=1

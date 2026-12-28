@@ -1,0 +1,20 @@
+=== final git status/diff before addendum ===
+?? crates/nes-engine/tests/m2_criterion5_composition_coverage.rs
+?? crates/nes-engine/tests/m2_criterion5_reference.rs
+?? docs/implementation/milestone-2-criterion-5-independent-qa.md
+?? verification/m2-c5/
+=== root Cargo.lock/Cargo.toml hashes ===
+fe2d557bc1337e382b60c44be71fe624805467303c61af079a2d36b987f557dc  Cargo.lock
+9451b19c2509abb7ee26d10e76a348b2203f1e1f5878205f6319f244efe76c57  Cargo.toml
+=== follow-up QA log hashes (17-27) ===
+cee19727b48ac8122937f3629a92c29d6e5aa9b9946043d552a76757624e36ab  verification/m2-c5/qa_logs/17_followup_state_hashes_toolchain.log
+c86d85adb49f9a3bf86eaf85b0d7b1bbb15781acd1690ef7fe3e98487b600c83  verification/m2-c5/qa_logs/18_generate_comp1.log
+f48d4f5ad70306fc1fbe369e31ca552d33ad05303af2c2f3944fe22467f9aed0  verification/m2-c5/qa_logs/19_check_both.log
+4b8d6d05a1366de30f0dfdf9050bef8e54a62b6e8427a89b867718e9beb07ec0  verification/m2-c5/qa_logs/20_tool_tests_fmt_clippy.log
+49e2c5183f295b7d9a2522c37ebf0659e30141287012c832b0fbccaa9a239752  verification/m2-c5/qa_logs/21_c5_root_tests.log
+ccde6840a6364a673592c90f4d0115a363b1b5ce0ac9ea369443f05271a6bfef  verification/m2-c5/qa_logs/22_workspace_fmt_check_clippy.log
+a26e65f0a929e506cf375fe77da7aa16686d4463ea83fd8d2a5aa6b7ecfaba93  verification/m2-c5/qa_logs/23_comp1_negative_checks.log
+3280e7296e75ba35b8df1cd4366691d1ed35f08e1d5e1a84d5201d4637d5cd7e  verification/m2-c5/qa_logs/24_workspace_tests.log
+1cf86d7e3a9c11e4e42d248905e797a11c4cd9b222f273a08fb421e64baa7714  verification/m2-c5/qa_logs/25_combined_preservation_checks.log
+2d47daed624e354f800f11fe429af879c1dbde26baa98b223f82bf21d8bb3c09  verification/m2-c5/qa_logs/26_followup_scope_checks.log
+9e2d75ff39a21f3af62c4c16e5db88b3c9b96789228e4af16171c2e15b86d660  verification/m2-c5/qa_logs/27_followup_independent_mixer_recompute.log

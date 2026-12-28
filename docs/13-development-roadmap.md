@@ -241,6 +241,65 @@ Native Rust Audio Core independently executes register sequences and representat
 > M2 overall remains not accepted; this closure does not change or accept
 > Criterion 5 (or alter Criteria 1/2/3), ADR-006, or M3.
 
+>
+> **Criterion 5 closure (2026-12-26): PASS on the documented independent
+> reference and composition-render scope.** Evidence was added under
+> `verification/m2-c5/` using the pinned C2-D1 independent oracle
+> (`rsemu-dev-nes 0.2.2` / `rsemu-core 0.2.3`, MIT) in a standalone test-only
+> workspace with no production/root dependency, covering: (a) the derived
+> M3-strict representative domain composition compiled through the production
+> compiler (all five channels, notes/rests/cuts/releases, instruments/macros,
+> pattern reuse, order transitions, loops, all four strict effects, DMC data and
+> playback) and rendered via production APIs; and (b) owner COMP-1's unchanged
+> `m2_representative_composition_v1` fixture replayed exactly (all 110
+> operations per region in original order, including the cycle-2,500,000
+> `$4015` read with `open_bus=0x20` returning `0x20`, exact DMC image and
+> render windows; its local own goldens are not used as expected). Exact digital
+> comparisons cover reset/final/primary/dense ≤512-cycle channel outputs and
+> status/DMC fetch/status-read/loop checkpoints with fail-closed `$4017`
+> pending-window and `$4011`/DMC-clock guards; combined nonlinear-mixer
+> comparisons include the exhaustive C2-D4 quantitative bounds (max absolute
+> delta 456; root recomputation over 8,388,608 combinations matches exactly) and
+> 718,816 shared-schedule per-frame checks with global max delta 455 ≤ 456; and
+> the reproducible PCM/filter comparison uses rsemu's own host-audio
+> `NesAudio`/`AudioStream` path with documented rates, phase, format, scaling,
+> analog poles, box decimator, preprocessing, fixture-specific thresholds, and
+> failing controlled negative controls, while keeping `BandLimitedBox4`
+> provisional and making no hardware/analog-truth or bit-identical-PCM claim.
+> Independent QA first returned NOT MET for missing COMP-1 input, then
+> independently reproduced the remediated combined corpus and returned **PASS**
+> on the documented scope (tool 16/16, C5 coverage 7/7, C5 reference 8/8 + 1
+> ignored helper, workspace 416 passed / 0 failed / 6 ignored; fmt/check/clippy
+> clean on system 1.101.0; pinned 1.100.1 unavailable/unverified). Documented
+> limitations include shared C2 reset/service/order/loop boundaries, v1
+> metadata-only cycle-0 checkpoint and four exact-checkpointed non-divergent
+> NTSC frame/timer coincidences, sparse looped full states/unlooped host PCM,
+> finite band-passed host metric window, compiled-operation vs compiler-semantics
+> boundary, float/platform reproducibility scope, and preserved base/combined
+> corpus duplication. M2 overall remains **not accepted** pending a separate
+> owner decision; this closure does not alter Criteria 1/2/3/4, ADR-006,
+> Phase 0, M1, or M3/M4. See
+> `implementation/milestone-2-criterion-5-implementation-and-evidence.md`,
+> `implementation/milestone-2-criterion-5-independent-qa.md`, and
+> `verification/m2-c5/`.
+>
+> **Milestone 2 final acceptance (2026-12-27): ACCEPTED on the documented
+> scopes.** The owner explicitly directed formal administrative closure based
+> on verified technical criteria **C1–C5 = PASS** and recorded the decision in
+> `implementation/milestone-2-owner-decisions.md` §7 and
+> `implementation/milestone-2-acceptance.md`. C1/C3 retain their documented
+> test-evidence scopes (remediation report §3 + causal C2 golden/test updates),
+> C2 its owner-approved C2-D1–D8 scope, C4 its owner-approved measured
+> baseline/scope, and C5 its documented independent-reference/composition
+> scope after final QA PASS. All limitations, exclusions, provisional/
+> unresolved items (including `BandLimitedBox4`, ADR-006, Phase 0, production
+> driver/export gates and unresolved hardware behavior) remain visible and
+> unchanged; no new audit was run. This acceptance does **not** imply physical
+> NES/analog validation, production APU/driver approval, export target-driver
+> parity, Phase 0 exit, or authorization/completion of unrelated milestones;
+> subsequent milestone authorization remains a separate decision (M3's recorded
+> exception/status and M4 authorization unchanged).
+
 ## 5. Phase 3 — Audio Core and Domain integration
 
 ### Tasks
