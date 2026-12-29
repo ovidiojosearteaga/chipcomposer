@@ -16,10 +16,13 @@ pub mod parity;
 pub mod render;
 pub mod timeline;
 
-pub use command::{CommandQueue, CommandSource, NullCommandSource, TransportCommand};
+pub use command::{
+    CommandQueue, CommandSource, MAX_PREVIEW_WRITES, NullCommandSource, PreviewNoteCommand,
+    PreviewRegisterWrite, PreviewStopCommand, PreviewWrites, TransportCommand,
+};
 pub use compiler::{
     COMPILER_VERSION, CompilationIdentity, CompilationRequest, CompileError, CompileOptions,
-    CompiledMetadata, CompiledSong, compile_song,
+    CompiledMetadata, CompiledSong, PreviewError, compile_song, preview_note_command,
 };
 pub use context::{
     EngineContext, EngineContextFactory, PrepareError, PreparedRealtimeContext,

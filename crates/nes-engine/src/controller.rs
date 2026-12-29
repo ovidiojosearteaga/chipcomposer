@@ -8,6 +8,7 @@
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
+use crate::command::{PreviewNoteCommand, PreviewStopCommand};
 use crate::context::{PreparedRealtimeContext, TimelineIdentity};
 
 /// Transport state shown to the UI.
@@ -57,6 +58,18 @@ pub enum PlaybackCommand {
         /// Requested loop state.
         enabled: bool,
     },
+    /// Start a direct-APU note preview independent of timeline transport.
+    ///
+    /// This refines the proposed `PreviewNote` command in
+    /// `docs/16-api-contracts.md` by carrying bounded precompiled register
+    /// writes so the real-time path performs no allocation. Preview is direct
+    /// APU audition only; it does not claim exported/target-driver support.
+    PreviewNote(PreviewNoteCommand),
+    /// Stop a direct-APU note preview on one channel independent of transport.
+    ///
+    /// This refines the proposed `PreviewStop` command in
+    /// `docs/16-api-contracts.md` with bounded precompiled stop writes.
+    PreviewStop(PreviewStopCommand),
     /// Emergency silence.
     PanicSilence,
 }
@@ -333,6 +346,7 @@ impl PlaybackController for MockPlaybackController {
                 state.position_cycle = 0;
             }
             PlaybackCommand::Seek { cycle, .. } => state.position_cycle = cycle,
+            PlaybackCommand::PreviewNote(_) | PlaybackCommand::PreviewStop(_) => {}
             PlaybackCommand::PanicSilence => state.transport = TransportState::Paused,
             _ => {}
         }

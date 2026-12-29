@@ -9,14 +9,15 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU8, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 
+use nes_domain::InstrumentId;
 use nes_engine::{
     CancelOutcome, CommandSource, EngineContext, EngineContextFactory, EngineEvent,
-    PlaybackCommand, PlaybackController, PrepareError, PreparedRealtimeContext,
-    RealtimePrepareConfig, ReplaceErrorKind, ReplacementPermit, ReserveError, SeekPolicy,
-    SubmitError, Timeline, TimelineContextFactory, TimelineIdentity, TransportCommand,
-    TransportState,
+    PlaybackCommand, PlaybackController, PrepareError, PreparedRealtimeContext, PreviewNoteCommand,
+    PreviewRegisterWrite, PreviewStopCommand, PreviewWrites, RealtimePrepareConfig,
+    ReplaceErrorKind, ReplacementPermit, ReserveError, SeekPolicy, SubmitError, Timeline,
+    TimelineContextFactory, TimelineIdentity, TransportCommand, TransportState,
 };
-use nes_hardware::Region;
+use nes_hardware::{Channel, Region};
 
 use super::{
     ControllerShared, CpalPlaybackController, MAX_INITIAL_COMMAND_SEED_ITERATIONS,
@@ -39,6 +40,37 @@ impl EngineContext for Fixed {
 
     fn position_cycle(&self) -> u64 {
         0
+    }
+}
+
+fn pulse_preview_note() -> PreviewNoteCommand {
+    let mut note_on = PreviewWrites::new();
+    for (address, value) in [
+        (0x4015, 0x01),
+        (0x4000, 0xBF),
+        (0x4001, 0x00),
+        (0x4002, 0x80),
+        (0x4003, 0x00),
+    ] {
+        assert!(note_on.push(PreviewRegisterWrite { address, value }));
+    }
+    let mut note_off = PreviewWrites::new();
+    assert!(note_off.push(PreviewRegisterWrite {
+        address: 0x4000,
+        value: 0x90,
+    }));
+    PreviewNoteCommand {
+        channel: Channel::Pulse1,
+        instrument: InstrumentId(40),
+        note_on,
+        note_off,
+    }
+}
+
+fn preview_stop(note: &PreviewNoteCommand) -> PreviewStopCommand {
+    PreviewStopCommand {
+        channel: note.channel,
+        note_off: note.note_off,
     }
 }
 
@@ -321,6 +353,163 @@ fn command_drain_play_pause_stop_setloop_panic_small_seek_zero_alloc_and_dealloc
     measure_clean("command saturation recovery", || {
         shared.process(&mut output[..samples]);
     });
+    let mut events = Vec::new();
+    controller.try_drain_events(&mut events);
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, EngineEvent::QueueOverflow { dropped: 1 }))
+    );
+}
+
+#[test]
+fn preview_commands_map_into_command_ring_and_preserve_transport_state() {
+    let prepared = test_workloads::prepare_realtime(
+        Box::new(
+            Timeline::builder(Region::Ntsc)
+                .build()
+                .expect("empty timeline builds"),
+        ),
+        48_000,
+    );
+    let (controller, _shared) = headless_custom(prepared, 1, 32, 4, 4, 4, 16);
+    let note = pulse_preview_note();
+    let stop = preview_stop(&note);
+
+    // Replace the control-side producer with one whose consumer this test
+    // drains directly, proving the exact TransportCommand translation.
+    let (command_tx, mut command_rx) = rtrb::RingBuffer::new(4);
+    controller.control.lock().unwrap().commands = command_tx;
+
+    // Preview does not alter transport and is forwarded while Playing.
+    assert_eq!(controller.latest_state().transport, TransportState::Playing);
+    controller
+        .submit(PlaybackCommand::PreviewNote(note))
+        .unwrap();
+    assert_eq!(command_rx.pop(), Ok(TransportCommand::PreviewNote(note)));
+    assert_eq!(controller.latest_state().transport, TransportState::Playing);
+
+    controller.submit(PlaybackCommand::Pause).unwrap();
+    assert_eq!(command_rx.pop(), Ok(TransportCommand::Pause));
+    assert_eq!(controller.latest_state().transport, TransportState::Paused);
+    controller
+        .submit(PlaybackCommand::PreviewStop(stop))
+        .unwrap();
+    assert_eq!(command_rx.pop(), Ok(TransportCommand::PreviewStop(stop)));
+    assert_eq!(controller.latest_state().transport, TransportState::Paused);
+
+    controller.submit(PlaybackCommand::Stop).unwrap();
+    assert_eq!(command_rx.pop(), Ok(TransportCommand::Stop));
+    assert_eq!(controller.latest_state().transport, TransportState::Stopped);
+    controller
+        .submit(PlaybackCommand::PreviewNote(note))
+        .unwrap();
+    assert_eq!(command_rx.pop(), Ok(TransportCommand::PreviewNote(note)));
+    assert_eq!(controller.latest_state().transport, TransportState::Stopped);
+}
+
+#[test]
+fn preview_commands_reach_realtime_context_and_silence_without_transport_change() {
+    let timeline = Timeline::builder(Region::Ntsc)
+        .build()
+        .expect("empty timeline builds");
+    let prepared = test_workloads::prepare_realtime(Box::new(timeline), 48_000);
+    let (controller, mut shared) = headless_custom(prepared, 1, 32, 8, 4, 4, 16);
+    let note = pulse_preview_note();
+    let stop = preview_stop(&note);
+    let mut output = [0i16; 256];
+
+    controller.submit(PlaybackCommand::Pause).unwrap();
+    shared.process(&mut output);
+    assert_eq!(controller.latest_state().transport, TransportState::Paused);
+    assert!(output.iter().all(|sample| *sample == 0));
+
+    controller
+        .submit(PlaybackCommand::PreviewNote(note))
+        .unwrap();
+    measure_clean("preview note callback", || {
+        shared.process(&mut output);
+    });
+    assert!(
+        output.iter().any(|sample| *sample != 0),
+        "preview note must be audible while transport is paused"
+    );
+    assert_eq!(controller.latest_state().transport, TransportState::Paused);
+
+    controller
+        .submit(PlaybackCommand::PreviewStop(stop))
+        .unwrap();
+    measure_clean("preview stop callback", || {
+        shared.process(&mut output);
+    });
+    assert!(
+        output.iter().all(|sample| *sample == 0),
+        "preview stop must silence the preview channel"
+    );
+    assert_eq!(controller.latest_state().transport, TransportState::Paused);
+
+    controller.submit(PlaybackCommand::Stop).unwrap();
+    shared.process(&mut output);
+    assert_eq!(controller.latest_state().transport, TransportState::Stopped);
+    controller
+        .submit(PlaybackCommand::PreviewNote(note))
+        .unwrap();
+    measure_clean("preview note while stopped callback", || {
+        shared.process(&mut output);
+    });
+    assert!(output.iter().any(|sample| *sample != 0));
+    assert_eq!(controller.latest_state().transport, TransportState::Stopped);
+    controller
+        .submit(PlaybackCommand::PreviewStop(stop))
+        .unwrap();
+    measure_clean("preview stop while stopped callback", || {
+        shared.process(&mut output);
+    });
+    assert!(output.iter().all(|sample| *sample == 0));
+    assert_eq!(controller.latest_state().transport, TransportState::Stopped);
+}
+
+#[test]
+fn preview_command_queue_overflow_is_bounded_and_preserves_transport() {
+    let timeline = Timeline::builder(Region::Ntsc)
+        .build()
+        .expect("empty timeline builds");
+    let prepared = test_workloads::prepare_realtime(Box::new(timeline), 48_000);
+    // Command ring capacity 2: Pause + PreviewNote fit; PreviewStop overflows.
+    let (controller, mut shared) = headless_custom(prepared, 1, 32, 2, 4, 4, 16);
+    let note = pulse_preview_note();
+    let stop = preview_stop(&note);
+    let mut output = [0i16; 256];
+
+    controller.submit(PlaybackCommand::Pause).unwrap();
+    controller
+        .submit(PlaybackCommand::PreviewNote(note))
+        .unwrap();
+    assert_eq!(
+        controller.submit(PlaybackCommand::PreviewStop(stop)),
+        Err(SubmitError::Full)
+    );
+    assert_eq!(controller.queue_overflow_count(), 1);
+    assert_eq!(controller.latest_state().transport, TransportState::Paused);
+
+    // Drained callback applies the queued Pause + PreviewNote without
+    // changing the preserved paused transport state.
+    measure_clean("preview overflow drain callback", || {
+        shared.process(&mut output);
+    });
+    assert!(output.iter().any(|sample| *sample != 0));
+    assert_eq!(controller.latest_state().transport, TransportState::Paused);
+
+    // The ring is usable again after draining; the retried stop silences it.
+    controller
+        .submit(PlaybackCommand::PreviewStop(stop))
+        .unwrap();
+    measure_clean("preview overflow recovery callback", || {
+        shared.process(&mut output);
+    });
+    assert!(output.iter().all(|sample| *sample == 0));
+    assert_eq!(controller.latest_state().transport, TransportState::Paused);
+
     let mut events = Vec::new();
     controller.try_drain_events(&mut events);
     assert!(

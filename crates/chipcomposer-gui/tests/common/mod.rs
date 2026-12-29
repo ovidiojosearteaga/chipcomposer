@@ -1,6 +1,7 @@
 #![allow(dead_code)]
 
 pub mod fixture;
+pub mod m4_fixtures;
 
 use std::collections::BTreeMap;
 use std::path::Path;

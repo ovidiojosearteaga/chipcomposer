@@ -16,13 +16,14 @@ use std::ops::RangeInclusive;
 
 use eframe::egui::{
     self, Align2, Color32, CursorIcon, FontId, Id, PointerButton, Rect, RichText, Role, Sense,
-    Stroke, StrokeKind, Ui, WidgetInfo, pos2, vec2,
+    Stroke, StrokeKind, Ui, UiBuilder, WidgetInfo, pos2, vec2,
 };
 use nes_domain::{
     Articulation, DomainCommand, NoteEvent, NoteValue, Pattern, PatternId, Project, RowIndex,
 };
 use nes_hardware::Channel;
 
+use crate::clipboard;
 use crate::editor::EditorState;
 use crate::tracker::{self, CellField, TrackerState};
 
@@ -33,7 +34,7 @@ pub const BASE_PITCH_HEIGHT: f32 = 12.0;
 /// Width of the fixed pitch keyboard column.
 pub const KEYBOARD_WIDTH: f32 = 92.0;
 /// Height of the fixed beat/measure timeline header.
-pub const TIMELINE_HEIGHT: f32 = 26.0;
+pub const TIMELINE_HEIGHT: f32 = 20.0;
 /// Minimum piano-roll zoom multiplier.
 pub const MIN_ZOOM: f32 = 0.5;
 /// Maximum piano-roll zoom multiplier.
@@ -424,6 +425,136 @@ impl PianoRollState {
         self.execute(editor, tracker, PianoRollAction::DeleteSelected)
     }
 
+    /// Copy the selected derived note block (including duration/events) into
+    /// the shared pattern clipboard.
+    pub fn copy_selected_note(
+        &mut self,
+        editor: &mut EditorState,
+        tracker: &mut TrackerState,
+    ) -> bool {
+        let result = {
+            let Some(project) = editor.project() else {
+                return report_error(editor, PianoRollError::NoProject);
+            };
+            let Some(pattern) = tracker.selected_channel_pattern(project) else {
+                return report_error(editor, PianoRollError::NoActivePattern);
+            };
+            let Some(row) = self.selected_note_row else {
+                return report_error(editor, PianoRollError::NoNoteSelected);
+            };
+            clipboard::copy_note_block(project, pattern.id, row)
+        };
+        match result {
+            Ok(clipboard) => {
+                let rows = clipboard.span_rows;
+                tracker.clipboard = Some(clipboard);
+                editor.report_ui_info(format!("Copied note ({rows} row(s))."));
+                true
+            }
+            Err(error) => {
+                editor.report_ui_error(format!("Copy note failed: {error}"));
+                false
+            }
+        }
+    }
+
+    /// Cut the selected derived note block through an atomic domain command.
+    pub fn cut_selected_note(
+        &mut self,
+        editor: &mut EditorState,
+        tracker: &mut TrackerState,
+    ) -> bool {
+        let result = {
+            let Some(project) = editor.project() else {
+                return report_error(editor, PianoRollError::NoProject);
+            };
+            let Some(pattern) = tracker.selected_channel_pattern(project) else {
+                return report_error(editor, PianoRollError::NoActivePattern);
+            };
+            let Some(row) = self.selected_note_row else {
+                return report_error(editor, PianoRollError::NoNoteSelected);
+            };
+            clipboard::plan_cut_note_block(project, pattern.id, row)
+        };
+        match result {
+            Ok((clipboard, command)) => {
+                if let Some(command) = command
+                    && let Err(error) = editor.apply(command)
+                {
+                    editor.report_ui_error(format!("Cut note failed: {error}"));
+                    return false;
+                }
+                let rows = clipboard.span_rows;
+                tracker.clipboard = Some(clipboard);
+                self.selected_note_row = None;
+                self.sync_after_command(editor, tracker);
+                editor.report_ui_info(format!("Cut note ({rows} row(s))."));
+                true
+            }
+            Err(error) => {
+                editor.report_ui_error(format!("Cut note failed: {error}"));
+                false
+            }
+        }
+    }
+
+    /// Paste clipboard content at the selected note row (or tracker row if no
+    /// note is selected).
+    pub fn paste_clipboard(
+        &mut self,
+        editor: &mut EditorState,
+        tracker: &mut TrackerState,
+    ) -> bool {
+        let Some(clipboard) = tracker.clipboard.clone() else {
+            editor.report_ui_error("Clipboard is empty.");
+            return false;
+        };
+        let dest_row = self.selected_note_row.unwrap_or(tracker.selection.row);
+        let Some((pattern_id, planned)) = ({
+            let Some(project) = editor.project() else {
+                return report_error(editor, PianoRollError::NoProject);
+            };
+            let Some(pattern) = tracker.selected_channel_pattern(project) else {
+                return report_error(editor, PianoRollError::NoActivePattern);
+            };
+            let pattern_id = pattern.id;
+            match clipboard::plan_paste(project, pattern_id, dest_row, &clipboard) {
+                Ok(command) => Some((pattern_id, command)),
+                Err(error) => {
+                    editor.report_ui_error(format!("Paste failed: {error}"));
+                    None
+                }
+            }
+        }) else {
+            return false;
+        };
+        match planned {
+            Some(command) => match editor.apply(command) {
+                Ok(_) => {
+                    self.selected_note_pattern = Some(pattern_id);
+                    self.selected_note_row = clipboard
+                        .rows
+                        .first()
+                        .filter(|row| row.note.is_some())
+                        .map(|_| dest_row);
+                    tracker.selection.row = dest_row;
+                    tracker.selection.field = CellField::Note;
+                    self.sync_after_command(editor, tracker);
+                    editor.report_ui_info(format!(
+                        "Pasted {} row(s) at row {}.",
+                        clipboard.span_rows, dest_row
+                    ));
+                    true
+                }
+                Err(error) => {
+                    editor.report_ui_error(format!("Paste failed: {error}"));
+                    false
+                }
+            },
+            None => false,
+        }
+    }
+
     /// Assign an existing pattern to the active order cell.
     pub fn assign_pattern(
         &mut self,
@@ -441,6 +572,9 @@ impl PianoRollState {
         action: PianoRollAction,
     ) -> bool {
         match action {
+            PianoRollAction::CopySelectedNote => self.copy_selected_note(editor, tracker),
+            PianoRollAction::CutSelectedNote => self.cut_selected_note(editor, tracker),
+            PianoRollAction::PasteClipboard => self.paste_clipboard(editor, tracker),
             PianoRollAction::AssignPattern(pattern) => {
                 let result = {
                     let Some(project) = editor.project() else {
@@ -654,6 +788,9 @@ enum PianoRollAction {
     ResizeSelected { end_delta: i32 },
     ResizeSelectedTo { end_row: u32 },
     DeleteSelected,
+    CopySelectedNote,
+    CutSelectedNote,
+    PasteClipboard,
     AssignPattern(PatternId),
 }
 
@@ -1051,7 +1188,7 @@ pub fn plan_resize_note(
     })
 }
 
-fn note_block_id(pattern: PatternId, row: u32) -> Id {
+pub(crate) fn note_block_id(pattern: PatternId, row: u32) -> Id {
     Id::unique(("chipcomposer_beta_piano_roll_note", pattern.0, row))
 }
 
@@ -1147,7 +1284,7 @@ pub fn show_piano_roll(
     let palette = Palette::new(high_contrast);
     ui.strong("Piano roll");
     ui.small(
-        "Click an empty grid cell to insert a note; click a note to select it; drag a note to move it; drag its right edge to resize its duration. Use the transport controls to compile and preview through the production engine.",
+        "Click empty grid to insert; click/drag notes to select, move, or resize. Use transport controls to compile and preview.",
     );
     if editor.project().is_none() {
         ui.label("No project open. Use New Project or Open in the top bar.");
@@ -1246,23 +1383,62 @@ pub fn show_piano_roll(
                 tracker::channel_full_name(channel)
             ));
         } else {
-            ui.horizontal_wrapped(|ui| {
-                ui.label("Assign pattern to active cell:");
-                let current_id = pattern.map(|pattern| pattern.id);
-                for candidate in &channel_patterns {
-                    let selected = current_id == Some(candidate.id);
-                    if ui
-                        .selectable_label(
-                            selected,
-                            format!("Assign pattern #{} {}", candidate.id.0, candidate.name),
-                        )
-                        .clicked()
-                        && !selected
-                    {
-                        pending_action = Some(PianoRollAction::AssignPattern(candidate.id));
+            let current_id = pattern.map(|pattern| pattern.id);
+            if channel_patterns.len() <= 6 {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label("Assign pattern to active cell:");
+                    for candidate in &channel_patterns {
+                        let selected = current_id == Some(candidate.id);
+                        if ui
+                            .selectable_label(
+                                selected,
+                                format!("Assign pattern #{} {}", candidate.id.0, candidate.name),
+                            )
+                            .clicked()
+                            && !selected
+                        {
+                            pending_action = Some(PianoRollAction::AssignPattern(candidate.id));
+                        }
                     }
-                }
-            });
+                });
+            } else {
+                // Keep large pattern catalogs bounded: only visible rows create
+                // interactive widgets.
+                ui.label("Assign pattern to active cell:");
+                ui.spacing_mut().item_spacing.y = 0.0;
+                let row_height = 20.0;
+                egui::ScrollArea::vertical()
+                    .id_salt("chipcomposer_beta_piano_roll_pattern_assign")
+                    .max_height(140.0)
+                    .show_rows(ui, row_height, channel_patterns.len(), |ui, range| {
+                        for index in range {
+                            let candidate = channel_patterns[index];
+                            let selected = current_id == Some(candidate.id);
+                            let (rect, _) = ui.allocate_exact_size(
+                                vec2(ui.available_width(), row_height),
+                                Sense::hover(),
+                            );
+                            let mut child = ui.new_child(
+                                UiBuilder::new()
+                                    .max_rect(rect)
+                                    .layout(egui::Layout::left_to_right(egui::Align::Center)),
+                            );
+                            if child
+                                .selectable_label(
+                                    selected,
+                                    format!(
+                                        "Assign pattern #{} {}",
+                                        candidate.id.0, candidate.name
+                                    ),
+                                )
+                                .clicked()
+                                && !selected
+                            {
+                                pending_action = Some(PianoRollAction::AssignPattern(candidate.id));
+                            }
+                        }
+                    });
+            }
         }
 
         match pattern {
@@ -1360,6 +1536,25 @@ fn show_pattern_grid(
                 .clicked()
             {
                 *pending_action = Some(PianoRollAction::DeleteSelected);
+            }
+            if ui
+                .add_enabled(has_selection, egui::Button::new("Copy note"))
+                .clicked()
+            {
+                *pending_action = Some(PianoRollAction::CopySelectedNote);
+            }
+            if ui
+                .add_enabled(has_selection, egui::Button::new("Cut note"))
+                .clicked()
+            {
+                *pending_action = Some(PianoRollAction::CutSelectedNote);
+            }
+            let has_clipboard = tracker.clipboard.is_some();
+            if ui
+                .add_enabled(has_clipboard, egui::Button::new("Paste note"))
+                .clicked()
+            {
+                *pending_action = Some(PianoRollAction::PasteClipboard);
             }
             ui.separator();
             if ui.button("Zoom in").clicked() {
@@ -1548,19 +1743,21 @@ fn show_pattern_grid(
                         },
                     ),
                 );
-                let key_id = piano_roll_key_id(pattern.channel, pitch);
-                let key_response = ui.interact(key_rect, key_id, Sense::hover());
-                let key_label = match pattern.channel {
-                    Channel::Pulse1 | Channel::Pulse2 | Channel::Triangle => {
-                        format!("Piano key {label}")
-                    }
-                    Channel::Noise => format!("Noise period {label}"),
-                    Channel::Dmc => format!("DMC rate {label}"),
-                };
-                let key_label_for_info = key_label.clone();
-                key_response.widget_info(move || {
-                    WidgetInfo::labeled(Role::Label, true, key_label_for_info.clone())
-                });
+                if key_rect.intersects(clip_rect) {
+                    let key_id = piano_roll_key_id(pattern.channel, pitch);
+                    let key_response = ui.interact(key_rect, key_id, Sense::hover());
+                    let key_label = match pattern.channel {
+                        Channel::Pulse1 | Channel::Pulse2 | Channel::Triangle => {
+                            format!("Piano key {label}")
+                        }
+                        Channel::Noise => format!("Noise period {label}"),
+                        Channel::Dmc => format!("DMC rate {label}"),
+                    };
+                    let key_label_for_info = key_label.clone();
+                    key_response.widget_info(move || {
+                        WidgetInfo::labeled(Role::Label, true, key_label_for_info.clone())
+                    });
+                }
             }
 
             let first_column = ((clip_rect.left() - grid_rect.left()) / row_width)
@@ -1616,6 +1813,9 @@ fn show_pattern_grid(
 
             for block in &blocks {
                 let rect = block_rect(grid_rect, row_width, pitch_height, pitch_count, block);
+                if !rect.intersects(clip_rect) {
+                    continue;
+                }
                 let selected = piano_roll.selected_note_pattern == Some(pattern.id)
                     && piano_roll.selected_note_row == Some(block.onset_row);
                 let channel_color = tracker::channel_color(pattern.channel);

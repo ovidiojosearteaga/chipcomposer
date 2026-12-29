@@ -3,9 +3,11 @@
 use std::sync::Arc;
 
 use nes_apu::{Apu, DmcMemory, NullDmaObserver, RenderingMode};
-use nes_hardware::{Region, cpu_clock_rate};
+use nes_hardware::{Channel, Region, cpu_clock_rate};
 
-use crate::command::{CommandSource, TransportCommand};
+use crate::command::{
+    CommandSource, PreviewNoteCommand, PreviewStopCommand, PreviewWrites, TransportCommand,
+};
 use crate::timeline::{ApuOperationKind, Timeline};
 
 const COMMAND_BUDGET: usize = 16;
@@ -184,6 +186,9 @@ pub struct TimelineCheckpoint {
     paused: bool,
     panic: bool,
     pending_seek: Option<PendingSeek>,
+    preview_apu: Apu<SliceDmcMemory, NullDmaObserver>,
+    preview_active_channels: u8,
+    preview_stop_writes: [PreviewWrites; Channel::COUNT],
 }
 
 impl TimelineCheckpoint {
@@ -206,6 +211,9 @@ pub struct TimelineContext {
     paused: bool,
     panic: bool,
     pending_seek: Option<PendingSeek>,
+    preview_apu: Apu<SliceDmcMemory, NullDmaObserver>,
+    preview_active_channels: u8,
+    preview_stop_writes: [PreviewWrites; Channel::COUNT],
 }
 
 impl TimelineContext {
@@ -223,6 +231,7 @@ impl TimelineContext {
     ) -> Self {
         let sample_rate = sample_rate.max(1);
         let apu = Self::make_apu(&timeline, sample_rate);
+        let preview_apu = Self::make_preview_apu(&timeline, sample_rate, rendering_mode);
         Self {
             timeline,
             apu,
@@ -235,6 +244,9 @@ impl TimelineContext {
             paused: false,
             panic: false,
             pending_seek: None,
+            preview_apu,
+            preview_active_channels: 0,
+            preview_stop_writes: [PreviewWrites::new(); Channel::COUNT],
         }
     }
 
@@ -292,7 +304,7 @@ impl TimelineContext {
         self.apu.digital_state()
     }
 
-    /// Capture complete APU/transport/render state.
+    /// Capture complete APU/transport/render/preview state.
     pub fn checkpoint(&self) -> TimelineCheckpoint {
         TimelineCheckpoint {
             apu: self.apu.clone(),
@@ -304,6 +316,9 @@ impl TimelineContext {
             paused: self.paused,
             panic: self.panic,
             pending_seek: self.pending_seek,
+            preview_apu: self.preview_apu.clone(),
+            preview_active_channels: self.preview_active_channels,
+            preview_stop_writes: self.preview_stop_writes,
         }
     }
 
@@ -318,6 +333,9 @@ impl TimelineContext {
         self.paused = checkpoint.paused;
         self.panic = checkpoint.panic;
         self.pending_seek = checkpoint.pending_seek;
+        self.preview_apu = checkpoint.preview_apu;
+        self.preview_active_channels = checkpoint.preview_active_channels;
+        self.preview_stop_writes = checkpoint.preview_stop_writes;
     }
 
     fn make_apu(timeline: &Timeline, sample_rate: u32) -> Apu<SliceDmcMemory, NullDmaObserver> {
@@ -334,6 +352,16 @@ impl TimelineContext {
             NullDmaObserver,
             sample_rate,
         )
+    }
+
+    fn make_preview_apu(
+        timeline: &Timeline,
+        sample_rate: u32,
+        rendering_mode: RenderingMode,
+    ) -> Apu<SliceDmcMemory, NullDmaObserver> {
+        let mut apu = Self::make_apu(timeline, sample_rate);
+        apu.set_rendering_mode(rendering_mode);
+        apu
     }
 
     fn reset_to(&mut self, cycle: u64) {
@@ -625,6 +653,62 @@ impl TimelineContext {
         }
     }
 
+    fn apply_preview_writes(&mut self, writes: PreviewWrites) {
+        let cycle = self.preview_apu.last_cycle();
+        for write in writes.as_slice() {
+            let _ = self
+                .preview_apu
+                .write_register(cycle, write.address, write.value);
+        }
+    }
+
+    fn apply_preview_note(&mut self, command: PreviewNoteCommand) {
+        if command.note_on.is_empty() {
+            return;
+        }
+        let index = command.channel.index();
+        self.preview_active_channels |= 1u8 << index;
+        self.preview_stop_writes[index] = command.note_off;
+        let cycle = self.preview_apu.last_cycle();
+        for write in command.note_on.as_slice() {
+            // Preview commands carry a single-channel `$4015` enable; merge
+            // the current active preview mask so other held preview channels
+            // stay enabled in the shared preview APU.
+            let value = if write.address == 0x4015 {
+                write.value | self.preview_active_channels
+            } else {
+                write.value
+            };
+            let _ = self.preview_apu.write_register(cycle, write.address, value);
+        }
+    }
+
+    fn apply_preview_stop(&mut self, command: PreviewStopCommand) {
+        let index = command.channel.index();
+        self.preview_active_channels &= !(1u8 << index);
+        self.preview_stop_writes[index] = command.note_off;
+        self.apply_preview_writes(command.note_off);
+    }
+
+    fn release_preview(&mut self) {
+        let active = self.preview_active_channels;
+        if active == 0 {
+            return;
+        }
+        for channel in Channel::ALL {
+            let index = channel.index();
+            if active & (1u8 << index) != 0 {
+                let writes = self.preview_stop_writes[index];
+                self.apply_preview_writes(writes);
+            }
+        }
+        self.preview_active_channels = 0;
+    }
+
+    fn render_preview_frames(&mut self, output_frames: &mut [i16]) {
+        self.preview_apu.render_mono_frames(output_frames);
+    }
+
     fn apply_command(&mut self, command: TransportCommand) {
         match command {
             TransportCommand::Play => {
@@ -633,6 +717,7 @@ impl TimelineContext {
             }
             TransportCommand::Pause => self.paused = true,
             TransportCommand::Stop => {
+                self.release_preview();
                 self.pending_seek = None;
                 self.reset_to(0);
                 self.paused = true;
@@ -648,7 +733,10 @@ impl TimelineContext {
                     self.reposition_operations(self.apu.last_cycle());
                 }
             }
+            TransportCommand::PreviewNote(command) => self.apply_preview_note(command),
+            TransportCommand::PreviewStop(command) => self.apply_preview_stop(command),
             TransportCommand::PanicSilence => {
+                self.release_preview();
                 self.panic = true;
                 self.paused = true;
             }
@@ -672,20 +760,42 @@ impl EngineContext for TimelineContext {
         if self.pending_seek.is_some() {
             let _ = self.progress_pending_seek();
         }
-        // While a seek was pending (including the callback that finishes it),
-        // emit silence and do not render past the target. A small seek that
-        // starts and completes synchronously in the command phase preserves
-        // the previous same-callback behavior.
-        if self.pending_seek.is_some() || pending_at_entry {
+        if self.panic {
             output_frames.fill(0);
             return;
         }
-        if self.paused || self.panic {
-            output_frames.fill(0);
+        // While a seek was pending (including the callback that finishes it),
+        // do not render past the target. A small seek that starts and completes
+        // synchronously in the command phase preserves the previous
+        // same-callback behavior. Preview remains independent of timeline
+        // transport and continues to sound when no panic is active.
+        if self.pending_seek.is_some() || pending_at_entry {
+            if self.preview_active_channels == 0 {
+                output_frames.fill(0);
+            } else {
+                self.render_preview_frames(output_frames);
+            }
+            return;
+        }
+        if self.paused {
+            if self.preview_active_channels == 0 {
+                output_frames.fill(0);
+            } else {
+                self.render_preview_frames(output_frames);
+            }
+            return;
+        }
+        if self.preview_active_channels == 0 {
+            for sample in output_frames {
+                *sample = self.process_frame();
+            }
             return;
         }
         for sample in output_frames {
-            *sample = self.process_frame();
+            let timeline_sample = self.process_frame();
+            let mut preview_sample = [0i16; 1];
+            self.preview_apu.render_mono_frames(&mut preview_sample);
+            *sample = timeline_sample.saturating_add(preview_sample[0]);
         }
     }
 }

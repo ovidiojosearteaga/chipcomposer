@@ -26,12 +26,12 @@ Milestone 3 ACCEPTED on 2026-12-27 for the documented A1–A4 scope (4/4 technic
 criteria PASS)** — see the final acceptance row,
 [`milestone-3-acceptance.md`](milestone-3-acceptance.md), and
 [`milestone-3-owner-decisions.md`](milestone-3-owner-decisions.md).
-**Mandatory Milestone 4 is IN PROGRESS (first vertical slice and Block 2
-stability/recovery slice implemented; NOT accepted)** under the owner's
-2026-12-27 kickoff; see
-[`milestone-4-progress.md`](milestone-4-progress.md). M4 acceptance, remaining
-Phase 4 tasks/criteria, external gates, and accepted M1–M3 statuses are
-unchanged.
+**Mandatory Milestone 4 is IN PROGRESS (first vertical slice, Block 2
+stability/recovery slice, Block 3 arrangement/editing slice, and M4 completion
+evidence slice implemented; NOT accepted)** under the owner's 2026-12-27
+kickoff; see [`milestone-4-progress.md`](milestone-4-progress.md). M4
+acceptance, owner acceptance decision, external gates, and accepted M1–M3
+statuses remain separate/unchanged.
 
 | Milestone | Status | Report |
 |---|---|---|
@@ -53,7 +53,7 @@ unchanged.
 | **Mandatory Milestone 3 final acceptance (2026-12-27)** | **ACCEPTED on documented scope — technical criteria A1–A4 = 4/4 PASS; owner direction recorded; focused independent QA PASS; all limitations/exclusions/provisional items and gates unchanged; no physical NES/analog, production driver, export/target-driver parity, ADR-006/Phase 0 resolution, M1/M2 reopening, or M4 acceptance implied; authorized M4 work unaffected** | [final acceptance record](milestone-3-acceptance.md); [owner decision §1](milestone-3-owner-decisions.md); [independent QA](milestone-3-independent-qa.md); [implementation report](milestone-3-completion.md) |
 | Phase 3: Domain→engine compiler, macros, loops, checkpoint, mock/CPAL controllers, consumer workflow | **M3 implementation completed 2026-12-26 under explicit owner exception (at that time M2 was not yet accepted); acceptance criteria A1–A4 met with deterministic evidence and formally ACCEPTED 2026-12-27; strict target/export parity and physical-device validation remain gated** | [milestone-3-completion.md](milestone-3-completion.md); [acceptance](milestone-3-acceptance.md); [independent QA](milestone-3-independent-qa.md); historical [phase-3-domain-engine-integration.md](phase-3-domain-engine-integration.md) |
 | Beta GUI prototype (BETA-01 + authorized first editor slice) | **Internal-only prototype executed 2026-12-26; framework not adopted, Phase 0 NOT EXITED, M1 closed; at that time M2 was not accepted (see final M2 acceptance row); `cargo deny` license/advisory gate failed** | [beta-gui-framework-spike-report.md](beta-gui-framework-spike-report.md) |
-| Mandatory Milestone 4 implementation (first vertical slice, 2026-12-27; Block 2 stability/recovery slice 2026-12-28) | **IN PROGRESS — NOT ACCEPTED.** New empty project with starter instruments, Piano Roll edit/undo/save-reopen, production `compile_song` integration, GUI transport through the shared `PlaybackController` (mock + CPAL), explicit compile/device failure preservation, real-device evidence on explicit host devices. Block 2 adds background autosave/explicit recovery, explicit device-failure recovery/retry, bounded background package I/O/compile/prepare/device lifecycle, and dedicated deterministic tests. Original M4 tasks/A1–A3 remain partial/not met; M4 acceptance not granted; M2/M3 accepted records unchanged. | [milestone-4-progress.md](milestone-4-progress.md); [first-slice independent QA](milestone-4-independent-qa.md); [Block 2 QA](milestone-4-block-2-independent-qa.md) |
+| Mandatory Milestone 4 implementation (first vertical slice, 2026-12-27; Block 2 stability/recovery slice 2026-12-28; Block 3 arrangement/editing slice 2026-12-28; completion slice 2026-12-28) | **IN PROGRESS — NOT ACCEPTED.** New empty project with starter instruments, Piano Roll edit/undo/save-reopen, production `compile_song` integration, GUI transport through the shared `PlaybackController` (mock + CPAL), explicit compile/device failure preservation, real-device evidence on explicit host devices. Block 2 adds background autosave/explicit recovery, explicit device-failure recovery/retry, bounded background package I/O/compile/prepare/device lifecycle, and dedicated deterministic tests. Block 3 adds canonical arrangement timeline/multi-channel matrix, pattern browser/reuse/occurrence navigation, section/order structure editing, tracker/piano-roll clipboard (copy/cut/paste/range/note-duration), and effect-column editing/validation. Completion slice adds mode/menu/settings/job-center/command-palette UI, shortcut router, tracker keyboard/focus-loss/stuck-key coverage, standard/stress GUI fixtures with release virtualization/responsiveness evidence, background domain validation, mock-export failure injection (no-artifact Phase 8 seam), monitor scopes/meters projections, and device-selection UX; QA remediation virtualizes the Arrangement pattern picker and samples mode, caches arrangement summaries per session/revision, adds keyboard focus/selection/Enter to the command palette, and blocks shortcuts behind modal dialogs. M4 tasks/A1–A3 evidence recorded as MET for deterministic/measured scope with retained platform/reference-hardware/Phase 8 gates; completion QA final advisory verdict PASS WITH FINDINGS (F1/F2 resolved); acceptance-preparation record recommends **NOT READY FOR ACCEPTANCE** pending native A1 focus/stuck-note and strict A2/T5/T6 evidence/scope decisions; M4 acceptance remains a separate owner decision; M2/M3 accepted records unchanged. | [milestone-4-progress.md](milestone-4-progress.md); [acceptance preparation](milestone-4-acceptance-preparation.md); [first-slice independent QA](milestone-4-independent-qa.md); [Block 2 QA](milestone-4-block-2-independent-qa.md); [Block 3 QA](milestone-4-block-3-independent-qa.md); [completion QA](milestone-4-completion-independent-qa.md) |
 | Phase 1F: Owner-decision remediation (Strict Target static hardware, historical v1 golden, typed package errors, preset extensions, API/status reconciliation) | **Prior remediation record; later Milestone 1 closure and scoped Record A approval are recorded below** | [phase-1f-owner-decision-remediation.md](phase-1f-owner-decision-remediation.md) |
 | Milestone 1 closure: Project JSON v2 scope, exact inventory, package/store boundaries | **Record A APPROVED; Record B/Milestone 1 ACCEPTED within stated scope; Phase 0 NOT EXITED** | [closure packet](milestone-1-remediation/13-milestone-1-acceptance-preparation.md) |
 
@@ -238,6 +238,26 @@ in [`milestone-4-progress.md`](milestone-4-progress.md) with independent QA in
 IN PROGRESS and NOT accepted**, and the current work does not interpret the
 kickoff as freezing provisional APIs, approving a production driver, or
 authorizing unrelated scope.
+
+**M4 update (2026-12-28):** Blocks 2–3 (autosave/recovery/device recovery,
+arrangement/pattern/clipboard/effects) and the M4 completion slice (modes,
+menus/settings/job center, shortcut router, keyboard/focus-loss coverage,
+standard/stress responsiveness/virtualization evidence, background validation,
+mock-export failure injection, monitor scope projections, device selection)
+are recorded in [`milestone-4-progress.md`](milestone-4-progress.md) §8–§10.
+The completion slice records evidence for original tasks T1–T6 and criteria
+A1–A3 for deterministic/measured scope, and includes initial independent QA
+remediation for virtualized/bounded arrangement and samples pickers, cached
+arrangement summaries, keyboard command-palette focus/selection/Enter, and
+modal shortcut blocking (final QA advisory verdict PASS WITH FINDINGS, see
+[`milestone-4-completion-independent-qa.md`](milestone-4-completion-independent-qa.md)); explicit limitations remain (the 2026-12-29
+[acceptance-preparation record](milestone-4-acceptance-preparation.md) recommends
+NOT READY for acceptance pending unmet/scope-qualified original requirements):
+host-only rather than approved-reference-hardware performance evidence,
+headless/egui rather than physical OS native focus/screen-reader/IME matrix,
+no-artifact mock export with real exporter recovery deferred to Phase 8, and
+unchanged Phase 0/ADR/license/driver/production-parity gates. **M4 remains IN
+PROGRESS and NOT accepted; owner acceptance is separate and not implied.**
 
 The Project JSON v2 freeze is approved within Record A's exact scope; external
 APU conformance and other listed gates remain open.

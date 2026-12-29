@@ -4,6 +4,7 @@
 //! Every document mutation is issued as a supported `DomainCommand` through
 //! [`EditorState`]. Rendering only builds widgets/interactions for visible rows.
 
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 use std::sync::OnceLock;
 
@@ -18,6 +19,7 @@ use nes_domain::{
 };
 use nes_hardware::Channel;
 
+use crate::clipboard::{self, PatternClipboard};
 use crate::editor::EditorState;
 
 /// Tracker row height in logical points.
@@ -159,6 +161,35 @@ impl fmt::Display for CellParseError {
 
 impl std::error::Error for CellParseError {}
 
+/// Bounded physical-key audition event emitted by the tracker for the app/playback layer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PhysicalAuditionEvent {
+    /// Start direct-APU preview for `channel` using canonical instrument/note.
+    NoteOn {
+        /// Target tracker channel.
+        channel: Channel,
+        /// Canonical instrument resolved from the selected pattern/row.
+        instrument: InstrumentId,
+        /// Chromatic physical-key note.
+        note: NoteValue,
+    },
+    /// Stop preview on one channel.
+    NoteOff {
+        /// Target tracker channel.
+        channel: Channel,
+    },
+    /// Stop every preview (queue overflow recovery/focus cleanup).
+    StopAll,
+}
+
+/// Maximum pending audition events buffered before collapsing to `StopAll`.
+pub const MAX_PENDING_AUDITION_EVENTS: usize = 32;
+
+#[derive(Debug, Clone, Copy)]
+struct HeldAuditionNote {
+    channel: Channel,
+}
+
 /// Tracker keyboard/edit state.
 #[derive(Debug, Clone)]
 pub struct TrackerState {
@@ -168,12 +199,25 @@ pub struct TrackerState {
     pub entry: Option<String>,
     /// Whether physical QWERTY positions enter chromatic notes directly.
     pub physical_piano_mode: bool,
+    /// Whether physical piano keys also emit direct-APU audition preview events.
+    pub audition_physical_keys: bool,
     /// Base octave for physical piano entry.
     pub piano_octave: i8,
     /// Request scroll to this row on the next render.
     pub pending_scroll_to_row: Option<u32>,
     /// Request egui keyboard focus on the selected cell.
     pub focus_requested: bool,
+    /// Anchor row for optional multi-row selection (Shift+Arrow).
+    pub selection_anchor_row: Option<u32>,
+    /// Effect column used when editing/displaying the Effect tracker field.
+    pub effect_column: u8,
+    /// Shared pattern clipboard populated by tracker/piano-roll copy/cut.
+    pub clipboard: Option<PatternClipboard>,
+    /// Physical keys currently held while physical-piano entry is active.
+    held_physical_keys: BTreeSet<Key>,
+    audition_held_notes: BTreeMap<Key, HeldAuditionNote>,
+    audition_active_key: [Option<Key>; Channel::COUNT],
+    pending_audition_events: VecDeque<PhysicalAuditionEvent>,
 }
 
 impl Default for TrackerState {
@@ -189,9 +233,17 @@ impl TrackerState {
             selection: TrackerSelection::default(),
             entry: None,
             physical_piano_mode: false,
+            audition_physical_keys: false,
             piano_octave: 4,
             pending_scroll_to_row: Some(0),
             focus_requested: true,
+            selection_anchor_row: None,
+            effect_column: 0,
+            clipboard: None,
+            held_physical_keys: BTreeSet::new(),
+            audition_held_notes: BTreeMap::new(),
+            audition_active_key: [None; Channel::COUNT],
+            pending_audition_events: VecDeque::new(),
         }
     }
 
@@ -220,6 +272,15 @@ impl TrackerState {
             return;
         };
         let section_changed = self.selection.section != Some(section.id);
+        if section.orders.is_empty() {
+            self.selection.song = Some(song.id);
+            self.selection.section = Some(section.id);
+            self.selection.order = None;
+            self.selection.row = 0;
+            self.selection.field = CellField::Note;
+            self.selection_anchor_row = None;
+            return;
+        }
         let order_index = self
             .selection
             .order
@@ -234,11 +295,17 @@ impl TrackerState {
                 .unwrap_or(Channel::Pulse1);
             self.selection.field = CellField::Note;
             self.selection.row = 0;
+            self.selection_anchor_row = None;
         }
         self.selection.song = Some(song.id);
         self.selection.section = Some(section.id);
         self.selection.order = Some(order_index);
         self.selection.row = self.selection.row.min(order.row_count.saturating_sub(1));
+        if let Some(anchor) = self.selection_anchor_row
+            && anchor >= order.row_count
+        {
+            self.selection_anchor_row = None;
+        }
     }
 
     /// Selected song, if resolvable.
@@ -302,7 +369,7 @@ impl TrackerState {
             return "---".to_owned();
         };
         let pattern_row = pattern_row_at(pattern, row);
-        format_cell_from_row(pattern_row, field)
+        format_cell_from_row(pattern_row, field, self.effect_column)
     }
 
     /// Textual summary of the selected cell for visible/accessible status.
@@ -333,6 +400,229 @@ impl TrackerState {
         )
     }
 
+    /// Inclusive selected row range (single row when no range anchor exists).
+    pub fn selected_row_range(&self) -> (u32, u32) {
+        match self.selection_anchor_row {
+            Some(anchor) if anchor != self.selection.row => (
+                anchor.min(self.selection.row),
+                anchor.max(self.selection.row),
+            ),
+            _ => (self.selection.row, self.selection.row),
+        }
+    }
+
+    /// Copy the current selected row range from the active channel pattern.
+    pub fn copy_selected_rows(&mut self, editor: &mut EditorState) -> bool {
+        let (start, end) = self.selected_row_range();
+        let result = {
+            let Some(project) = editor.project() else {
+                return false;
+            };
+            let Some(order) = self.selected_order(project) else {
+                return false;
+            };
+            let Some(pattern_id) = order.order.cells[self.selection.channel.index()] else {
+                editor.report_ui_error("No pattern is assigned to the active channel cell.");
+                return false;
+            };
+            clipboard::copy_range(project, pattern_id, start, end)
+        };
+        match result {
+            Ok(clipboard) => {
+                let rows = clipboard.span_rows;
+                self.clipboard = Some(clipboard);
+                editor.report_ui_info(format!(
+                    "Copied {rows} row(s) from {}.",
+                    channel_full_name(self.selection.channel)
+                ));
+                true
+            }
+            Err(error) => {
+                editor.report_ui_error(format!("Copy failed: {error}"));
+                false
+            }
+        }
+    }
+
+    /// Cut the current selected row range, updating the clipboard only on
+    /// successful atomic command application.
+    pub fn cut_selected_rows(&mut self, editor: &mut EditorState) -> bool {
+        let (start, end) = self.selected_row_range();
+        let result = {
+            let Some(project) = editor.project() else {
+                return false;
+            };
+            let Some(order) = self.selected_order(project) else {
+                return false;
+            };
+            let Some(pattern_id) = order.order.cells[self.selection.channel.index()] else {
+                editor.report_ui_error("No pattern is assigned to the active channel cell.");
+                return false;
+            };
+            clipboard::plan_cut_range(project, pattern_id, start, end)
+        };
+        match result {
+            Ok((clipboard, command)) => {
+                if let Some(command) = command
+                    && let Err(error) = editor.apply(command)
+                {
+                    editor.report_ui_error(format!("Cut failed: {error}"));
+                    return false;
+                }
+                let rows = clipboard.span_rows;
+                self.clipboard = Some(clipboard);
+                editor.report_ui_info(format!("Cut {rows} row(s)."));
+                true
+            }
+            Err(error) => {
+                editor.report_ui_error(format!("Cut failed: {error}"));
+                false
+            }
+        }
+    }
+
+    /// Paste clipboard rows at the selected row in the active channel pattern.
+    pub fn paste_selected_rows(&mut self, editor: &mut EditorState) -> bool {
+        let Some(clipboard) = self.clipboard.clone() else {
+            editor.report_ui_error("Clipboard is empty.");
+            return false;
+        };
+        let result = {
+            let Some(project) = editor.project() else {
+                return false;
+            };
+            let Some(order) = self.selected_order(project) else {
+                return false;
+            };
+            let Some(pattern_id) = order.order.cells[self.selection.channel.index()] else {
+                editor.report_ui_error("No pattern is assigned to the active channel cell.");
+                return false;
+            };
+            clipboard::plan_paste(project, pattern_id, self.selection.row, &clipboard)
+        };
+        match result {
+            Ok(Some(command)) => match editor.apply(command) {
+                Ok(_) => {
+                    editor.report_ui_info(format!(
+                        "Pasted {} row(s) at row {}.",
+                        clipboard.span_rows, self.selection.row
+                    ));
+                    true
+                }
+                Err(error) => {
+                    editor.report_ui_error(format!("Paste failed: {error}"));
+                    false
+                }
+            },
+            Ok(None) => false,
+            Err(error) => {
+                editor.report_ui_error(format!("Paste failed: {error}"));
+                false
+            }
+        }
+    }
+
+    /// Number of physical keys currently held for physical-piano entry.
+    pub fn held_physical_key_count(&self) -> usize {
+        self.held_physical_keys.len()
+    }
+
+    /// Clear transient keyboard/held-note state when the window loses focus so
+    /// no physical key, partial cell entry, or audition note can remain stuck.
+    pub fn handle_focus_lost(&mut self) -> bool {
+        let had_held = !self.held_physical_keys.is_empty();
+        let had_entry = self.entry.take().is_some();
+        let had_audition = self.clear_audition_state();
+        self.held_physical_keys.clear();
+        had_held || had_entry || had_audition
+    }
+
+    /// Pending physical-key audition events waiting for the app/playback layer.
+    pub fn has_pending_audition_events(&self) -> bool {
+        !self.pending_audition_events.is_empty()
+    }
+
+    /// Drain pending bounded physical-key audition events in emission order.
+    pub fn take_audition_events(&mut self) -> Vec<PhysicalAuditionEvent> {
+        self.pending_audition_events.drain(..).collect()
+    }
+
+    /// Queue `NoteOff` for every currently active audition channel and clear
+    /// held-key audition tracking. Used when audition is disabled while keys
+    /// are still held.
+    pub fn release_all_audition(&mut self) {
+        let mut channels = Vec::new();
+        for (index, slot) in self.audition_active_key.iter_mut().enumerate() {
+            if slot.take().is_some()
+                && let Some(channel) = Channel::from_index(index)
+            {
+                channels.push(channel);
+            }
+        }
+        for channel in channels {
+            self.push_audition_event(PhysicalAuditionEvent::NoteOff { channel });
+        }
+        self.audition_held_notes.clear();
+    }
+
+    fn clear_audition_state(&mut self) -> bool {
+        let had_audition = !self.audition_held_notes.is_empty()
+            || self.audition_active_key.iter().any(Option::is_some)
+            || !self.pending_audition_events.is_empty();
+        self.audition_held_notes.clear();
+        self.audition_active_key = [None; Channel::COUNT];
+        self.pending_audition_events.clear();
+        had_audition
+    }
+
+    fn push_audition_event(&mut self, event: PhysicalAuditionEvent) {
+        if self.pending_audition_events.len() >= MAX_PENDING_AUDITION_EVENTS {
+            self.audition_held_notes.clear();
+            self.audition_active_key = [None; Channel::COUNT];
+            self.pending_audition_events.clear();
+            self.pending_audition_events
+                .push_back(PhysicalAuditionEvent::StopAll);
+        } else {
+            self.pending_audition_events.push_back(event);
+        }
+    }
+
+    fn resolve_audition_instrument(&self, editor: &EditorState) -> Option<InstrumentId> {
+        let project = editor.project()?;
+        let pattern = self.selected_channel_pattern(project)?;
+        pattern
+            .rows
+            .iter()
+            .rev()
+            .find(|row| row.row.0 <= self.selection.row && row.instrument.is_some())
+            .and_then(|row| row.instrument)
+    }
+
+    fn select_all_rows(&mut self, editor: &mut EditorState) -> bool {
+        let Some(last) = self.last_row(editor) else {
+            return false;
+        };
+        if self.selection.row == last && self.selection_anchor_row == Some(0) {
+            return false;
+        }
+        self.selection_anchor_row = Some(0);
+        self.selection.row = last;
+        self.entry = None;
+        self.pending_scroll_to_row = Some(last);
+        self.focus_requested = true;
+        true
+    }
+
+    fn cycle_effect_column(&mut self, delta: i32) -> bool {
+        let next = (i32::from(self.effect_column) + delta).rem_euclid(4) as u8;
+        if next == self.effect_column {
+            return false;
+        }
+        self.effect_column = next;
+        self.entry = None;
+        true
+    }
+
     /// Process one frame of egui events while the tracker owns keyboard focus.
     ///
     /// Returns whether the tracker consumed/changed anything.
@@ -349,11 +639,56 @@ impl TrackerState {
                 Event::Key {
                     key,
                     physical_key,
-                    pressed: true,
+                    pressed,
                     repeat: false,
                     modifiers,
                 } => {
-                    changed |= self.handle_key(*key, *physical_key, *modifiers, editor);
+                    let physical = physical_key.unwrap_or(*key);
+                    if *pressed {
+                        let command = modifiers.command || modifiers.ctrl;
+                        let channel = self.selection.channel;
+                        let midi = physical_note_from_key(physical, self.piano_octave);
+                        let physical_note_context = self.physical_piano_mode
+                            && self.selection.field == CellField::Note
+                            && is_chromatic_channel(channel)
+                            && !command
+                            && !modifiers.alt
+                            && midi.is_some();
+                        if physical_note_context {
+                            let was_new = self.held_physical_keys.insert(physical);
+                            if was_new
+                                && self.audition_physical_keys
+                                && let Some(midi) = midi
+                                && let Some(instrument) = self.resolve_audition_instrument(editor)
+                            {
+                                self.audition_held_notes
+                                    .insert(physical, HeldAuditionNote { channel });
+                                self.audition_active_key[channel.index()] = Some(physical);
+                                self.push_audition_event(PhysicalAuditionEvent::NoteOn {
+                                    channel,
+                                    instrument,
+                                    note: NoteValue::Chromatic {
+                                        midi: MidiNote(midi),
+                                    },
+                                });
+                                changed = true;
+                            }
+                        }
+                        changed |= self.handle_key(*key, *physical_key, *modifiers, editor);
+                    } else {
+                        if self.held_physical_keys.remove(&physical) {
+                            changed = true;
+                        }
+                        if let Some(held) = self.audition_held_notes.remove(&physical)
+                            && self.audition_active_key[held.channel.index()] == Some(physical)
+                        {
+                            self.audition_active_key[held.channel.index()] = None;
+                            self.push_audition_event(PhysicalAuditionEvent::NoteOff {
+                                channel: held.channel,
+                            });
+                            changed = true;
+                        }
+                    }
                 }
                 Event::Text(text) if !suppress_note_text => {
                     changed |= self.handle_text(text, editor);
@@ -377,6 +712,14 @@ impl TrackerState {
                 Key::Z if modifiers.shift => return editor.redo().is_ok(),
                 Key::Z => return editor.undo().is_ok(),
                 Key::Y => return editor.redo().is_ok(),
+                Key::C if self.entry.is_none() => return self.copy_selected_rows(editor),
+                Key::X if self.entry.is_none() => return self.cut_selected_rows(editor),
+                Key::V if self.entry.is_none() => return self.paste_selected_rows(editor),
+                Key::A if self.entry.is_none() => return self.select_all_rows(editor),
+                Key::E if self.entry.is_none() => {
+                    let delta = if modifiers.shift { -1 } else { 1 };
+                    return self.cycle_effect_column(delta);
+                }
                 Key::ArrowUp => return self.move_order(-1, editor),
                 Key::ArrowDown => return self.move_order(1, editor),
                 _ => {}
@@ -386,6 +729,8 @@ impl TrackerState {
             return false;
         }
         match logical {
+            Key::ArrowUp if modifiers.shift => self.extend_row_selection(-1, editor),
+            Key::ArrowDown if modifiers.shift => self.extend_row_selection(1, editor),
             Key::ArrowUp => self.move_row(-1, editor),
             Key::ArrowDown => self.move_row(1, editor),
             Key::PageUp => self.move_row(-16, editor),
@@ -466,6 +811,26 @@ impl TrackerState {
             return false;
         }
         self.selection.row = clamped;
+        self.selection_anchor_row = None;
+        self.entry = None;
+        self.pending_scroll_to_row = Some(clamped);
+        self.focus_requested = true;
+        true
+    }
+
+    fn extend_row_selection(&mut self, delta: i32, editor: &mut EditorState) -> bool {
+        let Some(last) = self.last_row(editor) else {
+            return false;
+        };
+        let next = i64::from(self.selection.row) + i64::from(delta);
+        let clamped = next.clamp(0, i64::from(last)) as u32;
+        if clamped == self.selection.row {
+            return false;
+        }
+        if self.selection_anchor_row.is_none() {
+            self.selection_anchor_row = Some(self.selection.row);
+        }
+        self.selection.row = clamped;
         self.entry = None;
         self.pending_scroll_to_row = Some(clamped);
         self.focus_requested = true;
@@ -481,6 +846,7 @@ impl TrackerState {
             return false;
         }
         self.selection.row = clamped;
+        self.selection_anchor_row = None;
         self.entry = None;
         self.pending_scroll_to_row = Some(clamped);
         self.focus_requested = true;
@@ -518,6 +884,7 @@ impl TrackerState {
         self.selection.channel = next_channel;
         self.selection.field = next_field;
         self.selection.row = self.selection.row.min(last_row);
+        self.selection_anchor_row = None;
         self.entry = None;
         self.pending_scroll_to_row = Some(self.selection.row);
         self.focus_requested = true;
@@ -540,6 +907,7 @@ impl TrackerState {
         let next_row_count = order.section.orders[next as usize].row_count;
         self.selection.order = Some(next_index);
         self.selection.row = self.selection.row.min(next_row_count.saturating_sub(1));
+        self.selection_anchor_row = None;
         self.entry = None;
         self.pending_scroll_to_row = Some(self.selection.row);
         self.focus_requested = true;
@@ -659,11 +1027,14 @@ impl TrackerState {
                 }))
             }
             CellField::Effect => {
-                let effect = parse_effect_token(buffer)?;
+                let mut effect = parse_effect_token(buffer)?;
+                if let Some(event) = effect.as_mut() {
+                    event.column = self.effect_column;
+                }
                 Ok(Some(DomainCommand::SetEffect {
                     pattern: pattern_id,
                     row: RowIndex(self.selection.row),
-                    column: 0,
+                    column: self.effect_column,
                     effect,
                 }))
             }
@@ -740,7 +1111,7 @@ impl TrackerState {
             CellField::Effect => DomainCommand::SetEffect {
                 pattern: pattern_id,
                 row: RowIndex(self.selection.row),
-                column: 0,
+                column: self.effect_column,
                 effect: None,
             },
         })
@@ -805,7 +1176,7 @@ fn pattern_row_at(pattern: &Pattern, row: u32) -> Option<&PatternRow> {
         .map(|index| &pattern.rows[index])
 }
 
-fn format_cell_from_row(row: Option<&PatternRow>, field: CellField) -> String {
+fn format_cell_from_row(row: Option<&PatternRow>, field: CellField, effect_column: u8) -> String {
     match field {
         CellField::Note => row
             .and_then(|row| row.note.as_ref())
@@ -813,9 +1184,11 @@ fn format_cell_from_row(row: Option<&PatternRow>, field: CellField) -> String {
             .unwrap_or_else(|| "---".to_owned()),
         CellField::Instrument => format_instrument_id(row.and_then(|row| row.instrument)),
         CellField::Volume => format_volume(row.and_then(|row| row.volume.as_ref())),
-        CellField::Effect => format_effect_event(
-            row.and_then(|row| row.effects.iter().find(|effect| effect.column == 0)),
-        ),
+        CellField::Effect => format_effect_event(row.and_then(|row| {
+            row.effects
+                .iter()
+                .find(|effect| effect.column == effect_column)
+        })),
     }
 }
 
@@ -1201,6 +1574,14 @@ pub fn show_tracker(
             &mut tracker.physical_piano_mode,
             "Physical piano keys (QWERTY positions)",
         );
+        let audition_before = tracker.audition_physical_keys;
+        ui.checkbox(
+            &mut tracker.audition_physical_keys,
+            "Audition physical keys",
+        );
+        if audition_before && !tracker.audition_physical_keys {
+            tracker.release_all_audition();
+        }
         ui.label(format!("Piano octave: {}", tracker.piano_octave));
         if ui.button("Octave down").clicked() {
             tracker.piano_octave = tracker.piano_octave.saturating_sub(1).max(0);
@@ -1211,9 +1592,36 @@ pub fn show_tracker(
         if ui.button("Refocus tracker cell").clicked() {
             tracker.focus_requested = true;
         }
+        ui.separator();
+        ui.label("Effect column:");
+        for column in 0..=3 {
+            if ui
+                .selectable_label(tracker.effect_column == column, format!("Fx col {column}"))
+                .clicked()
+            {
+                tracker.effect_column = column;
+            }
+        }
+        ui.separator();
+        if ui.button("Copy rows").clicked() {
+            tracker.copy_selected_rows(editor);
+        }
+        if ui.button("Cut rows").clicked() {
+            tracker.cut_selected_rows(editor);
+        }
+        if ui.button("Paste rows").clicked() {
+            tracker.paste_selected_rows(editor);
+        }
+        if let Some(clipboard) = &tracker.clipboard {
+            ui.label(format!(
+                "Clipboard: {} rows from {}",
+                clipboard.span_rows,
+                channel_short_code(clipboard.channel)
+            ));
+        }
     });
     ui.small(
-        "Active tracker routing when a cell is focused. Arrows/Tab move; Enter commits; Esc cancels; Delete clears; Ctrl+Z/Ctrl+Shift+Z undo/redo; physical piano keys apply when enabled.",
+        "Active tracker routing when a cell is focused. Arrows/Tab move; Shift+Arrow selects rows; Ctrl+A selects all rows; Enter commits; Esc cancels; Delete clears; Ctrl+C/X/V copy/cut/paste; Ctrl+E/Ctrl+Shift+E cycle effect column; Ctrl+Z/Ctrl+Shift+Z undo/redo; physical piano keys apply when enabled; audition is opt-in and stops on release/focus loss.",
     );
 
     let Some(project) = editor.project() else {
@@ -1285,7 +1693,11 @@ pub fn show_tracker(
 
     let selected = tracker.selection.clone();
     let entry = tracker.entry.clone();
+    let selected_effect_column = tracker.effect_column;
 
+    // show_rows computes row height from the current item spacing, so spacing
+    // must be zeroed before the viewport math (not only inside the closure).
+    ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
     let viewport_height = ui.available_height().max(TRACKER_ROW_HEIGHT);
     let content_height = total_rows as f32 * TRACKER_ROW_HEIGHT;
     let max_offset = (content_height - viewport_height).max(0.0);
@@ -1365,7 +1777,8 @@ pub fn show_tracker(
                         vec2(width, TRACKER_ROW_HEIGHT),
                     );
                     let is_selected = selected_cell == (row, channel, field);
-                    let base_value = format_cell_from_row(pattern_row, field);
+                    let base_value =
+                        format_cell_from_row(pattern_row, field, selected_effect_column);
                     let display_value = if is_selected && entry.is_some() {
                         let entry = entry.as_deref().unwrap_or_default();
                         if entry.is_empty() {
@@ -1528,6 +1941,7 @@ pub fn select_pattern_occurrence(
                         tracker.selection.channel = channel;
                         tracker.selection.row = row.0.min(order.row_count.saturating_sub(1));
                         tracker.selection.field = field.unwrap_or(CellField::Note);
+                        tracker.selection_anchor_row = None;
                         tracker.entry = None;
                         tracker.pending_scroll_to_row = Some(tracker.selection.row);
                         tracker.focus_requested = true;

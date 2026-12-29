@@ -11,13 +11,59 @@ use nes_domain::{
 };
 use nes_hardware::Channel;
 
+use crate::arrangement::{self, ArrangementState};
 use crate::autosave::{AutosaveManager, AutosaveStatus, RecoveryState};
 use crate::editor::{EditorState, OpenOutcome, StatusKind};
+use crate::mock_export::{MockExportFailure, MockExportManager, MockExportStatus};
 use crate::piano_roll::PianoRollState;
 use crate::playback::{DeviceStatus, PlaybackManager};
 use crate::project_io::{EditorJobCompletion, EditorJobs};
-use crate::tracker::{self, CellField, TrackerState};
+use crate::shortcuts::{ShortcutAction, ShortcutRouter};
+use crate::tracker::{self, CellField, PhysicalAuditionEvent, TrackerState};
+use crate::validation::ValidationManager;
 use crate::workspace::{LayoutError, PanelTab, WorkspaceLayout, default_layout_path};
+
+fn open_path_field_id() -> Id {
+    Id::unique("chipcomposer_open_path_path")
+}
+
+/// Primary application modes from the proposed UX hierarchy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum AppMode {
+    /// Compose workspace (default docked panels).
+    #[default]
+    Compose,
+    /// Instrument inspection workspace.
+    Instruments,
+    /// DMC sample inspection workspace.
+    Samples,
+    /// Expanded arrangement workspace.
+    Arrange,
+    /// Export review and mock-export failure-injection workspace.
+    Export,
+}
+
+impl AppMode {
+    /// All modes in shortcut/tab order.
+    pub const ALL: [Self; 5] = [
+        Self::Compose,
+        Self::Instruments,
+        Self::Samples,
+        Self::Arrange,
+        Self::Export,
+    ];
+
+    /// Display label.
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Compose => "Compose",
+            Self::Instruments => "Instruments",
+            Self::Samples => "Samples",
+            Self::Arrange => "Arrange",
+            Self::Export => "Export",
+        }
+    }
+}
 
 /// User-adjustable prototype appearance settings.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -66,8 +112,28 @@ pub struct ControlState {
     pub pending_open_confirmation: Option<String>,
     /// Whether recovery awaits explicit replacement confirmation for a dirty project.
     pub pending_recovery_confirmation: bool,
+    /// Pattern selected for destructive deletion confirmation.
+    pub pending_delete_pattern: Option<PatternId>,
     /// Transport seek destination input in absolute CPU cycles.
     pub seek_cycle: String,
+    /// Effect column selected in the inspector/tracker editor (0..=3).
+    pub effect_column: u8,
+    /// Text token for inserting/editing an effect.
+    pub effect_token: String,
+    /// New song name form input.
+    pub new_song_name: String,
+    /// New section name form input.
+    pub new_section_name: String,
+    /// Section rename input.
+    pub section_rename: String,
+    /// Order-row row count form input.
+    pub order_row_count: String,
+    /// Requested output device name (empty = default device).
+    pub audio_device: String,
+    /// Mock export failure injection mode selected in Export mode.
+    pub mock_export_failure: MockExportFailure,
+    /// Request focus on the Open path field (shortcut/menu).
+    pub pending_focus_open_path: bool,
 }
 
 impl Default for ControlState {
@@ -86,7 +152,17 @@ impl Default for ControlState {
             pending_new_project_confirmation: false,
             pending_open_confirmation: None,
             pending_recovery_confirmation: false,
+            pending_delete_pattern: None,
             seek_cycle: "0".to_owned(),
+            effect_column: 0,
+            effect_token: String::new(),
+            new_song_name: String::new(),
+            new_section_name: String::new(),
+            section_rename: String::new(),
+            order_row_count: "64".to_owned(),
+            audio_device: String::new(),
+            mock_export_failure: MockExportFailure::None,
+            pending_focus_open_path: false,
         }
     }
 }
@@ -112,6 +188,50 @@ pub struct PanelsState {
     pub autosave: AutosaveManager,
     /// Background project package read/write jobs.
     pub jobs: EditorJobs,
+    /// Arrangement view state (selected pattern/filter/navigation).
+    pub arrangement: ArrangementState,
+    /// Background domain validation manager.
+    pub validation: ValidationManager,
+    /// Background mock-export/failure-injection manager.
+    pub mock_export: MockExportManager,
+}
+
+impl PanelsState {
+    /// Clear transient keyboard/drag/preview state when the application window
+    /// loses focus, preventing stuck physical-key/row-entry, drag, or preview
+    /// notes on return.
+    pub fn handle_window_focus_loss(&mut self) {
+        let had_preview = self.playback.preview_active_channel_count() > 0;
+        let _ = self.playback.stop_all_previews();
+        let cleared_keys = self.tracker.handle_focus_lost();
+        let cleared_drag = self.piano_roll.drag.take().is_some();
+        if cleared_keys || cleared_drag || had_preview {
+            self.editor
+                .report_ui_info("Window focus lost: pending keyboard/drag/preview input cleared.");
+        }
+    }
+
+    /// Clear tracker keyboard entry/held-key/preview state and any in-progress
+    /// piano roll drag when egui keyboard focus moves away from the tracker
+    /// cell (for example to another dock panel, a text field, or a dock drag).
+    pub fn handle_widget_focus_lost(&mut self) {
+        let _ = self.playback.stop_all_previews();
+        let _ = self.tracker.handle_focus_lost();
+        let _ = self.piano_roll.drag.take();
+    }
+}
+
+/// Result of observing native window focus for one rendered pass.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct WindowFocusObservation {
+    /// Effective OS window focus after this pass's focus events.
+    pub focused: bool,
+    /// A focus-loss transition or `WindowFocused(false)` event occurred.
+    pub lost_focus: bool,
+    /// A focus-gain transition or `WindowFocused(true)` event occurred.
+    pub gained_focus: bool,
+    /// Keyboard input must be ignored for this pass (transition/unfocused).
+    pub input_blocked: bool,
 }
 
 /// Complete application state for the native shell and kittest harnesses.
@@ -122,6 +242,35 @@ pub struct AppState {
     pub panels: PanelsState,
     /// Optional layout-cache path.
     pub layout_path: Option<PathBuf>,
+    /// Active primary application mode.
+    pub mode: AppMode,
+    /// Whether the Job center modal is open.
+    pub show_job_center: bool,
+    /// Whether the Settings modal is open.
+    pub show_settings: bool,
+    /// Whether the command palette modal is open.
+    pub show_command_palette: bool,
+    /// Whether the transport/monitor scope dialog is open.
+    pub show_monitor: bool,
+    /// Command palette filter query.
+    pub command_palette_query: String,
+    /// Currently selected match index in the command palette.
+    pub command_palette_selection: usize,
+    /// Request keyboard focus on the command-palette query field.
+    pub command_palette_focus_requested: bool,
+    /// Last observed window focus state (for focus-loss input cleanup).
+    pub window_focused: bool,
+    /// True while the current pass is a focus transition and keyboard input is
+    /// quarantined.
+    pub focus_transition_guard: bool,
+    /// Number of observed focus-loss transitions.
+    pub focus_loss_count: u64,
+    /// Number of observed focus-gain transitions.
+    pub focus_gain_count: u64,
+    /// Whether the tracker cell owned egui keyboard focus on the last pass.
+    pub tracker_widget_focused: bool,
+    /// Central application shortcut router.
+    pub shortcuts: ShortcutRouter,
 }
 
 impl Default for AppState {
@@ -130,6 +279,20 @@ impl Default for AppState {
             dock: WorkspaceLayout::default_layout().dock,
             panels: PanelsState::default(),
             layout_path: None,
+            mode: AppMode::Compose,
+            show_job_center: false,
+            show_settings: false,
+            show_command_palette: false,
+            show_monitor: false,
+            command_palette_query: String::new(),
+            command_palette_selection: 0,
+            command_palette_focus_requested: false,
+            window_focused: true,
+            focus_transition_guard: false,
+            focus_loss_count: 0,
+            focus_gain_count: 0,
+            tracker_widget_focused: false,
+            shortcuts: ShortcutRouter::default(),
         }
     }
 }
@@ -181,11 +344,75 @@ impl AppState {
     pub fn configure_default_autosave(&mut self) {
         self.configure_autosave(crate::autosave::default_recovery_dir());
     }
+
+    fn apply_window_focus(
+        &mut self,
+        focused: bool,
+        saw_loss_event: bool,
+        saw_gain_event: bool,
+    ) -> WindowFocusObservation {
+        let was_focused = self.window_focused;
+        let lost_focus =
+            (was_focused && !focused) || (saw_loss_event && (was_focused || saw_gain_event));
+        let gained_focus =
+            (!was_focused && focused) || (saw_gain_event && (!was_focused || saw_loss_event));
+        if lost_focus {
+            self.focus_loss_count = self.focus_loss_count.saturating_add(1);
+        }
+        if gained_focus {
+            self.focus_gain_count = self.focus_gain_count.saturating_add(1);
+        }
+        let transition_guard = lost_focus || gained_focus || saw_loss_event || saw_gain_event;
+        if transition_guard || !focused {
+            self.panels.handle_window_focus_loss();
+        }
+        self.window_focused = focused;
+        self.focus_transition_guard = transition_guard;
+        WindowFocusObservation {
+            focused,
+            lost_focus,
+            gained_focus,
+            input_blocked: !focused || transition_guard,
+        }
+    }
+
+    /// Observe native/egui window focus for the current rendered pass and
+    /// apply focus-loss cleanup. Returns whether keyboard input is quarantined.
+    pub fn observe_window_focus(&mut self, ctx: &egui::Context) -> WindowFocusObservation {
+        let (focused, saw_loss_event, saw_gain_event) = ctx.input(|input| {
+            let mut focused = input.focused && input.viewport().focused.unwrap_or(true);
+            let mut saw_loss = false;
+            let mut saw_gain = false;
+            for event in &input.events {
+                if let egui::Event::WindowFocused(value) = event {
+                    focused = *value;
+                    if *value {
+                        saw_gain = true;
+                    } else {
+                        saw_loss = true;
+                    }
+                }
+            }
+            (focused, saw_loss, saw_gain)
+        });
+        self.apply_window_focus(focused, saw_loss_event, saw_gain_event)
+    }
+
+    /// Observe a native hidden/minimized eframe `App::logic` pass where no
+    /// egui UI pass runs. Use only for the root viewport's focus state.
+    pub fn observe_native_window_focus(&mut self, focused: bool) -> WindowFocusObservation {
+        self.apply_window_focus(focused, false, false)
+    }
 }
 
 /// Render the complete application inside an existing root `Ui`.
 pub fn render_app(ui: &mut egui::Ui, state: &mut AppState) {
     apply_appearance(ui.ctx(), &mut state.panels);
+    let focus = state.observe_window_focus(ui.ctx());
+    if focus.input_blocked {
+        quarantine_keyboard_input(ui.ctx());
+    }
+    let input_allowed = !focus.input_blocked;
     let recovery_completion = {
         let PanelsState {
             editor,
@@ -243,19 +470,50 @@ pub fn render_app(ui: &mut egui::Ui, state: &mut AppState) {
     }
     {
         let PanelsState {
+            editor,
+            validation,
+            mock_export,
+            ..
+        } = &mut state.panels;
+        validation.poll(editor);
+        if let Some(outcome) = mock_export.poll(editor) {
+            match outcome {
+                Ok(receipt) => editor.report_ui_info(format!(
+                    "Mock export completed for revision {} ({} songs, {} patterns, {} instruments; {} artifacts written)",
+                    receipt.revision,
+                    receipt.songs,
+                    receipt.patterns,
+                    receipt.instruments,
+                    receipt.artifacts_written
+                )),
+                Err(error) => editor.report_ui_error(format!("Mock export failed: {error}")),
+            }
+        }
+    }
+    {
+        let PanelsState {
             playback,
             autosave,
             jobs,
+            validation,
+            mock_export,
             ..
         } = &state.panels;
-        if playback.needs_repaint() || autosave.needs_repaint() || jobs.needs_repaint() {
+        if playback.needs_repaint()
+            || autosave.needs_repaint()
+            || jobs.needs_repaint()
+            || validation.is_busy()
+            || mock_export.needs_repaint()
+        {
             ui.ctx().request_repaint();
         }
     }
-    handle_tracker_keyboard(ui.ctx(), &mut state.panels);
+    handle_global_shortcuts(ui.ctx(), state, input_allowed);
+    handle_tracker_keyboard(ui.ctx(), &mut state.panels, input_allowed);
+    flush_audition_events(&mut state.panels);
 
     egui::Panel::top("chipcomposer_beta_top_bar").show(ui, |ui| {
-        render_top_bar(ui, &mut state.panels);
+        render_top_bar(ui, state);
     });
     process_layout_action(ui.ctx(), state);
 
@@ -263,18 +521,351 @@ pub fn render_app(ui: &mut egui::Ui, state: &mut AppState) {
         render_status_bar(ui, &mut state.panels);
     });
 
-    egui::CentralPanel::default().show(ui, |ui| {
-        let AppState { dock, panels, .. } = state;
-        let mut viewer = PanelViewer { panels };
-        DockArea::new(dock)
-            .style(Style::from_egui(ui.style().as_ref()))
-            .show_close_buttons(true)
-            .show_add_buttons(false)
-            .show_inside(ui, &mut viewer);
+    egui::CentralPanel::default().show(ui, |ui| match state.mode {
+        AppMode::Compose => {
+            let AppState { dock, panels, .. } = state;
+            let mut viewer = PanelViewer { panels };
+            DockArea::new(dock)
+                .style(Style::from_egui(ui.style().as_ref()))
+                .show_close_buttons(true)
+                .show_add_buttons(false)
+                .show_inside(ui, &mut viewer);
+        }
+        AppMode::Arrange => {
+            egui::ScrollArea::vertical()
+                .id_salt("arrange_mode_scroll")
+                .show(ui, |ui| show_arrangement_panel(ui, &mut state.panels));
+        }
+        AppMode::Instruments => show_inspector_panel(ui, &mut state.panels),
+        AppMode::Samples => show_samples_mode(ui, &state.panels),
+        AppMode::Export => show_export_mode(ui, &mut state.panels),
     });
     render_new_project_confirmation(ui.ctx(), &mut state.panels);
     render_open_confirmation(ui.ctx(), &mut state.panels);
     render_recovery_confirmation(ui.ctx(), &mut state.panels);
+    render_delete_pattern_confirmation(ui.ctx(), &mut state.panels);
+    render_job_center(ui.ctx(), state);
+    render_monitor_modal(ui.ctx(), state);
+    render_settings_modal(ui.ctx(), state);
+    render_command_palette(ui.ctx(), state);
+    update_widget_focus_state(ui.ctx(), state);
+}
+
+/// Drop keyboard/text/IME events while focus is unfocused or transitioning so
+/// stale keys, repeats, or modal Enter/Escape handling cannot act on the wrong
+/// frame. Pointer events are left intact for egui hit-testing.
+fn quarantine_keyboard_input(ctx: &egui::Context) {
+    ctx.input_mut(|input| {
+        input.events.retain(|event| {
+            !matches!(
+                event,
+                egui::Event::Key { .. }
+                    | egui::Event::Text(_)
+                    | egui::Event::Ime(_)
+                    | egui::Event::Paste(_)
+                    | egui::Event::Copy
+                    | egui::Event::Cut
+            )
+        });
+        input.keys_down.clear();
+    });
+}
+
+/// Clear transient tracker/drag state when egui widget focus leaves the
+/// tracker cell (dock/tab/text-field focus changes) or when a non-piano-roll
+/// drag (e.g. a dock tab/separator drag) takes over the pointer.
+fn update_widget_focus_state(ctx: &egui::Context, state: &mut AppState) {
+    if !state.window_focused || state.focus_transition_guard {
+        state.panels.handle_window_focus_loss();
+    }
+    let tracker_focused = tracker_cell_focused(ctx, &state.panels);
+    if state.tracker_widget_focused && !tracker_focused {
+        state.panels.handle_widget_focus_lost();
+    }
+    if let Some(drag) = state.panels.piano_roll.drag.as_ref() {
+        let expected = crate::piano_roll::note_block_id(drag.pattern, drag.source_row);
+        if let Some(dragged_id) = ctx.dragged_id()
+            && dragged_id != expected
+        {
+            state.panels.piano_roll.drag = None;
+        }
+    }
+    state.tracker_widget_focused = tracker_focused;
+}
+
+fn tracker_cell_focused(ctx: &egui::Context, panels: &PanelsState) -> bool {
+    if panels.editor.project().is_none() || ctx.text_edit_focused() || ctx.any_popup_open() {
+        return false;
+    }
+    let selected_id = tracker::cell_widget_id(
+        panels.tracker.selection.row,
+        panels.tracker.selection.channel,
+        panels.tracker.selection.field,
+    );
+    ctx.memory(|memory| memory.focused()) == Some(selected_id)
+}
+
+fn handle_global_shortcuts(ctx: &egui::Context, state: &mut AppState, input_allowed: bool) {
+    if !input_allowed || !state.window_focused || state.focus_transition_guard {
+        return;
+    }
+    let confirmation_open = state.panels.controls.pending_new_project_confirmation
+        || state.panels.controls.pending_open_confirmation.is_some()
+        || state.panels.controls.pending_recovery_confirmation
+        || state.panels.controls.pending_delete_pattern.is_some();
+    if state.show_command_palette
+        || state.show_settings
+        || state.show_job_center
+        || state.show_monitor
+        || confirmation_open
+    {
+        return;
+    }
+    if ctx.text_edit_focused() || ctx.any_popup_open() {
+        return;
+    }
+    if state.panels.tracker.entry.is_some() {
+        return;
+    }
+    let tracker_focused = tracker_cell_focused(ctx, &state.panels);
+    let events = ctx.input(|input| input.events.clone());
+    for event in events {
+        if let egui::Event::Key {
+            key,
+            pressed: true,
+            repeat: false,
+            modifiers,
+            ..
+        } = event
+        {
+            let Some(action) = state.shortcuts.action_for(key, modifiers) else {
+                continue;
+            };
+            if tracker_focused
+                && matches!(
+                    action,
+                    ShortcutAction::Undo
+                        | ShortcutAction::Redo
+                        | ShortcutAction::Copy
+                        | ShortcutAction::Cut
+                        | ShortcutAction::Paste
+                )
+            {
+                continue;
+            }
+            execute_shortcut_action(state, action);
+        }
+    }
+}
+
+/// Execute one central shortcut/menu/palette action against the application.
+pub fn execute_shortcut_action(state: &mut AppState, action: ShortcutAction) {
+    match action {
+        ShortcutAction::ModeCompose => state.mode = AppMode::Compose,
+        ShortcutAction::ModeInstruments => state.mode = AppMode::Instruments,
+        ShortcutAction::ModeSamples => state.mode = AppMode::Samples,
+        ShortcutAction::ModeArrange => state.mode = AppMode::Arrange,
+        ShortcutAction::ModeExport => state.mode = AppMode::Export,
+        ShortcutAction::NewProject => request_new_project(&mut state.panels),
+        ShortcutAction::FocusOpenPath => {
+            state.panels.controls.pending_focus_open_path = true;
+        }
+        ShortcutAction::SaveProject => trigger_save(&mut state.panels),
+        ShortcutAction::Undo => trigger_undo(&mut state.panels),
+        ShortcutAction::Redo => trigger_redo(&mut state.panels),
+        ShortcutAction::Copy => trigger_clipboard(&mut state.panels, ClipboardAction::Copy),
+        ShortcutAction::Cut => trigger_clipboard(&mut state.panels, ClipboardAction::Cut),
+        ShortcutAction::Paste => trigger_clipboard(&mut state.panels, ClipboardAction::Paste),
+        ShortcutAction::Compile => trigger_compile(&mut state.panels),
+        ShortcutAction::PlayPause => trigger_play_pause(&mut state.panels),
+        ShortcutAction::Stop => trigger_stop(&mut state.panels),
+        ShortcutAction::PanicSilence => trigger_panic(&mut state.panels),
+        ShortcutAction::ToggleLoop => trigger_toggle_loop(&mut state.panels),
+        ShortcutAction::FocusTracker => {
+            state.panels.tracker.focus_requested = true;
+        }
+        ShortcutAction::CommandPalette => {
+            state.show_command_palette = true;
+            state.command_palette_query.clear();
+            state.command_palette_selection = 0;
+            state.command_palette_focus_requested = true;
+        }
+        ShortcutAction::ToggleMonitor => state.show_monitor = !state.show_monitor,
+        ShortcutAction::ToggleJobCenter => state.show_job_center = !state.show_job_center,
+        ShortcutAction::ToggleSettings => state.show_settings = !state.show_settings,
+        ShortcutAction::SaveLayout => {
+            state.panels.controls.pending_layout_action = Some(LayoutAction::Save);
+        }
+        ShortcutAction::ResetLayout => {
+            state.panels.controls.pending_layout_action = Some(LayoutAction::Reset);
+        }
+    }
+}
+
+fn request_new_project(panels: &mut PanelsState) {
+    let PanelsState {
+        editor,
+        tracker,
+        piano_roll,
+        controls,
+        playback,
+        autosave,
+        arrangement,
+        ..
+    } = panels;
+    if editor.is_dirty() {
+        controls.pending_new_project_confirmation = true;
+    } else {
+        start_new_project(
+            editor,
+            tracker,
+            piano_roll,
+            controls,
+            playback,
+            autosave,
+            arrangement,
+        );
+    }
+}
+
+fn trigger_save(panels: &mut PanelsState) {
+    let PanelsState {
+        editor,
+        controls,
+        jobs,
+        ..
+    } = panels;
+    let destination = if !controls.save_path.trim().is_empty() {
+        Some(controls.save_path.trim().to_owned())
+    } else if let Some(source) = editor.source_path() {
+        Some(source.to_string_lossy().into_owned())
+    } else if !controls.open_path.trim().is_empty() {
+        Some(controls.open_path.trim().to_owned())
+    } else {
+        None
+    };
+    match destination {
+        Some(destination) => match jobs.request_save(editor, PathBuf::from(&destination)) {
+            Ok(()) => editor.report_ui_info(format!("Saving {destination}...")),
+            Err(error) => editor.report_ui_error(error),
+        },
+        None => editor.report_ui_error("Enter a destination package path before saving."),
+    }
+}
+
+fn sync_editing_context(panels: &mut PanelsState, before_revision: Option<u64>) {
+    let PanelsState {
+        editor,
+        tracker,
+        piano_roll,
+        playback,
+        arrangement,
+        ..
+    } = panels;
+    if editor.revision() != before_revision {
+        playback.on_project_edited();
+        if let Some(project) = editor.project() {
+            tracker.sync_to_project(project);
+            piano_roll.sync_to_project(tracker, project);
+            arrangement.sync_to_project(project);
+        }
+    }
+}
+
+fn trigger_undo(panels: &mut PanelsState) {
+    let before = panels.editor.revision();
+    if panels.editor.undo().is_ok() {
+        sync_editing_context(panels, before);
+    }
+}
+
+fn trigger_redo(panels: &mut PanelsState) {
+    let before = panels.editor.revision();
+    if panels.editor.redo().is_ok() {
+        sync_editing_context(panels, before);
+    }
+}
+
+enum ClipboardAction {
+    Copy,
+    Cut,
+    Paste,
+}
+
+fn trigger_clipboard(panels: &mut PanelsState, action: ClipboardAction) {
+    let before = panels.editor.revision();
+    let PanelsState {
+        editor, tracker, ..
+    } = panels;
+    match action {
+        ClipboardAction::Copy => {
+            tracker.copy_selected_rows(editor);
+        }
+        ClipboardAction::Cut => {
+            tracker.cut_selected_rows(editor);
+        }
+        ClipboardAction::Paste => {
+            tracker.paste_selected_rows(editor);
+        }
+    }
+    sync_editing_context(panels, before);
+}
+
+fn trigger_compile(panels: &mut PanelsState) {
+    let PanelsState {
+        editor,
+        tracker,
+        playback,
+        ..
+    } = panels;
+    let song = current_song_id(editor, tracker);
+    if let Err(error) = playback.request_compile(editor, song) {
+        editor.report_ui_error(format!("Compile failed: {error}"));
+    }
+}
+
+fn trigger_play_pause(panels: &mut PanelsState) {
+    let PanelsState {
+        editor,
+        tracker,
+        playback,
+        ..
+    } = panels;
+    if playback.transport() == nes_engine::TransportState::Playing {
+        if let Err(error) = playback.pause() {
+            editor.report_ui_error(format!("Pause failed: {error}"));
+        }
+    } else {
+        let song = current_song_id(editor, tracker);
+        if let Err(error) = playback.request_play(editor, song) {
+            editor.report_ui_error(format!("Play failed: {error}"));
+        }
+    }
+}
+
+fn trigger_stop(panels: &mut PanelsState) {
+    if let Err(error) = panels.playback.stop() {
+        panels
+            .editor
+            .report_ui_error(format!("Stop failed: {error}"));
+    }
+}
+
+fn trigger_panic(panels: &mut PanelsState) {
+    if let Err(error) = panels.playback.panic_silence() {
+        panels
+            .editor
+            .report_ui_error(format!("Panic silence failed: {error}"));
+    }
+}
+
+fn trigger_toggle_loop(panels: &mut PanelsState) {
+    let enabled = !panels.playback.loop_enabled();
+    if let Err(error) = panels.playback.set_loop(enabled) {
+        panels
+            .editor
+            .report_ui_error(format!("Loop change failed: {error}"));
+    }
 }
 
 fn handle_editor_completion(panels: &mut PanelsState, completion: EditorJobCompletion) {
@@ -299,9 +890,17 @@ fn handle_recovery_completion(panels: &mut PanelsState, result: Result<OpenOutco
                 piano_roll,
                 controls,
                 playback,
+                arrangement,
                 ..
             } = panels;
-            reset_after_recovery_fields(editor, tracker, piano_roll, controls, playback);
+            reset_after_recovery_fields(
+                editor,
+                tracker,
+                piano_roll,
+                controls,
+                playback,
+                arrangement,
+            );
         }
         Err(error) => {
             panels
@@ -338,6 +937,11 @@ fn reset_after_project_replacement(
     panels.controls.seek_cycle = "0".to_owned();
     panels.controls.pending_open_confirmation = None;
     panels.controls.pending_recovery_confirmation = false;
+    panels.controls.pending_delete_pattern = None;
+    panels.controls.effect_token.clear();
+    panels.controls.effect_column = 0;
+    panels.tracker.clipboard = None;
+    panels.arrangement.reset_for_open();
     let _ = outcome;
 }
 
@@ -347,6 +951,7 @@ fn reset_after_recovery_fields(
     piano_roll: &mut PianoRollState,
     controls: &mut ControlState,
     playback: &mut PlaybackManager,
+    arrangement: &mut ArrangementState,
 ) {
     playback.on_project_replaced();
     tracker.selection = Default::default();
@@ -367,6 +972,11 @@ fn reset_after_recovery_fields(
     controls.pending_open_confirmation = None;
     controls.pending_new_project_confirmation = false;
     controls.pending_recovery_confirmation = false;
+    controls.pending_delete_pattern = None;
+    controls.effect_token.clear();
+    controls.effect_column = 0;
+    tracker.clipboard = None;
+    arrangement.reset_for_open();
 }
 
 fn start_open_job(editor: &mut EditorState, jobs: &mut EditorJobs, path: String) {
@@ -411,7 +1021,10 @@ fn apply_appearance(ctx: &egui::Context, panels: &mut PanelsState) {
     *applied_settings = Some(settings.clone());
 }
 
-fn handle_tracker_keyboard(ctx: &egui::Context, panels: &mut PanelsState) {
+fn handle_tracker_keyboard(ctx: &egui::Context, panels: &mut PanelsState, input_allowed: bool) {
+    if !input_allowed {
+        return;
+    }
     let PanelsState {
         editor,
         tracker,
@@ -439,6 +1052,40 @@ fn handle_tracker_keyboard(ctx: &egui::Context, panels: &mut PanelsState) {
             playback.on_project_edited();
         }
         ctx.request_repaint();
+    }
+}
+
+/// Apply bounded tracker preview events through the existing playback manager.
+/// Preview never mutates the canonical project; typed preview errors remain
+/// available via `PlaybackManager::preview_error` and are not turned into
+/// project edits.
+fn flush_audition_events(panels: &mut PanelsState) {
+    if !panels.tracker.audition_physical_keys {
+        panels.tracker.release_all_audition();
+    }
+    let events = panels.tracker.take_audition_events();
+    if events.is_empty() {
+        return;
+    }
+    let PanelsState {
+        editor, playback, ..
+    } = panels;
+    for event in events {
+        match event {
+            PhysicalAuditionEvent::NoteOn {
+                channel,
+                instrument,
+                note,
+            } => {
+                let _ = playback.preview_note(editor, channel, instrument, &note);
+            }
+            PhysicalAuditionEvent::NoteOff { channel } => {
+                let _ = playback.preview_stop(channel);
+            }
+            PhysicalAuditionEvent::StopAll => {
+                let _ = playback.stop_all_previews();
+            }
+        }
     }
 }
 
@@ -486,6 +1133,7 @@ fn start_new_project(
     controls: &mut ControlState,
     playback: &mut PlaybackManager,
     autosave: &mut AutosaveManager,
+    arrangement: &mut ArrangementState,
 ) -> bool {
     if editor.new_project().is_err() {
         return false;
@@ -507,7 +1155,12 @@ fn start_new_project(
     controls.resize_pattern_rows.clear();
     controls.rename_pattern.clear();
     controls.pending_new_project_confirmation = false;
+    controls.pending_delete_pattern = None;
+    controls.effect_token.clear();
+    controls.effect_column = 0;
     controls.seek_cycle = "0".to_owned();
+    tracker.clipboard = None;
+    arrangement.reset_for_open();
     true
 }
 
@@ -519,6 +1172,7 @@ fn render_new_project_confirmation(ctx: &egui::Context, panels: &mut PanelsState
         controls,
         playback,
         autosave,
+        arrangement,
         ..
     } = panels;
     if !controls.pending_new_project_confirmation {
@@ -551,7 +1205,15 @@ fn render_new_project_confirmation(ctx: &egui::Context, panels: &mut PanelsState
         controls.pending_new_project_confirmation = false;
     }
     if discard {
-        start_new_project(editor, tracker, piano_roll, controls, playback, autosave);
+        start_new_project(
+            editor,
+            tracker,
+            piano_roll,
+            controls,
+            playback,
+            autosave,
+            arrangement,
+        );
     }
 }
 
@@ -636,7 +1298,780 @@ fn render_recovery_confirmation(ctx: &egui::Context, panels: &mut PanelsState) {
     }
 }
 
-fn render_top_bar(ui: &mut Ui, panels: &mut PanelsState) {
+fn trigger_validation(panels: &mut PanelsState) {
+    let PanelsState {
+        editor, validation, ..
+    } = panels;
+    match validation.request_validation(editor) {
+        Ok(()) => editor.report_ui_info(format!(
+            "Validation started for revision {}...",
+            editor.revision().unwrap_or(0)
+        )),
+        Err(error) => editor.report_ui_error(format!("Validation failed to start: {error}")),
+    }
+}
+
+fn trigger_mock_export(panels: &mut PanelsState) {
+    let PanelsState {
+        editor,
+        controls,
+        mock_export,
+        ..
+    } = panels;
+    match mock_export.request_export(editor, controls.mock_export_failure) {
+        Ok(()) => editor.report_ui_info("Mock export started (no artifacts written)..."),
+        Err(error) => editor.report_ui_error(format!("Mock export failed to start: {error}")),
+    }
+}
+
+fn show_samples_mode(ui: &mut Ui, panels: &PanelsState) {
+    ui.heading("DMC sample library (inspection)");
+    ui.small("Import/conversion workflow remains Phase 7 scope; this mode inspects canonical project samples/assets only.");
+    let Some(project) = panels.editor.project() else {
+        ui.label("No project open. Use New Project or Open.");
+        return;
+    };
+    ui.label(format!("Samples: {}", project.samples.len()));
+    if project.samples.is_empty() {
+        ui.label("No DMC samples are stored in the active project.");
+        return;
+    }
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        let row_height = 58.0;
+        egui::ScrollArea::vertical()
+            .id_salt("samples_mode_scroll")
+            .max_height(ui.available_height().max(row_height))
+            .show_rows(ui, row_height, project.samples.len(), |ui, range| {
+                for index in range {
+                    let sample = &project.samples[index];
+                    ui.allocate_ui_with_layout(
+                        egui::vec2(ui.available_width(), row_height),
+                        egui::Layout::top_down(egui::Align::Min),
+                        |ui| {
+                            ui.label(
+                                RichText::new(format!("#{} {}", sample.id.0, sample.name))
+                                    .monospace(),
+                            );
+                            let source_present =
+                                panels.editor.store_asset(&sample.source.path).is_some();
+                            ui.small(format!(
+                                "Source: {} [{}] hash {}{}",
+                                sample.source.path,
+                                sample.source.format,
+                                &sample.source.sha256[..sample.source.sha256.len().min(12)],
+                                if source_present {
+                                    " (present)"
+                                } else {
+                                    " (missing)"
+                                }
+                            ));
+                            if let Some(variant) = sample.variants.first() {
+                                let bytes = panels
+                                    .editor
+                                    .store_asset(&variant.converted.path)
+                                    .map(<[u8]>::len);
+                                let suffix = if sample.variants.len() > 1 {
+                                    format!("; plus {} more variant(s)", sample.variants.len() - 1)
+                                } else {
+                                    String::new()
+                                };
+                                ui.small(format!(
+                                    "Variant {:?}: {} ({} bytes declared, stored={:?}, placements={}){suffix}",
+                                    variant.conversion.region,
+                                    variant.converted.path,
+                                    variant.converted.byte_len,
+                                    bytes,
+                                    variant.placements.len()
+                                ));
+                            } else {
+                                ui.small("No converted variants.");
+                            }
+                        },
+                    );
+                }
+            });
+    });
+}
+
+fn show_export_mode(ui: &mut Ui, panels: &mut PanelsState) {
+    let PanelsState {
+        editor,
+        controls,
+        validation,
+        mock_export,
+        ..
+    } = panels;
+    ui.heading("Export review (foundation)");
+    ui.small(
+        "Real WAV/NSF/game/DMC/MIDI exporters and provenance are Phase 8 scope. This screen exposes canonical project export metadata, background domain validation, and the M4 mock-export failure-injection seam; no production export or strict-export parity is claimed.",
+    );
+    let Some(project) = editor.project() else {
+        ui.label("No project open. Use New Project or Open.");
+        return;
+    };
+    let driver = format!(
+        "{} {}",
+        project.export.driver.id, project.export.driver.version
+    );
+    let region = project.hardware.model.region();
+    let revision = project.metadata.revision;
+    let mode = project.validation.mode;
+    ui.label(format!("Revision: {revision}"));
+    ui.label(format!("Region: {region:?} | Mode: {mode:?}"));
+    ui.label(format!("Driver: {driver}"));
+    ui.horizontal_wrapped(|ui| {
+        if ui.button("Run validation").clicked() {
+            match validation.request_validation(editor) {
+                Ok(()) => {
+                    editor.report_ui_info(format!("Validation started for revision {revision}..."))
+                }
+                Err(error) => {
+                    editor.report_ui_error(format!("Validation failed to start: {error}"))
+                }
+            }
+        }
+        if validation.is_busy() {
+            ui.label(format!(
+                "Validation pending for revision {}",
+                validation.pending_revision().unwrap_or(0)
+            ));
+        } else if let Some(report) = validation.last_report() {
+            let state = if validation.is_current_for(editor) {
+                "current"
+            } else {
+                "stale"
+            };
+            ui.label(format!(
+                "Validation ({state}, revision {}): {} errors, {} warnings, {} info",
+                report.revision,
+                report.error_count(),
+                report.warning_count(),
+                report.info_count()
+            ));
+        } else if let Some(error) = validation.last_error() {
+            ui.label(
+                RichText::new(format!("Validation error: {error}"))
+                    .color(ui.visuals().error_fg_color),
+            );
+        } else {
+            ui.label("No validation result yet.");
+        }
+    });
+    ui.separator();
+    ui.heading("Mock export failure injection");
+    ui.small(
+        "Mock export validates project integrity on a background worker and writes no artifacts.",
+    );
+    ui.horizontal_wrapped(|ui| {
+        for failure in MockExportFailure::ALL {
+            if ui
+                .selectable_label(
+                    controls.mock_export_failure == failure,
+                    format!("Mock failure: {}", failure.label()),
+                )
+                .clicked()
+            {
+                controls.mock_export_failure = failure;
+            }
+        }
+    });
+    let disabled = mock_export.is_busy();
+    if ui
+        .add_enabled(!disabled, egui::Button::new("Run mock export"))
+        .clicked()
+    {
+        match mock_export.request_export(editor, controls.mock_export_failure) {
+            Ok(()) => editor.report_ui_info("Mock export started (no artifacts written)..."),
+            Err(error) => editor.report_ui_error(format!("Mock export failed to start: {error}")),
+        }
+    }
+    match mock_export.status() {
+        MockExportStatus::Idle => {
+            ui.label("Mock export: idle");
+        }
+        MockExportStatus::Running { revision } => {
+            ui.label(format!("Mock export: running for revision {revision}"));
+        }
+        MockExportStatus::Succeeded(receipt) => {
+            ui.label(format!(
+                "Mock export: succeeded for revision {} (target: {}, {} songs, {} patterns, {} instruments, {} artifacts written)",
+                receipt.revision,
+                receipt.target,
+                receipt.songs,
+                receipt.patterns,
+                receipt.instruments,
+                receipt.artifacts_written
+            ));
+        }
+        MockExportStatus::Failed { revision, message } => {
+            ui.label(
+                RichText::new(format!(
+                    "Mock export: failed for revision {revision}: {message}"
+                ))
+                .color(ui.visuals().error_fg_color),
+            );
+        }
+        MockExportStatus::Discarded { revision } => {
+            ui.label(
+                RichText::new(format!(
+                    "Mock export: discarded stale result for revision {revision}"
+                ))
+                .color(ui.visuals().warn_fg_color),
+            );
+        }
+    }
+    if let Some(error) = mock_export.last_error() {
+        ui.label(
+            RichText::new(format!("Mock export error: {error}")).color(ui.visuals().error_fg_color),
+        );
+    }
+}
+
+fn render_job_center(ctx: &egui::Context, state: &mut AppState) {
+    if !state.show_job_center {
+        return;
+    }
+    let active_jobs = {
+        let panels = &state.panels;
+        usize::from(panels.jobs.is_busy())
+            + usize::from(panels.autosave.is_saving())
+            + usize::from(panels.playback.is_compiling())
+            + usize::from(panels.playback.is_preparing())
+            + usize::from(panels.playback.is_opening_device())
+            + usize::from(panels.playback.is_recovering_device())
+            + usize::from(panels.validation.is_busy())
+            + usize::from(panels.mock_export.is_busy())
+    };
+    let io_status = {
+        let jobs = &state.panels.jobs;
+        if jobs.is_opening() {
+            "Opening package (background)"
+        } else if jobs.is_saving() {
+            "Saving package (background)"
+        } else {
+            "Idle"
+        }
+    };
+    let io_error = state.panels.jobs.last_error().map(str::to_owned);
+    let autosave_status = format!("{:?}", state.panels.autosave.status());
+    let autosave_error = state.panels.autosave.last_error().map(str::to_owned);
+    let recovery_state = format!("{:?}", state.panels.autosave.recovery_state());
+    let playback_compile = if state.panels.playback.is_compiling() {
+        "Compiling (background)"
+    } else if state.panels.playback.is_preparing() {
+        "Preparing snapshot (background)"
+    } else {
+        "Idle"
+    };
+    let playback_device = format!("{:?}", state.panels.playback.device_status());
+    let playback_error = state.panels.playback.last_error().map(str::to_owned);
+    let validation_status = if state.panels.validation.is_busy() {
+        format!(
+            "Running for revision {}",
+            state.panels.validation.pending_revision().unwrap_or(0)
+        )
+    } else if let Some(report) = state.panels.validation.last_report() {
+        let state_label = if state.panels.validation.is_current_for(&state.panels.editor) {
+            "current"
+        } else {
+            "stale"
+        };
+        format!(
+            "{state_label} revision {} ({} errors, {} warnings)",
+            report.revision,
+            report.error_count(),
+            report.warning_count()
+        )
+    } else {
+        "Idle".to_owned()
+    };
+    let mock_status = format!("{:?}", state.panels.mock_export.status());
+    let mock_error = state.panels.mock_export.last_error().map(str::to_owned);
+
+    let mut close = false;
+    let modal = egui::Modal::new(Id::unique("chipcomposer_job_center")).show(ctx, |ui| {
+        ui.set_max_width(620.0);
+        ui.heading(format!("Job center — {active_jobs} active job(s)"));
+        ui.small("All background jobs own snapshots and are session/revision checked before applying results.");
+        ui.separator();
+        ui.label(RichText::new(format!("Project I/O: {io_status}")).monospace());
+        if let Some(error) = &io_error {
+            ui.label(RichText::new(format!("Project I/O last error: {error}")).monospace());
+        }
+        ui.label(RichText::new(format!("Autosave: {autosave_status}")).monospace());
+        ui.label(RichText::new(format!("Recovery: {recovery_state}")).monospace());
+        if let Some(error) = &autosave_error {
+            ui.label(RichText::new(format!("Autosave last error: {error}")).monospace());
+        }
+        ui.label(RichText::new(format!("Playback compile/prepare: {playback_compile}")).monospace());
+        ui.label(RichText::new(format!("Audio device lifecycle: {playback_device}")).monospace());
+        if let Some(error) = &playback_error {
+            ui.label(RichText::new(format!("Playback/device last error: {error}")).monospace());
+        }
+        ui.label(RichText::new(format!("Validation: {validation_status}")).monospace());
+        ui.label(RichText::new(format!("Mock export: {mock_status}")).monospace());
+        if let Some(error) = &mock_error {
+            ui.label(RichText::new(format!("Mock export last error: {error}")).monospace());
+        }
+        ui.separator();
+        if ui.button("Close job center").clicked() {
+            close = true;
+        }
+    });
+    if modal.should_close() || close || ctx.input(|input| input.key_pressed(egui::Key::Escape)) {
+        state.show_job_center = false;
+    }
+}
+
+fn render_monitor_modal(ctx: &egui::Context, state: &mut AppState) {
+    if !state.show_monitor {
+        return;
+    }
+    let transport = match state.panels.playback.transport() {
+        nes_engine::TransportState::Stopped => "Stopped",
+        nes_engine::TransportState::Playing => "Playing",
+        nes_engine::TransportState::Paused => "Paused",
+        _ => "Unknown",
+    };
+    let cycle = state.panels.playback.position_cycle();
+    let summary = state.panels.playback.compile_summary().cloned();
+    let bins = state.panels.playback.output_activity_scope().copied();
+    let channel_activity = state
+        .panels
+        .editor
+        .project()
+        .and_then(|project| {
+            state.panels.tracker.selected_order(project).map(|order| {
+                Channel::ALL
+                    .into_iter()
+                    .map(|channel| {
+                        let pattern = order.order.cells[channel.index()].and_then(|id| {
+                            project.patterns.iter().find(|pattern| pattern.id == id)
+                        });
+                        let percent = pattern
+                            .map(|pattern| {
+                                if pattern.row_count == 0 {
+                                    0.0
+                                } else {
+                                    arrangement::pattern_nonempty_rows(pattern) as f32
+                                        / pattern.row_count as f32
+                                }
+                            })
+                            .unwrap_or(0.0);
+                        (channel, pattern.map(|p| p.id), percent)
+                    })
+                    .collect::<Vec<_>>()
+            })
+        })
+        .unwrap_or_default();
+    let device_status = format!("{:?}", state.panels.playback.device_status());
+    let format = state.panels.playback.negotiated_format();
+    let latency = state.panels.playback.callback_latency_ns();
+    let xruns = state.panels.playback.xrun_count();
+    let callback_errors = state.panels.playback.callback_error_count();
+    let overflows = state.panels.playback.queue_overflow_count();
+    let mut close = false;
+    let modal = egui::Modal::new(Id::unique("chipcomposer_monitor_modal")).show(ctx, |ui| {
+        ui.set_max_width(640.0);
+        ui.heading("Transport monitor and scopes");
+        ui.label(format!(
+            "Scope: Song | Transport: {transport} | Cycle {cycle}{}",
+            summary
+                .as_ref()
+                .map(|summary| format!(
+                    " / {} ({} ops, loop {:?})",
+                    summary.duration_cycles, summary.operation_count, summary.loop_range
+                ))
+                .unwrap_or_default()
+        ));
+        ui.label("Compiled timeline activity scope (operation density, 64 buckets; not audio waveform):");
+        if let (Some(bins), Some(summary)) = (bins, summary.as_ref()) {
+            let width = ui.available_width().clamp(220.0, 560.0);
+            let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 34.0), egui::Sense::hover());
+            let percent = if summary.duration_cycles > 0 {
+                (cycle.min(summary.duration_cycles) as f64 / summary.duration_cycles as f64 * 100.0)
+                    .round()
+            } else {
+                0.0
+            };
+            response.widget_info(move || {
+                WidgetInfo::labeled(
+                    Role::Label,
+                    true,
+                    format!("Compiled timeline activity scope, position {percent:.0}%"),
+                )
+            });
+            let painter = ui.painter();
+            painter.rect_filled(rect, 2.0, ui.visuals().extreme_bg_color);
+            let max_bin = bins.iter().copied().max().unwrap_or(0).max(1) as f32;
+            let bar_width = rect.width() / bins.len() as f32;
+            for (index, value) in bins.iter().enumerate() {
+                let height = rect.height() * (*value as f32 / max_bin);
+                let bar = egui::Rect::from_min_max(
+                    egui::pos2(rect.left() + index as f32 * bar_width, rect.bottom() - height),
+                    egui::pos2(rect.left() + (index + 1) as f32 * bar_width - 1.0, rect.bottom()),
+                );
+                painter.rect_filled(bar, 0.0, ui.visuals().selection.bg_fill);
+            }
+            if summary.duration_cycles > 0 {
+                let cursor_x = rect.left()
+                    + rect.width()
+                        * (cycle.min(summary.duration_cycles) as f32
+                            / summary.duration_cycles as f32);
+                painter.line_segment(
+                    [
+                        egui::pos2(cursor_x, rect.top()),
+                        egui::pos2(cursor_x, rect.bottom()),
+                    ],
+                    egui::Stroke::new(2.0, ui.visuals().warn_fg_color),
+                );
+            }
+        } else {
+            ui.label("No compiled timeline scope; compile the selected song to populate it.");
+        }
+        ui.separator();
+        ui.label("Channel headers / project-pattern activity meters (not live audio levels):");
+        for (channel, pattern, percent) in &channel_activity {
+            let label = format!(
+                "{} {}: {:.0}% pattern rows active ({})",
+                tracker::channel_short_code(*channel),
+                tracker::channel_full_name(*channel),
+                percent * 100.0,
+                pattern
+                    .map(|id| format!("pattern #{}", id.0))
+                    .unwrap_or_else(|| "no pattern".to_owned())
+            );
+            let (rect, response) = ui.allocate_exact_size(egui::vec2(180.0, 10.0), egui::Sense::hover());
+            let label_for_info = label.clone();
+            response.widget_info(move || WidgetInfo::labeled(Role::Label, true, label_for_info.clone()));
+            let painter = ui.painter();
+            painter.rect_filled(rect, 2.0, ui.visuals().extreme_bg_color);
+            let fill = egui::Rect::from_min_size(
+                rect.min,
+                egui::vec2(rect.width() * percent.clamp(0.0, 1.0), rect.height()),
+            );
+            painter.rect_filled(fill, 2.0, tracker::channel_color(*channel).gamma_multiply(0.75));
+            ui.label(label);
+        }
+        ui.separator();
+        ui.label(format!("Audio device: {device_status}"));
+        if let Some(format) = format {
+            ui.label(format!(
+                "Negotiated format: {} Hz, {} ch, {:?}",
+                format.sample_rate, format.channels, format.sample_format
+            ));
+        }
+        ui.label(format!(
+            "Callback latency: {latency:?} ns | xruns: {xruns:?} | callback errors: {callback_errors:?} | queue overflows: {overflows:?}"
+        ));
+        ui.small("Monitor scope/meters are bounded GUI projections; audio callback architecture is unchanged.");
+        if ui.button("Close monitor").clicked() {
+            close = true;
+        }
+    });
+    if modal.should_close() || close || ctx.input(|input| input.key_pressed(egui::Key::Escape)) {
+        state.show_monitor = false;
+    }
+}
+
+fn render_settings_modal(ctx: &egui::Context, state: &mut AppState) {
+    if !state.show_settings {
+        return;
+    }
+    let shortcut_rows: Vec<(String, String)> = state
+        .shortcuts
+        .bindings()
+        .iter()
+        .map(|binding| {
+            (
+                binding.label.to_owned(),
+                state.shortcuts.binding_label(binding.action),
+            )
+        })
+        .collect();
+    let current_device = format!("{:?}", state.panels.playback.device_status());
+    let negotiated = state.panels.playback.negotiated_format();
+    let PanelsState {
+        editor,
+        controls,
+        settings,
+        playback,
+        ..
+    } = &mut state.panels;
+    let mut close = false;
+    let mut apply_device = false;
+    let modal = egui::Modal::new(Id::unique("chipcomposer_settings_modal")).show(ctx, |ui| {
+        ui.set_max_width(520.0);
+        ui.heading("Settings");
+        ui.checkbox(&mut settings.high_contrast, "High contrast");
+        ui.checkbox(&mut settings.large_text, "Large text");
+        ui.separator();
+        ui.heading("Audio output");
+        ui.label(format!("Device status: {current_device}"));
+        if let Some(format) = negotiated {
+            ui.label(format!(
+                "Negotiated format: {} Hz, {} ch, {:?}",
+                format.sample_rate, format.channels, format.sample_format
+            ));
+        }
+        let device_label = ui.label("Output device name");
+        ui.add(
+            egui::TextEdit::singleline(&mut controls.audio_device)
+                .hint_text("empty = system default device")
+                .desired_width(260.0),
+        )
+        .labelled_by(device_label.id);
+        if ui.button("Apply audio device").clicked() {
+            apply_device = true;
+        }
+        ui.small("Applying releases any open device off-thread; the next Play opens the selected device.");
+        ui.separator();
+        ui.heading("Shortcuts");
+        for (label, binding) in &shortcut_rows {
+            ui.small(format!("{binding} — {label}"));
+        }
+        ui.separator();
+        if ui.button("Close settings").clicked() {
+            close = true;
+        }
+    });
+    if modal.should_close() || close || ctx.input(|input| input.key_pressed(egui::Key::Escape)) {
+        state.show_settings = false;
+    }
+    if apply_device {
+        let device = controls.audio_device.trim().to_owned();
+        playback.configure_cpal_output(nes_audio_output::AudioOutputConfig {
+            device: if device.is_empty() {
+                None
+            } else {
+                Some(device.clone())
+            },
+            requested_sample_rate: None,
+            requested_buffer_frames: None,
+        });
+        editor.report_ui_info(if device.is_empty() {
+            "Audio output set to system default device".to_owned()
+        } else {
+            format!("Audio output set to device `{device}`")
+        });
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum PaletteCommand {
+    Action(ShortcutAction),
+    RunValidation,
+    RunMockExport,
+}
+
+fn command_palette_query_id() -> Id {
+    Id::unique("chipcomposer_command_palette_query")
+}
+
+fn render_command_palette(ctx: &egui::Context, state: &mut AppState) {
+    if !state.show_command_palette {
+        return;
+    }
+    let mut commands: Vec<(String, PaletteCommand)> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for binding in state.shortcuts.bindings() {
+        if seen.insert(binding.action) {
+            commands.push((
+                format!(
+                    "{} ({})",
+                    binding.label,
+                    state.shortcuts.binding_label(binding.action)
+                ),
+                PaletteCommand::Action(binding.action),
+            ));
+        }
+    }
+    commands.push(("Run validation".to_owned(), PaletteCommand::RunValidation));
+    commands.push(("Run mock export".to_owned(), PaletteCommand::RunMockExport));
+    let mut query = std::mem::take(&mut state.command_palette_query);
+    let mut selection = state
+        .command_palette_selection
+        .min(commands.len().saturating_sub(1));
+    let focus_requested = state.command_palette_focus_requested;
+    let mut close = false;
+    let mut selected: Option<PaletteCommand> = None;
+    let modal = egui::Modal::new(Id::unique("chipcomposer_command_palette")).show(ctx, |ui| {
+        ui.set_max_width(520.0);
+        ui.heading("Command palette");
+        ui.small(
+            "Type to filter. Up/Down selects a match; Enter runs it; click also runs; Escape closes.",
+        );
+        let query_response = ui.add(
+            egui::TextEdit::singleline(&mut query)
+                .id(command_palette_query_id())
+                .hint_text("type a command")
+                .desired_width(480.0),
+        );
+        if focus_requested {
+            query_response.request_focus();
+        }
+        if query_response.changed() {
+            selection = 0;
+        }
+        if query_response.has_focus() && ui.input(|input| input.key_pressed(egui::Key::Escape)) {
+            close = true;
+        }
+        ui.separator();
+        let needle = query.trim().to_ascii_lowercase();
+        let matches: Vec<&(String, PaletteCommand)> = commands
+            .iter()
+            .filter(|(label, _)| needle.is_empty() || label.to_ascii_lowercase().contains(&needle))
+            .take(14)
+            .collect();
+        if matches.is_empty() {
+            selection = 0;
+            ui.label("No matching commands.");
+        } else {
+            let max_index = matches.len().saturating_sub(1);
+            selection = selection.min(max_index);
+            if query_response.has_focus() {
+                let (up, down) = ui.input(|input| {
+                    (
+                        input.key_pressed(egui::Key::ArrowUp),
+                        input.key_pressed(egui::Key::ArrowDown),
+                    )
+                });
+                if down {
+                    selection = (selection + 1).min(max_index);
+                }
+                if up {
+                    selection = selection.saturating_sub(1);
+                }
+            }
+            for (index, entry) in matches.iter().enumerate() {
+                let (label, command) = &**entry;
+                if ui
+                    .selectable_label(index == selection, label.as_str())
+                    .clicked()
+                {
+                    selected = Some(*command);
+                }
+            }
+            if (query_response.has_focus() || query_response.lost_focus())
+                && ui.input(|input| input.key_pressed(egui::Key::Enter))
+            {
+                selected = Some(matches[selection].1);
+            }
+            ui.small(format!(
+                "Selected {}/{} ({})",
+                selection + 1,
+                matches.len(),
+                matches[selection].0
+            ));
+        }
+        if ui.button("Close command palette").clicked() {
+            close = true;
+        }
+    });
+    state.command_palette_focus_requested = false;
+    if modal.should_close() || close || ctx.input(|input| input.key_pressed(egui::Key::Escape)) {
+        state.show_command_palette = false;
+        state.command_palette_selection = 0;
+    } else {
+        state.command_palette_query = query;
+        state.command_palette_selection = selection;
+    }
+    if let Some(command) = selected {
+        state.show_command_palette = false;
+        state.command_palette_query.clear();
+        state.command_palette_selection = 0;
+        match command {
+            PaletteCommand::Action(action) => execute_shortcut_action(state, action),
+            PaletteCommand::RunValidation => trigger_validation(&mut state.panels),
+            PaletteCommand::RunMockExport => trigger_mock_export(&mut state.panels),
+        }
+    }
+}
+
+fn render_top_bar(ui: &mut Ui, state: &mut AppState) {
+    let mut menu_action: Option<ShortcutAction> = None;
+    ui.horizontal_wrapped(|ui| {
+        ui.menu_button("File", |ui| {
+            if ui.button("New Project").clicked() {
+                menu_action = Some(ShortcutAction::NewProject);
+                ui.close();
+            }
+            if ui.button("Open path").clicked() {
+                menu_action = Some(ShortcutAction::FocusOpenPath);
+                ui.close();
+            }
+            if ui.button("Save").clicked() {
+                menu_action = Some(ShortcutAction::SaveProject);
+                ui.close();
+            }
+            if ui.button("Save layout").clicked() {
+                menu_action = Some(ShortcutAction::SaveLayout);
+                ui.close();
+            }
+            if ui.button("Reset layout").clicked() {
+                menu_action = Some(ShortcutAction::ResetLayout);
+                ui.close();
+            }
+        });
+        ui.menu_button("Edit", |ui| {
+            for (label, action) in [
+                ("Undo", ShortcutAction::Undo),
+                ("Redo", ShortcutAction::Redo),
+                ("Copy rows", ShortcutAction::Copy),
+                ("Cut rows", ShortcutAction::Cut),
+                ("Paste rows", ShortcutAction::Paste),
+            ] {
+                if ui.button(label).clicked() {
+                    menu_action = Some(action);
+                    ui.close();
+                }
+            }
+        });
+        ui.menu_button("Transport", |ui| {
+            for (label, action) in [
+                ("Compile", ShortcutAction::Compile),
+                ("Play/Pause", ShortcutAction::PlayPause),
+                ("Stop", ShortcutAction::Stop),
+                ("Panic silence", ShortcutAction::PanicSilence),
+                ("Toggle loop", ShortcutAction::ToggleLoop),
+            ] {
+                if ui.button(label).clicked() {
+                    menu_action = Some(action);
+                    ui.close();
+                }
+            }
+        });
+        ui.menu_button("View", |ui| {
+            for (label, action) in [
+                ("Transport monitor", ShortcutAction::ToggleMonitor),
+                ("Job center", ShortcutAction::ToggleJobCenter),
+                ("Settings", ShortcutAction::ToggleSettings),
+                ("Command palette", ShortcutAction::CommandPalette),
+                ("Focus tracker", ShortcutAction::FocusTracker),
+            ] {
+                if ui.button(label).clicked() {
+                    menu_action = Some(action);
+                    ui.close();
+                }
+            }
+        });
+        ui.separator();
+        ui.label("Mode:");
+        for mode in AppMode::ALL {
+            if ui
+                .selectable_label(state.mode == mode, mode.label())
+                .clicked()
+            {
+                state.mode = mode;
+            }
+        }
+        ui.separator();
+        ui.strong("ChipComposer Beta");
+    });
+    if let Some(action) = menu_action {
+        execute_shortcut_action(state, action);
+    }
     let PanelsState {
         editor,
         tracker,
@@ -646,18 +2081,23 @@ fn render_top_bar(ui: &mut Ui, panels: &mut PanelsState) {
         playback,
         autosave,
         jobs,
+        arrangement,
         ..
-    } = panels;
-    ui.horizontal_wrapped(|ui| {
-        ui.strong("ChipComposer Beta");
-        ui.label("Internal prototype — production compiler/CPAL preview; MIDI and musical export not included");
-    });
+    } = &mut state.panels;
     ui.horizontal_wrapped(|ui| {
         if ui.button("New Project").clicked() {
             if editor.is_dirty() {
                 controls.pending_new_project_confirmation = true;
             } else {
-                start_new_project(editor, tracker, piano_roll, controls, playback, autosave);
+                start_new_project(
+                    editor,
+                    tracker,
+                    piano_roll,
+                    controls,
+                    playback,
+                    autosave,
+                    arrangement,
+                );
             }
         }
         ui.separator();
@@ -665,10 +2105,15 @@ fn render_top_bar(ui: &mut Ui, panels: &mut PanelsState) {
         let open_response = ui
             .add(
                 egui::TextEdit::singleline(&mut controls.open_path)
+                    .id(open_path_field_id())
                     .hint_text("path/to/project.chipcomposer")
                     .desired_width(300.0),
             )
             .labelled_by(path_label.id);
+        if controls.pending_focus_open_path {
+            open_response.request_focus();
+            controls.pending_focus_open_path = false;
+        }
         let open_enter =
             open_response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
         if ui.button("Open").clicked() || open_enter {
@@ -1050,6 +2495,7 @@ fn apply_selection_request(
             tracker.selection.row = 0;
             tracker.selection.field = CellField::Note;
             tracker.entry = None;
+            tracker.selection_anchor_row = None;
             if let Some(project) = editor.project() {
                 tracker.sync_to_project(project);
             }
@@ -1062,6 +2508,7 @@ fn apply_selection_request(
             tracker.selection.row = 0;
             tracker.selection.field = CellField::Note;
             tracker.entry = None;
+            tracker.selection_anchor_row = None;
             if let Some(project) = editor.project() {
                 tracker.sync_to_project(project);
             }
@@ -1080,6 +2527,7 @@ fn apply_selection_request(
             tracker.selection.row = 0;
             tracker.selection.field = CellField::Note;
             tracker.entry = None;
+            tracker.selection_anchor_row = None;
             tracker.pending_scroll_to_row = Some(0);
             tracker.focus_requested = true;
         }
@@ -1114,12 +2562,19 @@ fn show_arrangement_panel(ui: &mut Ui, panels: &mut PanelsState) {
         piano_roll,
         controls,
         playback,
+        arrangement,
         ..
     } = panels;
+    let cache_session = editor.session_id();
+    let cache_revision = editor.revision().unwrap_or(0);
     let Some(project) = editor.project() else {
         ui.label("No project open. Use New Project or Open in the top bar.");
         return;
     };
+    arrangement.sync_to_project(project);
+    if arrangement.selected_pattern.is_none() {
+        arrangement.selected_pattern = tracker.selected_channel_pattern(project).map(|p| p.id);
+    }
     let mut selection_request: Option<SelectionRequest> = None;
     let mut commands: Vec<DomainCommand> = Vec::new();
     let mut ui_error: Option<String> = None;
@@ -1158,43 +2613,200 @@ fn show_arrangement_panel(ui: &mut Ui, panels: &mut PanelsState) {
             .find(|section| Some(section.id) == tracker.selection.section)
             .or_else(|| song.sections.first());
         if let Some(section) = selected_section {
+            let (total_rows, total_measures) = arrangement::section_totals(song, section);
+            ui.label(
+                RichText::new(format!(
+                    "Timeline: {} rows | {} measures | {} rows/beat | {} orders",
+                    total_rows,
+                    total_measures,
+                    song.timing.rows_per_beat.max(1),
+                    section.orders.len()
+                ))
+                .monospace(),
+            );
+            let transport = match playback.transport() {
+                nes_engine::TransportState::Stopped => "Stopped",
+                nes_engine::TransportState::Playing => "Playing",
+                nes_engine::TransportState::Paused => "Paused",
+                _ => "Unknown",
+            };
+            if let Some(summary) = playback.compile_summary()
+                && summary.song == song.id
+                && summary.duration_cycles > 0
+            {
+                let position = playback.position_cycle().min(summary.duration_cycles);
+                let fraction = position as f32 / summary.duration_cycles as f32;
+                ui.label(format!(
+                    "Playback: {transport} | cycle {} of {} ({:.0}%)",
+                    position,
+                    summary.duration_cycles,
+                    fraction * 100.0
+                ));
+                show_playback_progress(ui, fraction);
+            } else {
+                ui.label(format!(
+                    "Playback: {transport} | cycle {}",
+                    playback.position_cycle()
+                ));
+            }
+
             ui.separator();
             ui.heading("Order matrix");
+            const ORDER_ROW_HEIGHT: f32 = 76.0;
             egui::ScrollArea::vertical()
                 .id_salt("order_matrix_scroll")
-                .max_height(220.0)
-                .show(ui, |ui| {
-                    for (order_index, order) in section.orders.iter().enumerate() {
-                        ui.horizontal_wrapped(|ui| {
-                            ui.monospace(format!("{:02} ({:>4})", order_index, order.row_count));
-                            for channel in Channel::ALL {
-                                let pattern = order.cells[channel.index()].and_then(|id| {
-                                    project.patterns.iter().find(|pattern| pattern.id == id)
-                                });
-                                let text = match pattern {
-                                    Some(pattern) => format!(
-                                        "{}:{}",
-                                        tracker::channel_short_code(channel),
-                                        pattern.name
-                                    ),
-                                    None => {
-                                        format!("{}:---", tracker::channel_short_code(channel))
-                                    }
-                                };
-                                let selected = tracker.selection.order == Some(order_index as u32)
-                                    && tracker.selection.channel == channel;
-                                if ui.selectable_label(selected, text).clicked() {
+                .max_height(76.0)
+                .show_rows(
+                    ui,
+                    ORDER_ROW_HEIGHT,
+                    section.orders.len(),
+                    |ui, row_range| {
+                        for order_index in row_range {
+                            let order = &section.orders[order_index];
+                            let timeline_row =
+                                arrangement::order_timeline_row(song, section, order_index);
+                            ui.allocate_ui_with_layout(
+                                egui::vec2(ui.available_width(), ORDER_ROW_HEIGHT),
+                                egui::Layout::top_down(egui::Align::Min),
+                                |ui| {
+                                    ui.horizontal_wrapped(|ui| {
+                                        let timeline_text = timeline_row
+                                            .map(|row| {
+                                                format!(
+                                                    "Order {:02} | {} | {} | {} rows",
+                                                    row.order_index,
+                                                    row.row_span_label(),
+                                                    row.measure_span_label(),
+                                                    row.row_count
+                                                )
+                                            })
+                                            .unwrap_or_else(|| format!("Order {:02}", order_index));
+                                        let order_selected =
+                                            tracker.selection.order == Some(order_index as u32);
+                                        if ui
+                                            .selectable_label(
+                                                order_selected,
+                                                RichText::new(timeline_text).monospace(),
+                                            )
+                                            .clicked()
+                                        {
+                                            selection_request = Some(SelectionRequest::OrderCell {
+                                                song: song.id,
+                                                section: section.id,
+                                                order: order_index as u32,
+                                                channel: tracker.selection.channel,
+                                            });
+                                        }
+                                        for channel in Channel::ALL {
+                                            let pattern_id = order.cells[channel.index()];
+                                            let text = format!(
+                                                "{}: {}",
+                                                tracker::channel_short_code(channel),
+                                                arrangement::order_cell_label(project, pattern_id)
+                                            );
+                                            let selected = tracker.selection.order
+                                                == Some(order_index as u32)
+                                                && tracker.selection.channel == channel;
+                                            if ui
+                                                .selectable_label(selected, text)
+                                                .on_hover_text(format!(
+                                                    "Order {:02} {} — pattern {}",
+                                                    order_index,
+                                                    tracker::channel_full_name(channel),
+                                                    pattern_id
+                                                        .map(|id| format!("#{}", id.0))
+                                                        .unwrap_or_else(|| "none".to_owned())
+                                                ))
+                                                .clicked()
+                                            {
+                                                selection_request =
+                                                    Some(SelectionRequest::OrderCell {
+                                                        song: song.id,
+                                                        section: section.id,
+                                                        order: order_index as u32,
+                                                        channel,
+                                                    });
+                                            }
+                                        }
+                                    });
+                                },
+                            );
+                        }
+                    },
+                );
+
+            if let Some(pattern) = arrangement
+                .selected_pattern
+                .and_then(|id| project.patterns.iter().find(|pattern| pattern.id == id))
+            {
+                ui.label(
+                    RichText::new(format!(
+                        "Selected pattern: #{} {} [{}] — {} rows, {} notes, {} nonempty rows",
+                        pattern.id.0,
+                        pattern.name,
+                        tracker::channel_short_code(pattern.channel),
+                        pattern.row_count,
+                        arrangement::pattern_note_count(pattern),
+                        arrangement::pattern_nonempty_rows(pattern)
+                    ))
+                    .monospace(),
+                );
+                if pattern.rows.is_empty() {
+                    ui.small("Empty pattern: no musical events stored.");
+                }
+                let occurrence_snapshot = arrangement.pattern_occurrences_snapshot(
+                    project,
+                    cache_session,
+                    cache_revision,
+                    pattern.id,
+                    16,
+                );
+                let occurrence_count = occurrence_snapshot.0;
+                let occurrences = &occurrence_snapshot.1;
+                if occurrence_count == 0 {
+                    ui.label("Unused pattern: not assigned to any arrangement cell.");
+                } else {
+                    ui.label(format!(
+                        "Arrangement occurrences: {}{}",
+                        occurrence_count,
+                        if occurrence_count > occurrences.len() {
+                            format!(" (showing first {})", occurrences.len())
+                        } else {
+                            " (click to navigate)".to_owned()
+                        }
+                    ));
+                    egui::ScrollArea::vertical()
+                        .id_salt("arrangement_occurrences_scroll")
+                        .max_height(44.0)
+                        .show(ui, |ui| {
+                            for occurrence in occurrences {
+                                let label = format!(
+                                    "Occurrence: {} / {} / Order {:02} / {}",
+                                    occurrence.song_name,
+                                    occurrence.section_name,
+                                    occurrence.order_index,
+                                    tracker::channel_short_code(occurrence.channel)
+                                );
+                                if ui.button(label).clicked() {
+                                    arrangement.selected_pattern = Some(pattern.id);
                                     selection_request = Some(SelectionRequest::OrderCell {
-                                        song: song.id,
-                                        section: section.id,
-                                        order: order_index as u32,
-                                        channel,
+                                        song: occurrence.song_id,
+                                        section: occurrence.section_id,
+                                        order: occurrence.order_index,
+                                        channel: occurrence.channel,
                                     });
                                 }
                             }
                         });
-                    }
-                });
+                }
+                let delete_enabled = occurrence_count == 0;
+                if ui
+                    .add_enabled(delete_enabled, egui::Button::new("Delete unused pattern"))
+                    .clicked()
+                {
+                    controls.pending_delete_pattern = Some(pattern.id);
+                }
+            }
 
             ui.separator();
             ui.heading("Pattern actions");
@@ -1214,37 +2826,93 @@ fn show_arrangement_panel(ui: &mut Ui, panels: &mut PanelsState) {
                 )),
                 None => ui.label("No pattern assigned to the selected channel cell."),
             };
-            ui.horizontal_wrapped(|ui| {
-                ui.label("Assign pattern to selected cell:");
-                for pattern in project
-                    .patterns
-                    .iter()
-                    .filter(|pattern| pattern.channel == tracker.selection.channel)
-                {
-                    let selected = current_pattern.is_some_and(|current| current.id == pattern.id);
-                    if ui
-                        .selectable_label(selected, format!("#{} {}", pattern.id.0, pattern.name))
-                        .clicked()
-                    {
+            let compatible_patterns: Vec<&nes_domain::Pattern> = project
+                .patterns
+                .iter()
+                .filter(|pattern| pattern.channel == tracker.selection.channel)
+                .collect();
+            let current_pattern_id = current_pattern.map(|pattern| pattern.id);
+            if compatible_patterns.len() <= 6 {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label("Assign pattern to selected cell:");
+                    for pattern in &compatible_patterns {
+                        let selected = current_pattern_id == Some(pattern.id);
+                        if ui
+                            .selectable_label(
+                                selected,
+                                format!("#{} {}", pattern.id.0, pattern.name),
+                            )
+                            .clicked()
+                        {
+                            arrangement.selected_pattern = Some(pattern.id);
+                            commands.push(DomainCommand::SetOrderPattern {
+                                song: song.id,
+                                section: section.id,
+                                order: selected_order_index,
+                                channel: tracker.selection.channel,
+                                pattern: Some(pattern.id),
+                            });
+                        }
+                    }
+                    if ui.button("Clear cell").clicked() {
                         commands.push(DomainCommand::SetOrderPattern {
                             song: song.id,
                             section: section.id,
                             order: selected_order_index,
                             channel: tracker.selection.channel,
-                            pattern: Some(pattern.id),
+                            pattern: None,
                         });
                     }
-                }
-                if ui.button("Clear cell").clicked() {
-                    commands.push(DomainCommand::SetOrderPattern {
-                        song: song.id,
-                        section: section.id,
-                        order: selected_order_index,
-                        channel: tracker.selection.channel,
-                        pattern: None,
-                    });
-                }
-            });
+                });
+            } else {
+                ui.label("Assign pattern to selected cell:");
+                ui.scope(|ui| {
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    let row_height = 20.0;
+                    egui::ScrollArea::vertical()
+                        .id_salt("arrangement_assign_pattern_scroll")
+                        .max_height(140.0)
+                        .show_rows(ui, row_height, compatible_patterns.len(), |ui, range| {
+                            for index in range {
+                                let pattern = compatible_patterns[index];
+                                let selected = current_pattern_id == Some(pattern.id);
+                                ui.allocate_ui_with_layout(
+                                    egui::vec2(ui.available_width(), row_height),
+                                    egui::Layout::left_to_right(egui::Align::Center),
+                                    |ui| {
+                                        if ui
+                                            .selectable_label(
+                                                selected,
+                                                format!("#{} {}", pattern.id.0, pattern.name),
+                                            )
+                                            .clicked()
+                                        {
+                                            arrangement.selected_pattern = Some(pattern.id);
+                                            commands.push(DomainCommand::SetOrderPattern {
+                                                song: song.id,
+                                                section: section.id,
+                                                order: selected_order_index,
+                                                channel: tracker.selection.channel,
+                                                pattern: Some(pattern.id),
+                                            });
+                                        }
+                                    },
+                                );
+                            }
+                        });
+                });
+                ui.horizontal_wrapped(|ui| {
+                    if ui.button("Clear cell").clicked() {
+                        commands.push(DomainCommand::SetOrderPattern {
+                            song: song.id,
+                            section: section.id,
+                            order: selected_order_index,
+                            channel: tracker.selection.channel,
+                            pattern: None,
+                        });
+                    }
+                });
+            }
 
             if let Some(pattern) = current_pattern {
                 ui.horizontal_wrapped(|ui| {
@@ -1347,15 +3015,281 @@ fn show_arrangement_panel(ui: &mut Ui, panels: &mut PanelsState) {
                     }
                 }
             });
+
+            ui.separator();
+            ui.heading("Arrangement structure");
+            ui.horizontal_wrapped(|ui| {
+                let label = ui.label("New song name");
+                ui.add(
+                    egui::TextEdit::singleline(&mut controls.new_song_name)
+                        .hint_text("song name")
+                        .desired_width(150.0),
+                )
+                .labelled_by(label.id);
+                if ui.button("Create song").clicked() {
+                    let name = controls.new_song_name.trim().to_owned();
+                    if name.is_empty() {
+                        ui_error = Some("Enter a song name before creating.".to_owned());
+                    } else {
+                        commands.push(DomainCommand::CreateSong { name });
+                        controls.new_song_name.clear();
+                    }
+                }
+            });
+            ui.horizontal_wrapped(|ui| {
+                let label = ui.label("New section name");
+                ui.add(
+                    egui::TextEdit::singleline(&mut controls.new_section_name)
+                        .hint_text("section name")
+                        .desired_width(130.0),
+                )
+                .labelled_by(label.id);
+                if ui.button("Create section").clicked() {
+                    let name = controls.new_section_name.trim().to_owned();
+                    if name.is_empty() {
+                        ui_error = Some("Enter a section name before creating.".to_owned());
+                    } else {
+                        commands.push(DomainCommand::CreateSection {
+                            song: song.id,
+                            name,
+                        });
+                        controls.new_section_name.clear();
+                    }
+                }
+            });
+            ui.horizontal_wrapped(|ui| {
+                let selected_order_index = tracker
+                    .selection
+                    .order
+                    .filter(|order| (*order as usize) < section.orders.len())
+                    .unwrap_or(0);
+                let rows_label = ui.label("Order row count");
+                ui.add(
+                    egui::TextEdit::singleline(&mut controls.order_row_count)
+                        .hint_text("64")
+                        .desired_width(60.0),
+                )
+                .labelled_by(rows_label.id);
+                if ui.button("Set order row count").clicked() {
+                    match controls.order_row_count.trim().parse::<u32>() {
+                        Ok(row_count) => commands.push(DomainCommand::SetOrderRowCount {
+                            song: song.id,
+                            section: section.id,
+                            order: selected_order_index,
+                            row_count,
+                        }),
+                        Err(_) => {
+                            ui_error =
+                                Some("Order row count must be an unsigned integer.".to_owned());
+                        }
+                    }
+                }
+                if ui.button("Add order row").clicked() {
+                    let row_count = controls.order_row_count.trim().parse::<u32>().unwrap_or(64);
+                    commands.push(DomainCommand::CreateOrderRow {
+                        song: song.id,
+                        section: section.id,
+                        row_count,
+                    });
+                }
+                if ui.button("Delete selected order row").clicked() {
+                    commands.push(DomainCommand::DeleteOrderRow {
+                        song: song.id,
+                        section: section.id,
+                        order: selected_order_index,
+                    });
+                }
+            });
+
+            ui.horizontal_wrapped(|ui| {
+                let rename_label = ui.label("Rename section");
+                ui.add(
+                    egui::TextEdit::singleline(&mut controls.section_rename)
+                        .hint_text("new section name")
+                        .desired_width(150.0),
+                )
+                .labelled_by(rename_label.id);
+                if ui.button("Rename section").clicked() {
+                    let name = controls.section_rename.trim().to_owned();
+                    if name.is_empty() {
+                        ui_error = Some("Enter a section name before renaming.".to_owned());
+                    } else {
+                        commands.push(DomainCommand::SetSectionName {
+                            song: song.id,
+                            section: section.id,
+                            name,
+                        });
+                        controls.section_rename.clear();
+                    }
+                }
+                if ui.button("Delete section").clicked() {
+                    commands.push(DomainCommand::DeleteSection {
+                        song: song.id,
+                        section: section.id,
+                    });
+                }
+            });
         }
     }
 
+    ui.separator();
+    ui.heading("Pattern browser");
+    ui.horizontal_wrapped(|ui| {
+        ui.label("Browse channel:");
+        if ui
+            .selectable_label(arrangement.pattern_filter.is_none(), "All")
+            .clicked()
+        {
+            arrangement.pattern_filter = None;
+        }
+        for channel in Channel::ALL {
+            if ui
+                .selectable_label(
+                    arrangement.pattern_filter == Some(channel),
+                    format!(
+                        "Filter {} {}",
+                        tracker::channel_short_code(channel),
+                        tracker::channel_full_name(channel)
+                    ),
+                )
+                .clicked()
+            {
+                arrangement.pattern_filter = Some(channel);
+            }
+        }
+    });
+    let pattern_use_counts =
+        arrangement.pattern_use_counts_snapshot(project, cache_session, cache_revision);
+    let filtered_patterns: Vec<&nes_domain::Pattern> = project
+        .patterns
+        .iter()
+        .filter(|pattern| {
+            arrangement
+                .pattern_filter
+                .is_none_or(|channel| pattern.channel == channel)
+        })
+        .collect();
+    if filtered_patterns.is_empty() {
+        ui.label("No patterns match the selected channel filter.");
+    } else {
+        egui::ScrollArea::vertical()
+            .id_salt("pattern_browser_scroll")
+            .max_height(180.0)
+            .show_rows(ui, 20.0, filtered_patterns.len(), |ui, range| {
+                for index in range {
+                    let pattern = filtered_patterns[index];
+                    let selected = arrangement.selected_pattern == Some(pattern.id);
+                    let uses = pattern_use_counts.get(&pattern.id).copied().unwrap_or(0);
+                    let label = arrangement::pattern_browser_label_with_uses(pattern, uses);
+                    if ui.selectable_label(selected, label).clicked() {
+                        arrangement.selected_pattern = Some(pattern.id);
+                    }
+                }
+            });
+    }
     if let Some(request) = selection_request {
+        if let SelectionRequest::OrderCell {
+            song: request_song,
+            section: request_section,
+            order: request_order,
+            channel: request_channel,
+        } = &request
+            && let Some(song_data) = project
+                .songs
+                .iter()
+                .find(|candidate| candidate.id == *request_song)
+            && let Some(section_data) = song_data
+                .sections
+                .iter()
+                .find(|candidate| candidate.id == *request_section)
+            && let Some(order_data) = section_data.orders.get(*request_order as usize)
+            && let Some(pattern_id) = order_data.cells[request_channel.index()]
+        {
+            arrangement.selected_pattern = Some(pattern_id);
+        }
         apply_selection_request(tracker, editor, request);
     }
     apply_commands(editor, tracker, piano_roll, playback, commands);
     if let Some(message) = ui_error {
         editor.report_ui_error(message);
+    }
+}
+
+fn show_playback_progress(ui: &mut Ui, fraction: f32) {
+    let fraction = fraction.clamp(0.0, 1.0);
+    let width = ui.available_width().clamp(120.0, 360.0);
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 12.0), egui::Sense::hover());
+    let percent = (fraction * 100.0).round();
+    response.widget_info(move || {
+        WidgetInfo::labeled(
+            Role::Label,
+            true,
+            format!("Playback progress {percent:.0}%"),
+        )
+    });
+    let painter = ui.painter();
+    painter.rect_filled(rect, 2.0, ui.visuals().extreme_bg_color);
+    let filled =
+        egui::Rect::from_min_size(rect.min, egui::vec2(rect.width() * fraction, rect.height()));
+    painter.rect_filled(filled, 2.0, ui.visuals().selection.bg_fill);
+}
+
+fn render_delete_pattern_confirmation(ctx: &egui::Context, panels: &mut PanelsState) {
+    let PanelsState {
+        editor,
+        tracker,
+        piano_roll,
+        controls,
+        playback,
+        ..
+    } = panels;
+    let Some(pattern_id) = controls.pending_delete_pattern else {
+        return;
+    };
+    let pattern_name = editor
+        .project()
+        .and_then(|project| {
+            project
+                .patterns
+                .iter()
+                .find(|pattern| pattern.id == pattern_id)
+                .map(|pattern| format!("#{} {}", pattern.id.0, pattern.name))
+        })
+        .unwrap_or_else(|| format!("#{}", pattern_id.0));
+    let mut cancel = false;
+    let mut confirm = false;
+    let modal = egui::Modal::new(Id::unique(
+        "chipcomposer_beta_delete_pattern_confirmation",
+    ))
+    .show(ctx, |ui| {
+        ui.set_max_width(460.0);
+        ui.heading("Delete unused pattern?");
+        ui.label(format!(
+            "Deleting unused pattern {pattern_name} removes its notes/events from the project. This can be undone with Undo."
+        ));
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Cancel").clicked() {
+                cancel = true;
+            }
+            if ui.button("Confirm delete pattern").clicked() {
+                confirm = true;
+            }
+        });
+    });
+    if modal.should_close() || cancel {
+        controls.pending_delete_pattern = None;
+    }
+    if confirm {
+        controls.pending_delete_pattern = None;
+        apply_commands(
+            editor,
+            tracker,
+            piano_roll,
+            playback,
+            vec![DomainCommand::DeletePattern {
+                pattern: pattern_id,
+            }],
+        );
     }
 }
 
@@ -1413,7 +3347,7 @@ fn show_inspector_panel(ui: &mut Ui, panels: &mut PanelsState) {
     if let Some(instrument) = selected_instrument {
         controls.selected_instrument = Some(instrument);
     }
-    let mut pending_command = None;
+    let mut pending_commands: Vec<DomainCommand> = Vec::new();
     let mut ui_error = None;
     if ui.button("Set selected row instrument").clicked() {
         match (
@@ -1421,7 +3355,7 @@ fn show_inspector_panel(ui: &mut Ui, panels: &mut PanelsState) {
             tracker.selected_channel_pattern(project),
         ) {
             (Some(instrument), Some(pattern)) => {
-                pending_command = Some(DomainCommand::SetInstrument {
+                pending_commands.push(DomainCommand::SetInstrument {
                     pattern: pattern.id,
                     row: RowIndex(tracker.selection.row),
                     instrument: Some(instrument),
@@ -1433,6 +3367,97 @@ fn show_inspector_panel(ui: &mut Ui, panels: &mut PanelsState) {
             }
         }
     }
+    if let Some(pattern) = tracker.selected_channel_pattern(project) {
+        let row = tracker.selection.row;
+        let existing_effects = pattern
+            .rows
+            .binary_search_by_key(&row, |stored| stored.row.0)
+            .ok()
+            .map(|index| pattern.rows[index].effects.clone())
+            .unwrap_or_default();
+        ui.separator();
+        ui.heading("Effects at selected pattern row");
+        ui.label(format!(
+            "Pattern #{} {} row {:04}",
+            pattern.id.0, pattern.name, row
+        ));
+        if existing_effects.is_empty() {
+            ui.small("No effects are stored at this row.");
+        } else {
+            for effect in &existing_effects {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(
+                        RichText::new(format!(
+                            "Column {}: {}",
+                            effect.column,
+                            tracker::format_effect_event(Some(effect))
+                        ))
+                        .monospace(),
+                    );
+                    if ui
+                        .small_button(format!("Edit effect column {}", effect.column))
+                        .clicked()
+                    {
+                        controls.effect_column = effect.column;
+                        controls.effect_token = tracker::format_effect_event(Some(effect));
+                    }
+                });
+            }
+        }
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Effect column:");
+            for column in 0..=3 {
+                if ui
+                    .selectable_label(
+                        controls.effect_column == column,
+                        format!("Effect column {column}"),
+                    )
+                    .clicked()
+                {
+                    controls.effect_column = column;
+                }
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
+            let token_label = ui.label("Effect token");
+            ui.add(
+                egui::TextEdit::singleline(&mut controls.effect_token)
+                    .hint_text("e.g. PSU02")
+                    .desired_width(130.0),
+            )
+            .labelled_by(token_label.id);
+            if ui.button("Set effect").clicked() {
+                match tracker::parse_effect_token(&controls.effect_token) {
+                    Ok(Some(mut event)) => {
+                        event.column = controls.effect_column;
+                        pending_commands.push(DomainCommand::SetEffect {
+                            pattern: pattern.id,
+                            row: RowIndex(row),
+                            column: controls.effect_column,
+                            effect: Some(event),
+                        });
+                    }
+                    Ok(None) => {
+                        ui_error = Some("Enter an effect token before setting.".to_owned());
+                    }
+                    Err(error) => {
+                        ui_error = Some(format!("Invalid effect token: {error}"));
+                    }
+                }
+            }
+            if ui.button("Remove effect").clicked() {
+                pending_commands.push(DomainCommand::SetEffect {
+                    pattern: pattern.id,
+                    row: RowIndex(row),
+                    column: controls.effect_column,
+                    effect: None,
+                });
+            }
+        });
+        ui.small(
+            "Effect values are validated by the domain transaction layer; provisional registry mnemonics are shown below.",
+        );
+    }
     ui.separator();
     ui.heading("Effect mnemonics (provisional registry)");
     for spec in EffectRegistry::with_provisional_builtins().specs() {
@@ -1442,8 +3467,8 @@ fn show_inspector_panel(ui: &mut Ui, panels: &mut PanelsState) {
         ));
     }
 
-    if let Some(command) = pending_command {
-        apply_commands(editor, tracker, piano_roll, playback, vec![command]);
+    if !pending_commands.is_empty() {
+        apply_commands(editor, tracker, piano_roll, playback, pending_commands);
     }
     if let Some(message) = ui_error {
         editor.report_ui_error(message);
@@ -1476,14 +3501,17 @@ fn show_diagnostics_panel(ui: &mut Ui, panels: &mut PanelsState) {
         playback,
         autosave,
         jobs,
+        validation,
         ..
     } = panels;
-    ui.heading("Diagnostics");
-    ui.small("Load warnings, command-result diagnostics, and playback compilation results only; this is not a complete initial validation report.");
+    ui.heading("Validation & diagnostics");
+    ui.small("Command-result/load warnings, background domain validation, and playback compile diagnostics. Domain rules only; no GUI hardware-rule duplication.");
     let diagnostics = editor.diagnostics().to_vec();
     let compile_error = playback.last_compile_error().map(str::to_owned);
     let compile_diagnostics = playback.compile_diagnostics().to_vec();
     let compile_error_diagnostics = playback.last_compile_error_diagnostics().to_vec();
+    let validation_current = validation.is_current_for(editor);
+    let validation_report = validation.last_report().cloned();
     if let Some(error) = &compile_error {
         ui.label(RichText::new(format!("Playback compile error: {error}")).monospace());
     }
@@ -1510,15 +3538,61 @@ fn show_diagnostics_panel(ui: &mut Ui, panels: &mut PanelsState) {
     {
         ui.separator();
     }
+    ui.horizontal_wrapped(|ui| {
+        if ui.button("Run validation").clicked() {
+            match validation.request_validation(editor) {
+                Ok(()) => editor.report_ui_info(format!(
+                    "Validation started for revision {}...",
+                    editor.revision().unwrap_or(0)
+                )),
+                Err(error) => {
+                    editor.report_ui_error(format!("Validation failed to start: {error}"))
+                }
+            }
+        }
+        if validation.is_busy() {
+            ui.label(format!(
+                "Validation pending for revision {}...",
+                validation.pending_revision().unwrap_or(0)
+            ));
+        } else if let Some(report) = &validation_report {
+            ui.label(format!(
+                "Validation {} for revision {}: {} errors, {} warnings, {} info",
+                if validation_current {
+                    "current"
+                } else {
+                    "stale"
+                },
+                report.revision,
+                report.error_count(),
+                report.warning_count(),
+                report.info_count()
+            ));
+        } else if let Some(error) = validation.last_error() {
+            ui.label(
+                RichText::new(format!("Validation error: {error}"))
+                    .color(ui.visuals().error_fg_color),
+            );
+        } else {
+            ui.label("No background validation result yet.");
+        }
+    });
+    let validation_diagnostics = validation_report
+        .as_ref()
+        .filter(|_| validation_current)
+        .map(|report| report.diagnostics.clone())
+        .unwrap_or_default();
+    let mut all_diagnostics = diagnostics;
+    all_diagnostics.extend(validation_diagnostics);
     let mut pending_nav: Option<DiagnosticNavigation> = None;
     egui::ScrollArea::vertical()
         .id_salt("diagnostics_scroll")
         .auto_shrink([false, false])
         .show(ui, |ui| {
-            if diagnostics.is_empty() {
+            if all_diagnostics.is_empty() {
                 ui.label("No diagnostics in the current result.");
             }
-            for diagnostic in &diagnostics {
+            for diagnostic in &all_diagnostics {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new(format_diagnostic(diagnostic)).monospace());
                     match &diagnostic.location {

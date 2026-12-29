@@ -736,6 +736,9 @@ impl PlaybackController for CpalPlaybackController {
             PlaybackCommand::Stop => TransportState::Stopped,
             PlaybackCommand::Seek { .. } => self.read_transport(),
             PlaybackCommand::SetLoop { .. } => self.read_transport(),
+            PlaybackCommand::PreviewNote(_) | PlaybackCommand::PreviewStop(_) => {
+                self.read_transport()
+            }
             PlaybackCommand::PanicSilence => TransportState::Paused,
             _ => self.read_transport(),
         };
@@ -745,6 +748,8 @@ impl PlaybackController for CpalPlaybackController {
             PlaybackCommand::Stop => TransportCommand::Stop,
             PlaybackCommand::Seek { cycle, policy } => TransportCommand::Seek { cycle, policy },
             PlaybackCommand::SetLoop { enabled } => TransportCommand::SetLoop { enabled },
+            PlaybackCommand::PreviewNote(command) => TransportCommand::PreviewNote(command),
+            PlaybackCommand::PreviewStop(command) => TransportCommand::PreviewStop(command),
             PlaybackCommand::PanicSilence => TransportCommand::PanicSilence,
             _ => return Err(SubmitError::Unsupported),
         };

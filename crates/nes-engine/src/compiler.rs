@@ -12,13 +12,15 @@ use std::collections::BTreeMap;
 use nes_domain::{
     AnalysisStage, BaseApuModel, DmcInstrument, DriverProfile, DriverRef, EffectEvent,
     EffectOperand, Instrument, InstrumentId, InstrumentParameters, LengthPolicy, MacroSequence,
-    NoteValue, Pattern, PatternId, Project, PulseInstrument, PulseVolumeMode, RowIndex, RuleId,
-    RuleLayer, SampleId, SectionId, Severity, Song, SongId, TriangleInstrument, VolumeOperation,
-    convert_pulse_note, convert_triangle_note, validate_against_driver, validate_integrity,
+    NoiseInstrument, NoteValue, Pattern, PatternId, Project, PulseInstrument, PulseVolumeMode,
+    RowIndex, RuleId, RuleLayer, SampleId, SectionId, Severity, Song, SongId, TriangleInstrument,
+    VolumeOperation, convert_pulse_note, convert_triangle_note, validate_against_driver,
+    validate_integrity,
 };
 use nes_hardware::{Channel, Region, cpu_clock_rate};
 use sha2::{Digest, Sha256};
 
+use crate::command::{PreviewNoteCommand, PreviewRegisterWrite, PreviewWrites};
 use crate::effect::{EffectExecution, EffectExecutionRegistry};
 use crate::timeline::{Timeline, TimelineBuilder};
 
@@ -324,6 +326,150 @@ pub enum CompileError {
     /// Tick accumulation overflowed.
     #[error("compiled song timeline overflowed")]
     TimelineOverflow,
+}
+
+/// Direct-APU note-preview encoding failure.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum PreviewError {
+    /// Instrument does not exist in the project.
+    #[error("instrument {} does not exist", .instrument.0)]
+    InstrumentMissing {
+        /// Requested instrument.
+        instrument: InstrumentId,
+    },
+    /// Instrument family does not target the requested channel.
+    #[error("instrument {} does not support {channel}", .instrument.0)]
+    InstrumentChannelUnsupported {
+        /// Requested instrument.
+        instrument: InstrumentId,
+        /// Requested channel.
+        channel: Channel,
+    },
+    /// Note value is not compatible with the requested preview channel.
+    #[error("note value is not compatible with preview channel {channel}")]
+    NoteChannelUnsupported {
+        /// Requested channel.
+        channel: Channel,
+    },
+    /// Chromatic note cannot be represented by the selected channel/region.
+    #[error("note is not representable on preview channel {channel}")]
+    NoteOutOfRange {
+        /// Requested channel.
+        channel: Channel,
+    },
+    /// DMC note preview is not supported by the A1 preview path.
+    #[error("DMC note preview is not supported")]
+    DmcPreviewUnsupported,
+    /// Bounded preview register-write storage overflowed.
+    #[error("preview register-write capacity exceeded")]
+    WriteCapacityExceeded,
+}
+
+/// Encode a bounded direct-APU preview note command from canonical project data.
+///
+/// This reuses the canonical compiler's instrument/note-timer/register encoding
+/// and produces precompiled register writes for the engine preview APU. It does
+/// not compile patterns, invoke the target driver, or claim export parity. DMC
+/// preview is intentionally unsupported in the A1 slice and returns
+/// [`PreviewError::DmcPreviewUnsupported`].
+pub fn preview_note_command(
+    project: &Project,
+    channel: Channel,
+    instrument: InstrumentId,
+    note: &NoteValue,
+) -> Result<PreviewNoteCommand, PreviewError> {
+    let instrument_ref = project
+        .instruments
+        .iter()
+        .find(|candidate| candidate.id == instrument)
+        .ok_or(PreviewError::InstrumentMissing { instrument })?;
+    if !instrument_ref.parameters.supports_channel(channel) {
+        return Err(PreviewError::InstrumentChannelUnsupported {
+            instrument,
+            channel,
+        });
+    }
+    if matches!(channel, Channel::Dmc) || matches!(note, NoteValue::Dmc { .. }) {
+        return Err(PreviewError::DmcPreviewUnsupported);
+    }
+    let region = project.hardware.model.region();
+    let mut note_on = PreviewWrites::empty();
+    let mut note_off = PreviewWrites::empty();
+    push_preview_write(&mut note_on, 0x4015, preview_channel_enable_bit(channel))?;
+    match (channel, &instrument_ref.parameters, note) {
+        (
+            Channel::Pulse1 | Channel::Pulse2,
+            InstrumentParameters::Pulse { instrument: pulse },
+            NoteValue::Chromatic { midi },
+        ) => {
+            let timer = convert_pulse_note(region, *midi)
+                .timer
+                .ok_or(PreviewError::NoteOutOfRange { channel })?;
+            let base =
+                pulse_base(channel).ok_or(PreviewError::NoteChannelUnsupported { channel })?;
+            let length_bits = length_high(&pulse.length);
+            push_preview_write(&mut note_on, base, pulse_control_value(pulse, None, None))?;
+            push_preview_write(&mut note_on, base + 1, pulse_sweep_value(pulse))?;
+            let (low_address, high_address) =
+                timer_addresses(channel).ok_or(PreviewError::NoteChannelUnsupported { channel })?;
+            push_preview_write(&mut note_on, low_address, timer_low(timer))?;
+            push_preview_write(&mut note_on, high_address, timer_high(timer, length_bits))?;
+            push_preview_write(&mut note_off, base, pulse_cut_value(Some(instrument_ref)))?;
+        }
+        (
+            Channel::Triangle,
+            InstrumentParameters::Triangle {
+                instrument: triangle,
+            },
+            NoteValue::Chromatic { midi },
+        ) => {
+            let timer = convert_triangle_note(region, *midi)
+                .timer
+                .ok_or(PreviewError::NoteOutOfRange { channel })?;
+            let length_bits = length_high(&triangle.length);
+            push_preview_write(&mut note_on, 0x4008, triangle_control_value(triangle))?;
+            let (low_address, high_address) =
+                timer_addresses(channel).ok_or(PreviewError::NoteChannelUnsupported { channel })?;
+            push_preview_write(&mut note_on, low_address, timer_low(timer))?;
+            push_preview_write(&mut note_on, high_address, timer_high(timer, length_bits))?;
+            push_preview_write(&mut note_off, 0x4008, triangle_cut_value())?;
+        }
+        (
+            Channel::Noise,
+            InstrumentParameters::Noise { instrument: noise },
+            NoteValue::Noise { period },
+        ) => {
+            let length_bits = length_high(&noise.length);
+            push_preview_write(&mut note_on, 0x400C, noise_control_value(noise, None))?;
+            push_preview_write(&mut note_on, 0x400E, noise_period_value(noise, period.0))?;
+            push_preview_write(&mut note_on, 0x400F, length_bits)?;
+            push_preview_write(&mut note_off, 0x400C, noise_cut_value())?;
+        }
+        _ => return Err(PreviewError::NoteChannelUnsupported { channel }),
+    }
+    Ok(PreviewNoteCommand {
+        channel,
+        instrument,
+        note_on,
+        note_off,
+    })
+}
+
+fn push_preview_write(
+    writes: &mut PreviewWrites,
+    address: u16,
+    value: u8,
+) -> Result<(), PreviewError> {
+    if writes.push(PreviewRegisterWrite { address, value }) {
+        Ok(())
+    } else {
+        Err(PreviewError::WriteCapacityExceeded)
+    }
+}
+
+fn preview_channel_enable_bit(channel: Channel) -> u8 {
+    1u8 << channel.index()
 }
 
 /// Compile one song from a project and its converted/source asset bytes.
@@ -775,25 +921,17 @@ impl Compiler<'_> {
     fn cut(&mut self, channel: Channel, instrument: Option<&Instrument>) {
         match channel {
             Channel::Pulse1 | Channel::Pulse2 => {
-                let duty = match instrument.map(|instrument| &instrument.parameters) {
-                    Some(InstrumentParameters::Pulse { instrument }) => instrument.duty.0,
-                    _ => 2,
-                };
-                self.builder.write(
-                    self.current_cycle,
-                    if channel == Channel::Pulse1 {
-                        0x4000
-                    } else {
-                        0x4004
-                    },
-                    (duty << 6) | 0x10,
-                );
+                let base = pulse_base(channel).unwrap_or(0x4000);
+                self.builder
+                    .write(self.current_cycle, base, pulse_cut_value(instrument));
             }
             Channel::Noise => {
-                self.builder.write(self.current_cycle, 0x400C, 0x10);
+                self.builder
+                    .write(self.current_cycle, 0x400C, noise_cut_value());
             }
             Channel::Triangle => {
-                self.builder.write(self.current_cycle, 0x4008, 0x00);
+                self.builder
+                    .write(self.current_cycle, 0x4008, triangle_cut_value());
             }
             Channel::Dmc => {
                 self.enabled_bits &= !0x10;
@@ -804,22 +942,11 @@ impl Compiler<'_> {
     }
 
     fn write_pulse(&mut self, channel: Channel, pulse: &PulseInstrument, timer: u16) {
-        let base = if channel == Channel::Pulse1 {
-            0x4000
-        } else {
-            0x4004
-        };
+        let base = pulse_base(channel).unwrap_or(0x4000);
         self.length_bits[channel.index()] = length_high(&pulse.length);
         self.write_pulse_control(channel, pulse, None, None);
-        let sweep = pulse.sweep.as_ref();
-        let sweep_value = sweep.map_or(0, |sweep| {
-            (u8::from(sweep.enabled) << 7)
-                | (sweep.period << 4)
-                | (u8::from(sweep.negate) << 3)
-                | sweep.shift
-        });
         self.builder
-            .write(self.current_cycle, base + 1, sweep_value);
+            .write(self.current_cycle, base + 1, pulse_sweep_value(pulse));
         self.write_channel_timer(channel, timer);
     }
 
@@ -830,59 +957,31 @@ impl Compiler<'_> {
         volume_override: Option<u8>,
         duty_override: Option<u8>,
     ) {
-        let (constant, low, envelope_loop) = match &pulse.volume_mode {
-            PulseVolumeMode::Constant { volume } => (true, *volume, false),
-            PulseVolumeMode::HardwareEnvelope { settings } => {
-                (false, settings.period, settings.looped)
-            }
-            PulseVolumeMode::DriverSequence => (true, 15, false),
-        };
-        let (constant, low) = volume_override.map_or((constant, low), |value| (true, value));
-        let halt = pulse.length.halt || envelope_loop;
-        let duty = duty_override.unwrap_or(pulse.duty.0) & 0x03;
-        let value = (duty << 6) | (u8::from(halt) << 5) | (u8::from(constant) << 4) | (low & 0x0F);
-        let address = if channel == Channel::Pulse1 {
-            0x4000
-        } else {
-            0x4004
-        };
+        let address = pulse_base(channel).unwrap_or(0x4000);
+        let value = pulse_control_value(pulse, volume_override, duty_override);
         self.builder.write(self.current_cycle, address, value);
     }
 
     fn write_triangle(&mut self, triangle: &TriangleInstrument, timer: u16) {
         self.length_bits[Channel::Triangle.index()] = length_high(&triangle.length);
-        let value = (u8::from(triangle.control) << 7) | (triangle.linear_counter & 0x7F);
+        let value = triangle_control_value(triangle);
         self.builder.write(self.current_cycle, 0x4008, value);
         self.write_channel_timer(Channel::Triangle, timer);
     }
 
-    fn write_noise(&mut self, noise: &nes_domain::NoiseInstrument, period: u8) {
+    fn write_noise(&mut self, noise: &NoiseInstrument, period: u8) {
         self.write_noise_control(noise, None);
-        let mode = match noise.mode {
-            nes_domain::NoiseMode::Normal => 0,
-            nes_domain::NoiseMode::Short => 1,
-        };
-        self.builder
-            .write(self.current_cycle, 0x400E, (mode << 7) | (period & 0x0F));
+        self.builder.write(
+            self.current_cycle,
+            0x400E,
+            noise_period_value(noise, period),
+        );
         self.builder
             .write(self.current_cycle, 0x400F, length_high(&noise.length));
     }
 
-    fn write_noise_control(
-        &mut self,
-        noise: &nes_domain::NoiseInstrument,
-        override_volume: Option<u8>,
-    ) {
-        let (constant, low, envelope_loop) = match &noise.volume_mode {
-            nes_domain::NoiseVolumeMode::Constant { volume } => (true, *volume, false),
-            nes_domain::NoiseVolumeMode::HardwareEnvelope { settings } => {
-                (false, settings.period, settings.looped)
-            }
-            nes_domain::NoiseVolumeMode::DriverSequence => (true, 15, false),
-        };
-        let (constant, low) = override_volume.map_or((constant, low), |value| (true, value));
-        let halt = noise.length.halt || envelope_loop;
-        let value = (u8::from(halt) << 5) | (u8::from(constant) << 4) | (low & 0x0F);
+    fn write_noise_control(&mut self, noise: &NoiseInstrument, override_volume: Option<u8>) {
+        let value = noise_control_value(noise, override_volume);
         self.builder.write(self.current_cycle, 0x400C, value);
     }
 
@@ -920,14 +1019,11 @@ impl Compiler<'_> {
     /// with the length-counter load index. Reusing the channel's loaded length
     /// bits avoids clearing the length load value on pitch updates.
     fn write_channel_timer(&mut self, channel: Channel, timer: u16) {
-        let (low_address, high_address) = match channel {
-            Channel::Pulse1 => (0x4002, 0x4003),
-            Channel::Pulse2 => (0x4006, 0x4007),
-            Channel::Triangle => (0x400A, 0x400B),
-            _ => return,
+        let Some((low_address, high_address)) = timer_addresses(channel) else {
+            return;
         };
-        let low = (timer & 0xFF) as u8;
-        let high = ((timer >> 8) & 0x07) as u8 | self.length_bits[channel.index()];
+        let low = timer_low(timer);
+        let high = timer_high(timer, self.length_bits[channel.index()]);
         self.builder.write(self.current_cycle, low_address, low);
         self.builder.write(self.current_cycle, high_address, high);
     }
@@ -1259,6 +1355,97 @@ fn standard_refresh(region: Region) -> Option<u32> {
 
 fn length_high(length: &LengthPolicy) -> u8 {
     (length.index.unwrap_or(0) & 0x1F) << 3
+}
+
+fn pulse_base(channel: Channel) -> Option<u16> {
+    match channel {
+        Channel::Pulse1 => Some(0x4000),
+        Channel::Pulse2 => Some(0x4004),
+        _ => None,
+    }
+}
+
+fn timer_addresses(channel: Channel) -> Option<(u16, u16)> {
+    match channel {
+        Channel::Pulse1 => Some((0x4002, 0x4003)),
+        Channel::Pulse2 => Some((0x4006, 0x4007)),
+        Channel::Triangle => Some((0x400A, 0x400B)),
+        _ => None,
+    }
+}
+
+fn timer_low(timer: u16) -> u8 {
+    (timer & 0xFF) as u8
+}
+
+fn timer_high(timer: u16, length_bits: u8) -> u8 {
+    ((timer >> 8) & 0x07) as u8 | length_bits
+}
+
+fn pulse_sweep_value(pulse: &PulseInstrument) -> u8 {
+    pulse.sweep.as_ref().map_or(0, |sweep| {
+        (u8::from(sweep.enabled) << 7)
+            | (sweep.period << 4)
+            | (u8::from(sweep.negate) << 3)
+            | sweep.shift
+    })
+}
+
+fn pulse_control_value(
+    pulse: &PulseInstrument,
+    volume_override: Option<u8>,
+    duty_override: Option<u8>,
+) -> u8 {
+    let (constant, low, envelope_loop) = match &pulse.volume_mode {
+        PulseVolumeMode::Constant { volume } => (true, *volume, false),
+        PulseVolumeMode::HardwareEnvelope { settings } => (false, settings.period, settings.looped),
+        PulseVolumeMode::DriverSequence => (true, 15, false),
+    };
+    let (constant, low) = volume_override.map_or((constant, low), |value| (true, value));
+    let halt = pulse.length.halt || envelope_loop;
+    let duty = duty_override.unwrap_or(pulse.duty.0) & 0x03;
+    (duty << 6) | (u8::from(halt) << 5) | (u8::from(constant) << 4) | (low & 0x0F)
+}
+
+fn pulse_cut_value(instrument: Option<&Instrument>) -> u8 {
+    let duty = match instrument.map(|instrument| &instrument.parameters) {
+        Some(InstrumentParameters::Pulse { instrument }) => instrument.duty.0,
+        _ => 2,
+    };
+    (duty << 6) | 0x10
+}
+
+fn triangle_control_value(triangle: &TriangleInstrument) -> u8 {
+    (u8::from(triangle.control) << 7) | (triangle.linear_counter & 0x7F)
+}
+
+fn triangle_cut_value() -> u8 {
+    0x00
+}
+
+fn noise_period_value(noise: &NoiseInstrument, period: u8) -> u8 {
+    let mode = match noise.mode {
+        nes_domain::NoiseMode::Normal => 0,
+        nes_domain::NoiseMode::Short => 1,
+    };
+    (mode << 7) | (period & 0x0F)
+}
+
+fn noise_control_value(noise: &NoiseInstrument, override_volume: Option<u8>) -> u8 {
+    let (constant, low, envelope_loop) = match &noise.volume_mode {
+        nes_domain::NoiseVolumeMode::Constant { volume } => (true, *volume, false),
+        nes_domain::NoiseVolumeMode::HardwareEnvelope { settings } => {
+            (false, settings.period, settings.looped)
+        }
+        nes_domain::NoiseVolumeMode::DriverSequence => (true, 15, false),
+    };
+    let (constant, low) = override_volume.map_or((constant, low), |value| (true, value));
+    let halt = noise.length.halt || envelope_loop;
+    (u8::from(halt) << 5) | (u8::from(constant) << 4) | (low & 0x0F)
+}
+
+fn noise_cut_value() -> u8 {
+    0x10
 }
 
 fn diagnostic(rule: &str, message: impl Into<String>) -> nes_domain::Diagnostic {

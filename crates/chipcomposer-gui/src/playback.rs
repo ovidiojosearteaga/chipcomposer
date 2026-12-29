@@ -27,15 +27,17 @@ use std::thread;
 use nes_audio_output::{
     AudioOutputConfig, CpalPlaybackController, DeviceErrorCode, NegotiatedAudioFormat,
 };
-use nes_domain::{Diagnostic, DriverProfile, DriverResolutionError, Project, SongId};
+use nes_domain::{
+    Diagnostic, DriverProfile, DriverResolutionError, InstrumentId, NoteValue, Project, SongId,
+};
 use nes_engine::{
     CompilationIdentity, CompilationRequest, CompileError, EffectExecutionRegistry,
     EngineContextFactory, EngineEvent, MockPlaybackController, PlaybackCommand, PlaybackController,
-    PrepareError, PreparedRealtimeContext, RealtimePrepareConfig, RenderingMode, ReplaceErrorKind,
-    ReserveError, SeekPolicy, SubmitError, Timeline, TimelineContextFactory, TimelineIdentity,
-    TransportState, compile_song,
+    PrepareError, PreparedRealtimeContext, PreviewError, PreviewStopCommand, RealtimePrepareConfig,
+    RenderingMode, ReplaceErrorKind, ReserveError, SeekPolicy, SubmitError, Timeline,
+    TimelineContextFactory, TimelineIdentity, TransportState, compile_song, preview_note_command,
 };
-use nes_hardware::Region;
+use nes_hardware::{Channel, Region};
 
 use crate::background::{BackgroundSlot, SlotPoll};
 use crate::editor::{EditorState, ProjectSnapshot};
@@ -64,6 +66,8 @@ pub struct CompileSummary {
     pub identity: CompilationIdentity,
     /// Non-fatal compiler diagnostics.
     pub diagnostics: Vec<Diagnostic>,
+    /// Bounded compiled-timeline operation density over 64 cycle buckets.
+    pub activity_bins: [u16; 64],
 }
 
 /// User-facing asynchronous playback notification for diagnostics/status UI.
@@ -124,6 +128,8 @@ pub enum PlaybackError {
     Replace(ReplaceErrorKind),
     /// A bounded controller command was rejected.
     Submit(SubmitError),
+    /// Direct-APU preview encoding was rejected by the engine.
+    Preview(PreviewError),
     /// No active audio controller exists for this operation.
     NoController,
     /// No compiled snapshot matches the current project/song.
@@ -147,6 +153,7 @@ impl fmt::Display for PlaybackError {
             Self::Reserve(error) => write!(formatter, "snapshot replacement unavailable: {error}"),
             Self::Replace(kind) => write!(formatter, "snapshot replacement rejected: {kind:?}"),
             Self::Submit(error) => write!(formatter, "transport command failed: {error}"),
+            Self::Preview(error) => write!(formatter, "note preview failed: {error}"),
             Self::NoController => formatter.write_str("no active audio controller"),
             Self::NoCompiledSnapshot => {
                 formatter.write_str("no current compiled snapshot; compile before recovering")
@@ -453,17 +460,28 @@ fn compile_payload(
         assets,
     )
     .map_err(PlaybackError::Compile)?;
+    let duration_cycles = compiled.duration_cycles();
+    let timeline = compiled.timeline().clone();
+    let mut activity_bins = [0_u16; 64];
+    if duration_cycles > 0 {
+        for operation in timeline.operations() {
+            let raw =
+                u128::from(operation.cpu_cycle).saturating_mul(64) / u128::from(duration_cycles);
+            let index = usize::try_from(raw.min(63)).unwrap_or(63);
+            activity_bins[index] = activity_bins[index].saturating_add(1);
+        }
+    }
     let summary = CompileSummary {
         revision: project.metadata.revision,
         song,
         region: compiled.region(),
-        duration_cycles: compiled.duration_cycles(),
+        duration_cycles,
         loop_range: compiled.loop_range(),
-        operation_count: compiled.timeline().operations().len(),
+        operation_count: timeline.operations().len(),
         identity: compiled.identity().clone(),
         diagnostics: compiled.diagnostics().to_vec(),
+        activity_bins,
     };
-    let timeline = compiled.timeline().clone();
     Ok(CompiledPayload { summary, timeline })
 }
 
@@ -597,6 +615,14 @@ pub struct PlaybackManager {
     pending_replacement: Option<TimelineIdentity>,
     event_buffer: Vec<EngineEvent>,
     notifications: Vec<PlaybackNotification>,
+    preview_active: BTreeMap<Channel, PreviewStopCommand>,
+    /// Preview stops requested but not yet accepted by the bounded command
+    /// ring. Entries remain counted as active/unconfirmed until delivery or
+    /// controller teardown guarantees release.
+    preview_pending_stops: BTreeMap<Channel, PreviewStopCommand>,
+    preview_error: Option<String>,
+    preview_note_submit_count: u64,
+    preview_stop_submit_count: u64,
 }
 
 impl Default for PlaybackManager {
@@ -625,6 +651,9 @@ impl Drop for PlaybackManager {
         if let Some(handle) = self.stale_recovery_handle.take() {
             spawn_ready_teardown(handle);
         }
+        self.preview_active.clear();
+        self.preview_pending_stops.clear();
+        self.preview_error = None;
     }
 }
 
@@ -674,6 +703,11 @@ impl PlaybackManager {
             pending_replacement: None,
             event_buffer: Vec::with_capacity(64),
             notifications: Vec::new(),
+            preview_active: BTreeMap::new(),
+            preview_pending_stops: BTreeMap::new(),
+            preview_error: None,
+            preview_note_submit_count: 0,
+            preview_stop_submit_count: 0,
         }
     }
 
@@ -778,6 +812,56 @@ impl PlaybackManager {
         self.pending_recovery.is_some()
     }
 
+    /// Number of channels with an unconfirmed direct-APU preview (active or
+    /// stop requested but not yet accepted by the controller).
+    pub fn preview_active_channel_count(&self) -> usize {
+        self.preview_active.len() + self.preview_pending_stops.len()
+    }
+
+    /// Channels with an unconfirmed direct-APU preview in deterministic order.
+    pub fn preview_active_channels(&self) -> Vec<Channel> {
+        let mut channels: Vec<Channel> = self
+            .preview_active
+            .keys()
+            .chain(self.preview_pending_stops.keys())
+            .copied()
+            .collect();
+        channels.sort_unstable();
+        channels.dedup();
+        channels
+    }
+
+    /// Number of preview channels whose stop request has not yet been accepted
+    /// by the bounded controller command ring.
+    pub fn preview_pending_stop_count(&self) -> usize {
+        self.preview_pending_stops.len()
+    }
+
+    /// Channels waiting for PreviewStop delivery.
+    pub fn preview_pending_stop_channels(&self) -> Vec<Channel> {
+        self.preview_pending_stops.keys().copied().collect()
+    }
+
+    /// Whether any preview stop still needs delivery/retry.
+    pub fn has_pending_preview_stops(&self) -> bool {
+        !self.preview_pending_stops.is_empty()
+    }
+
+    /// Last direct-APU preview error, cleared by a successful preview operation.
+    pub fn preview_error(&self) -> Option<&str> {
+        self.preview_error.as_deref()
+    }
+
+    /// Number of preview note commands successfully submitted to the controller.
+    pub fn preview_note_submit_count(&self) -> u64 {
+        self.preview_note_submit_count
+    }
+
+    /// Number of preview stop commands successfully submitted to the controller.
+    pub fn preview_stop_submit_count(&self) -> u64 {
+        self.preview_stop_submit_count
+    }
+
     /// Whether a fatal device fault is recorded and recoverable.
     pub fn can_recover_device(&self) -> bool {
         self.faulted
@@ -823,6 +907,7 @@ impl PlaybackManager {
             || self.transport == TransportState::Playing
             || self.stopping
             || self.seeking_to.is_some()
+            || !self.preview_pending_stops.is_empty()
     }
 
     /// Consume recent controller/device events and refresh cached UI state.
@@ -831,6 +916,8 @@ impl PlaybackManager {
         self.poll_recovery();
 
         let Some(ready) = self.ready.as_ref() else {
+            self.preview_active.clear();
+            self.preview_pending_stops.clear();
             return;
         };
         let controller = Arc::clone(&ready.controller);
@@ -897,6 +984,7 @@ impl PlaybackManager {
             let was_playing = state.transport == TransportState::Playing;
             self.handle_device_fault(fault_position, was_playing);
         }
+        self.retry_pending_preview_stops();
     }
 
     /// Poll device/controller state and then apply completed background
@@ -1254,6 +1342,189 @@ impl PlaybackManager {
         }
     }
 
+    /// Start a direct-APU preview note on `channel` through the existing
+    /// playback controller, using engine-compiled preview register writes.
+    ///
+    /// Preview is independent of transport state and never mutates the project.
+    /// The latest preview per channel replaces that channel's tracked stop
+    /// writes; call [`Self::preview_stop`] or [`Self::stop_all_previews`] to
+    /// release active notes.
+    pub fn preview_note(
+        &mut self,
+        editor: &EditorState,
+        channel: Channel,
+        instrument: InstrumentId,
+        note: &NoteValue,
+    ) -> Result<(), PlaybackError> {
+        let Some(project) = editor.project() else {
+            let error = PlaybackError::NoProject;
+            self.preview_error = Some(error.to_string());
+            return Err(error);
+        };
+        let command = match preview_note_command(project, channel, instrument, note) {
+            Ok(command) => command,
+            Err(error) => {
+                let error = PlaybackError::Preview(error);
+                self.preview_error = Some(error.to_string());
+                return Err(error);
+            }
+        };
+        if self.ready.is_none() {
+            self.clear_preview_state();
+            let error = PlaybackError::NoController;
+            self.preview_error = Some(error.to_string());
+            return Err(error);
+        }
+        let stop = PreviewStopCommand {
+            channel,
+            note_off: command.note_off,
+        };
+        match self.submit(PlaybackCommand::PreviewNote(command)) {
+            Ok(()) => {
+                self.preview_pending_stops.remove(&channel);
+                self.preview_active.insert(channel, stop);
+                self.preview_note_submit_count = self.preview_note_submit_count.saturating_add(1);
+                self.preview_error = None;
+                Ok(())
+            }
+            Err(error) => {
+                self.preview_error = Some(error.to_string());
+                Err(error)
+            }
+        }
+    }
+
+    fn clear_preview_state(&mut self) {
+        self.preview_active.clear();
+        self.preview_pending_stops.clear();
+        self.preview_error = None;
+    }
+
+    /// Try to submit all pending preview stops. Keeps failed entries pending so
+    /// GUI state never reports a preview released before the bounded controller
+    /// ring accepted the stop (or teardown removed the engine).
+    fn retry_pending_preview_stops(&mut self) {
+        if self.preview_pending_stops.is_empty() {
+            return;
+        }
+        let Some(ready) = self.ready.as_ref() else {
+            self.clear_preview_state();
+            return;
+        };
+        let controller = Arc::clone(&ready.controller);
+        let pending: Vec<(Channel, PreviewStopCommand)> = self
+            .preview_pending_stops
+            .iter()
+            .map(|(channel, stop)| (*channel, *stop))
+            .collect();
+        let mut first_error: Option<SubmitError> = None;
+        for (channel, stop) in pending {
+            match controller.submit(PlaybackCommand::PreviewStop(stop)) {
+                Ok(()) => {
+                    self.preview_pending_stops.remove(&channel);
+                    self.preview_active.remove(&channel);
+                    self.preview_stop_submit_count =
+                        self.preview_stop_submit_count.saturating_add(1);
+                }
+                Err(error) => {
+                    if first_error.is_none() {
+                        first_error = Some(error);
+                    }
+                }
+            }
+        }
+        if let Some(error) = first_error {
+            self.preview_error = Some(PlaybackError::Submit(error).to_string());
+        } else if self.preview_pending_stops.is_empty() {
+            self.preview_error = None;
+        }
+    }
+
+    /// Stop the active direct-APU preview on one channel. Idempotent when no
+    /// preview is active or pending on that channel.
+    pub fn preview_stop(&mut self, channel: Channel) -> Result<(), PlaybackError> {
+        let Some(stop) = self
+            .preview_active
+            .get(&channel)
+            .copied()
+            .or_else(|| self.preview_pending_stops.get(&channel).copied())
+        else {
+            return Ok(());
+        };
+        let Some(ready) = self.ready.as_ref() else {
+            self.clear_preview_state();
+            let error = PlaybackError::NoController;
+            self.preview_error = Some(error.to_string());
+            return Err(error);
+        };
+        let controller = Arc::clone(&ready.controller);
+        match controller.submit(PlaybackCommand::PreviewStop(stop)) {
+            Ok(()) => {
+                self.preview_active.remove(&channel);
+                self.preview_pending_stops.remove(&channel);
+                self.preview_stop_submit_count = self.preview_stop_submit_count.saturating_add(1);
+                if self.preview_pending_stops.is_empty() {
+                    self.preview_error = None;
+                }
+                Ok(())
+            }
+            Err(error) => {
+                self.preview_active.remove(&channel);
+                self.preview_pending_stops.insert(channel, stop);
+                let error = PlaybackError::Submit(error);
+                self.preview_error = Some(error.to_string());
+                Err(error)
+            }
+        }
+    }
+
+    /// Submit stops for every active preview channel in deterministic order.
+    ///
+    /// Successfully delivered stops are removed; failed stops remain tracked as
+    /// pending and are retried by polling or explicit stop calls. The GUI never
+    /// reports a failed stop as released.
+    pub fn stop_all_previews(&mut self) -> Result<(), PlaybackError> {
+        if self.preview_active.is_empty() && self.preview_pending_stops.is_empty() {
+            return Ok(());
+        }
+        let mut stops: BTreeMap<Channel, PreviewStopCommand> = self.preview_active.clone();
+        for (channel, stop) in &self.preview_pending_stops {
+            stops.entry(*channel).or_insert(*stop);
+        }
+        let Some(ready) = self.ready.as_ref() else {
+            self.clear_preview_state();
+            let error = PlaybackError::NoController;
+            self.preview_error = Some(error.to_string());
+            return Err(error);
+        };
+        let controller = Arc::clone(&ready.controller);
+        let mut first_error = None;
+        for (channel, stop) in stops {
+            match controller.submit(PlaybackCommand::PreviewStop(stop)) {
+                Ok(()) => {
+                    self.preview_active.remove(&channel);
+                    self.preview_pending_stops.remove(&channel);
+                    self.preview_stop_submit_count =
+                        self.preview_stop_submit_count.saturating_add(1);
+                }
+                Err(error) => {
+                    self.preview_active.remove(&channel);
+                    self.preview_pending_stops.insert(channel, stop);
+                    if first_error.is_none() {
+                        first_error = Some(PlaybackError::Submit(error));
+                    }
+                }
+            }
+        }
+        if let Some(error) = first_error {
+            self.preview_error = Some(error.to_string());
+            Err(error)
+        } else {
+            self.preview_error = None;
+            Ok(())
+        }
+    }
+
     /// Pause the active controller at the next processed frame.
     pub fn pause(&mut self) -> Result<(), PlaybackError> {
         if self.ready.is_none() {
@@ -1273,6 +1544,7 @@ impl PlaybackManager {
     ///
     /// Also cancels an in-progress background device open/recovery safely.
     pub fn stop(&mut self) -> Result<(), PlaybackError> {
+        let _ = self.stop_all_previews();
         self.auto_play = None;
         if self.pending_open.is_some() {
             self.open_generation = self.open_generation.wrapping_add(1);
@@ -1293,6 +1565,8 @@ impl PlaybackManager {
                 self.stopping = false;
                 return Err(error);
             }
+            // A delivered Stop releases preview in the engine context.
+            self.clear_preview_state();
             self.stopping = true;
         } else {
             self.stopping = false;
@@ -1349,8 +1623,58 @@ impl PlaybackManager {
         Ok(())
     }
 
+    /// Submit emergency silence to the active controller.
+    pub fn panic_silence(&mut self) -> Result<(), PlaybackError> {
+        let _ = self.stop_all_previews();
+        let result = self.submit(PlaybackCommand::PanicSilence);
+        match &result {
+            Ok(()) => {
+                // A delivered PanicSilence releases any active preview in the
+                // engine context even if an earlier PreviewStop was rejected.
+                self.clear_preview_state();
+                self.notice = Some("Panic silence submitted".to_owned());
+                self.poll();
+            }
+            Err(error) => self.last_error = Some(error.to_string()),
+        }
+        result
+    }
+
+    /// Replace the CPAL output configuration, releasing any open/faulted
+    /// device off-GUI-thread before the next Play opens with the new selection.
+    pub fn configure_cpal_output(&mut self, config: AudioOutputConfig) {
+        let _ = self.stop_all_previews();
+        self.open_generation = self.open_generation.wrapping_add(1);
+        self.open_slot.cancel_queued();
+        self.pending_open = None;
+        self.cancel_pending_recovery_and_faulted();
+        self.release_controller();
+        self.opener = Arc::new(CpalDeviceOpener { config });
+        self.installed_identity = None;
+        self.installed_timeline_hash = None;
+        self.pending_replacement = None;
+        self.prepared_snapshot = None;
+        self.stopping = false;
+        self.seeking_to = None;
+        self.transport = TransportState::Stopped;
+        self.position_cycle = 0;
+        self.last_error = None;
+        self.preview_error = None;
+        self.notice = Some(
+            "Audio output configuration updated; Play will open the selected device".to_owned(),
+        );
+    }
+
+    /// Bounded compiled-timeline operation-density scope, when compiled.
+    pub fn output_activity_scope(&self) -> Option<&[u16; 64]> {
+        self.compiled
+            .as_ref()
+            .map(|compiled| &compiled.summary.activity_bins)
+    }
+
     /// Invalidate playback after an edit/undo/redo while preserving the project.
     pub fn on_project_edited(&mut self) {
+        let _ = self.stop_all_previews();
         self.open_generation = self.open_generation.wrapping_add(1);
         self.open_slot.cancel_queued();
         self.pending_open = None;
@@ -1362,12 +1686,22 @@ impl PlaybackManager {
             let _ = ready.controller.cancel_replacement(&identity);
         }
         let mut stop_failure = None;
+        let mut stop_delivered = false;
         if self.ready.is_some()
             && (self.compiled.is_some() || self.transport != TransportState::Stopped)
-            && let Err(error) = self.submit(PlaybackCommand::Stop)
         {
-            stop_failure = Some(format!("failed to stop previous playback: {error}"));
-            self.release_controller();
+            match self.submit(PlaybackCommand::Stop) {
+                Ok(()) => stop_delivered = true,
+                Err(error) => {
+                    stop_failure = Some(format!("failed to stop previous playback: {error}"));
+                    self.release_controller();
+                }
+            }
+        }
+        if stop_delivered {
+            // Delivered Stop releases preview in the engine context even if
+            // direct PreviewStop delivery failed under ring saturation.
+            self.clear_preview_state();
         }
         self.compiled = None;
         self.last_compile_error = None;
@@ -2240,6 +2574,10 @@ impl PlaybackManager {
     }
 
     fn handle_device_fault(&mut self, fault_position: u64, was_playing: bool) {
+        let _ = self.stop_all_previews();
+        // A fatal device fault/teardown ends the active engine stream; preview
+        // channel state must not survive as active/pending on the faulted path.
+        self.clear_preview_state();
         let ready = self.ready.take();
         let recoverable = ready
             .as_ref()
@@ -2388,6 +2726,7 @@ impl PlaybackManager {
     }
 
     fn install_ready_handle(&mut self, handle: DeviceHandle) {
+        let _ = self.stop_all_previews();
         if let Some(previous) = self.ready.take() {
             spawn_ready_teardown(previous);
         }
@@ -2396,10 +2735,16 @@ impl PlaybackManager {
         {
             spawn_ready_teardown(previous);
         }
+        // Previous engines are torn down; new engine starts with no preview.
+        self.clear_preview_state();
         self.ready = Some(handle);
     }
 
     fn release_controller(&mut self) {
+        let _ = self.stop_all_previews();
+        // Teardown removes the engine, independently guaranteeing preview
+        // release even when the bounded command ring rejected PreviewStop.
+        self.clear_preview_state();
         if let Some(ready) = self.ready.take() {
             spawn_ready_teardown(ready);
         }
