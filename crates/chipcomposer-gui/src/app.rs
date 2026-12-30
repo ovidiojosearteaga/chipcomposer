@@ -16,7 +16,7 @@ use crate::autosave::{AutosaveManager, AutosaveStatus, RecoveryState};
 use crate::editor::{EditorState, OpenOutcome, StatusKind};
 use crate::mock_export::{MockExportFailure, MockExportManager, MockExportStatus};
 use crate::piano_roll::PianoRollState;
-use crate::playback::{DeviceStatus, PlaybackManager};
+use crate::playback::{DeviceStatus, LiveMonitorState, PlaybackManager};
 use crate::project_io::{EditorJobCompletion, EditorJobs};
 use crate::shortcuts::{ShortcutAction, ShortcutRouter};
 use crate::tracker::{self, CellField, PhysicalAuditionEvent, TrackerState};
@@ -263,6 +263,9 @@ pub struct AppState {
     /// True while the current pass is a focus transition and keyboard input is
     /// quarantined.
     pub focus_transition_guard: bool,
+    /// True while an input-method preedit is active; global shortcuts are
+    /// suppressed until composition ends or the window loses focus.
+    pub ime_composing: bool,
     /// Number of observed focus-loss transitions.
     pub focus_loss_count: u64,
     /// Number of observed focus-gain transitions.
@@ -289,6 +292,7 @@ impl Default for AppState {
             command_palette_focus_requested: false,
             window_focused: true,
             focus_transition_guard: false,
+            ime_composing: false,
             focus_loss_count: 0,
             focus_gain_count: 0,
             tracker_widget_focused: false,
@@ -366,6 +370,9 @@ impl AppState {
         if transition_guard || !focused {
             self.panels.handle_window_focus_loss();
         }
+        if lost_focus || !focused {
+            self.ime_composing = false;
+        }
         self.window_focused = focused;
         self.focus_transition_guard = transition_guard;
         WindowFocusObservation {
@@ -405,12 +412,38 @@ impl AppState {
     }
 }
 
+fn observe_ime_composition(ctx: &egui::Context, state: &mut AppState) {
+    let mut composing = state.ime_composing;
+    let mut saw_event = false;
+    ctx.input(|input| {
+        for event in &input.events {
+            match event {
+                egui::Event::Ime(egui::ImeEvent::Preedit { text, .. }) => {
+                    composing = !text.is_empty();
+                    saw_event = true;
+                }
+                egui::Event::Ime(egui::ImeEvent::Commit(_)) => {
+                    composing = false;
+                    saw_event = true;
+                }
+                _ => {}
+            }
+        }
+    });
+    if saw_event {
+        state.ime_composing = composing;
+    }
+}
+
 /// Render the complete application inside an existing root `Ui`.
 pub fn render_app(ui: &mut egui::Ui, state: &mut AppState) {
     apply_appearance(ui.ctx(), &mut state.panels);
     let focus = state.observe_window_focus(ui.ctx());
     if focus.input_blocked {
         quarantine_keyboard_input(ui.ctx());
+        state.ime_composing = false;
+    } else {
+        observe_ime_composition(ui.ctx(), state);
     }
     let input_allowed = !focus.input_blocked;
     let recovery_completion = {
@@ -509,7 +542,7 @@ pub fn render_app(ui: &mut egui::Ui, state: &mut AppState) {
         }
     }
     handle_global_shortcuts(ui.ctx(), state, input_allowed);
-    handle_tracker_keyboard(ui.ctx(), &mut state.panels, input_allowed);
+    handle_tracker_keyboard(ui.ctx(), &mut state.panels, input_allowed, state.mode);
     flush_audition_events(&mut state.panels);
 
     egui::Panel::top("chipcomposer_beta_top_bar").show(ui, |ui| {
@@ -578,7 +611,8 @@ fn update_widget_focus_state(ctx: &egui::Context, state: &mut AppState) {
     if !state.window_focused || state.focus_transition_guard {
         state.panels.handle_window_focus_loss();
     }
-    let tracker_focused = tracker_cell_focused(ctx, &state.panels);
+    let tracker_focused =
+        state.mode == AppMode::Compose && tracker_cell_focused(ctx, &state.panels, state.mode);
     if state.tracker_widget_focused && !tracker_focused {
         state.panels.handle_widget_focus_lost();
     }
@@ -593,8 +627,12 @@ fn update_widget_focus_state(ctx: &egui::Context, state: &mut AppState) {
     state.tracker_widget_focused = tracker_focused;
 }
 
-fn tracker_cell_focused(ctx: &egui::Context, panels: &PanelsState) -> bool {
-    if panels.editor.project().is_none() || ctx.text_edit_focused() || ctx.any_popup_open() {
+fn tracker_cell_focused(ctx: &egui::Context, panels: &PanelsState, mode: AppMode) -> bool {
+    if mode != AppMode::Compose
+        || panels.editor.project().is_none()
+        || ctx.text_edit_focused()
+        || ctx.any_popup_open()
+    {
         return false;
     }
     let selected_id = tracker::cell_widget_id(
@@ -621,13 +659,14 @@ fn handle_global_shortcuts(ctx: &egui::Context, state: &mut AppState, input_allo
     {
         return;
     }
-    if ctx.text_edit_focused() || ctx.any_popup_open() {
+    if state.ime_composing || ctx.text_edit_focused() || ctx.any_popup_open() {
         return;
     }
     if state.panels.tracker.entry.is_some() {
         return;
     }
-    let tracker_focused = tracker_cell_focused(ctx, &state.panels);
+    let tracker_focused = tracker_cell_focused(ctx, &state.panels, state.mode);
+    let other_widget_focused = ctx.memory(|memory| memory.focused()).is_some() && !tracker_focused;
     let events = ctx.input(|input| input.events.clone());
     for event in events {
         if let egui::Event::Key {
@@ -653,19 +692,38 @@ fn handle_global_shortcuts(ctx: &egui::Context, state: &mut AppState, input_allo
             {
                 continue;
             }
+            // Bare Space activates focused buttons/checkboxes/tabs; do not let
+            // global Play/Pause double-fire. Ctrl+Space Stop remains global.
+            let bare_space = key == egui::Key::Space
+                && !modifiers.ctrl
+                && !modifiers.command
+                && !modifiers.mac_cmd
+                && !modifiers.alt
+                && !modifiers.shift;
+            if other_widget_focused && bare_space {
+                continue;
+            }
             execute_shortcut_action(state, action);
         }
+    }
+}
+
+fn set_app_mode(state: &mut AppState, mode: AppMode) {
+    if state.mode != mode {
+        state.mode = mode;
+        state.ime_composing = false;
+        state.panels.handle_widget_focus_lost();
     }
 }
 
 /// Execute one central shortcut/menu/palette action against the application.
 pub fn execute_shortcut_action(state: &mut AppState, action: ShortcutAction) {
     match action {
-        ShortcutAction::ModeCompose => state.mode = AppMode::Compose,
-        ShortcutAction::ModeInstruments => state.mode = AppMode::Instruments,
-        ShortcutAction::ModeSamples => state.mode = AppMode::Samples,
-        ShortcutAction::ModeArrange => state.mode = AppMode::Arrange,
-        ShortcutAction::ModeExport => state.mode = AppMode::Export,
+        ShortcutAction::ModeCompose => set_app_mode(state, AppMode::Compose),
+        ShortcutAction::ModeInstruments => set_app_mode(state, AppMode::Instruments),
+        ShortcutAction::ModeSamples => set_app_mode(state, AppMode::Samples),
+        ShortcutAction::ModeArrange => set_app_mode(state, AppMode::Arrange),
+        ShortcutAction::ModeExport => set_app_mode(state, AppMode::Export),
         ShortcutAction::NewProject => request_new_project(&mut state.panels),
         ShortcutAction::FocusOpenPath => {
             state.panels.controls.pending_focus_open_path = true;
@@ -1021,8 +1079,13 @@ fn apply_appearance(ctx: &egui::Context, panels: &mut PanelsState) {
     *applied_settings = Some(settings.clone());
 }
 
-fn handle_tracker_keyboard(ctx: &egui::Context, panels: &mut PanelsState, input_allowed: bool) {
-    if !input_allowed {
+fn handle_tracker_keyboard(
+    ctx: &egui::Context,
+    panels: &mut PanelsState,
+    input_allowed: bool,
+    mode: AppMode,
+) {
+    if !input_allowed || mode != AppMode::Compose {
         return;
     }
     let PanelsState {
@@ -1311,6 +1374,74 @@ fn trigger_validation(panels: &mut PanelsState) {
     }
 }
 
+fn validation_status_text(validation: &ValidationManager, editor: &EditorState) -> String {
+    if validation.is_cancelling() {
+        format!(
+            "Validation cancelling for revision {}...",
+            validation.pending_revision().unwrap_or(0)
+        )
+    } else if validation.is_busy() {
+        format!(
+            "Validation running: {} for revision {}...",
+            validation
+                .current_stage()
+                .map(|stage| stage.label())
+                .unwrap_or("starting"),
+            validation.pending_revision().unwrap_or(0)
+        )
+    } else if let Some(report) = validation.last_report() {
+        if validation.is_current_for(editor) {
+            format!(
+                "Validation current for revision {}: {} errors, {} warnings, {} info",
+                report.revision,
+                report.error_count(),
+                report.warning_count(),
+                report.info_count()
+            )
+        } else if let Some(revision) = validation
+            .last_cancelled_revision()
+            .filter(|revision| *revision >= report.revision)
+        {
+            format!(
+                "Validation cancelled for revision {revision} (previous report revision {} is stale)",
+                report.revision
+            )
+        } else if let Some(revision) = validation
+            .last_discarded_revision()
+            .filter(|revision| *revision >= report.revision)
+        {
+            format!(
+                "Validation superseded for revision {revision} (previous report revision {} is stale)",
+                report.revision
+            )
+        } else {
+            format!(
+                "Validation stale for revision {}: {} errors, {} warnings, {} info",
+                report.revision,
+                report.error_count(),
+                report.warning_count(),
+                report.info_count()
+            )
+        }
+    } else if let Some(revision) = validation.last_cancelled_revision() {
+        format!("Validation cancelled for revision {revision}")
+    } else if let Some(revision) = validation.last_discarded_revision() {
+        format!("Validation superseded for revision {revision} (stale result discarded)")
+    } else if let Some(error) = validation.last_error() {
+        format!("Validation error: {error}")
+    } else {
+        "No validation result yet.".to_owned()
+    }
+}
+
+fn validation_is_error_state(validation: &ValidationManager) -> bool {
+    !validation.is_busy()
+        && validation.last_report().is_none()
+        && validation.last_cancelled_revision().is_none()
+        && validation.last_discarded_revision().is_none()
+        && validation.last_error().is_some()
+}
+
 fn trigger_mock_export(panels: &mut PanelsState) {
     let PanelsState {
         editor,
@@ -1431,31 +1562,14 @@ fn show_export_mode(ui: &mut Ui, panels: &mut PanelsState) {
                 }
             }
         }
-        if validation.is_busy() {
-            ui.label(format!(
-                "Validation pending for revision {}",
-                validation.pending_revision().unwrap_or(0)
-            ));
-        } else if let Some(report) = validation.last_report() {
-            let state = if validation.is_current_for(editor) {
-                "current"
-            } else {
-                "stale"
-            };
-            ui.label(format!(
-                "Validation ({state}, revision {}): {} errors, {} warnings, {} info",
-                report.revision,
-                report.error_count(),
-                report.warning_count(),
-                report.info_count()
-            ));
-        } else if let Some(error) = validation.last_error() {
-            ui.label(
-                RichText::new(format!("Validation error: {error}"))
-                    .color(ui.visuals().error_fg_color),
-            );
+        if validation.is_busy() && ui.button("Cancel validation").clicked() && validation.cancel() {
+            editor.report_ui_info("Validation cancellation requested".to_owned());
+        }
+        let status = validation_status_text(validation, editor);
+        if validation_is_error_state(validation) {
+            ui.label(RichText::new(status).color(ui.visuals().error_fg_color));
         } else {
-            ui.label("No validation result yet.");
+            ui.label(status);
         }
     });
     ui.separator();
@@ -1566,26 +1680,7 @@ fn render_job_center(ctx: &egui::Context, state: &mut AppState) {
     };
     let playback_device = format!("{:?}", state.panels.playback.device_status());
     let playback_error = state.panels.playback.last_error().map(str::to_owned);
-    let validation_status = if state.panels.validation.is_busy() {
-        format!(
-            "Running for revision {}",
-            state.panels.validation.pending_revision().unwrap_or(0)
-        )
-    } else if let Some(report) = state.panels.validation.last_report() {
-        let state_label = if state.panels.validation.is_current_for(&state.panels.editor) {
-            "current"
-        } else {
-            "stale"
-        };
-        format!(
-            "{state_label} revision {} ({} errors, {} warnings)",
-            report.revision,
-            report.error_count(),
-            report.warning_count()
-        )
-    } else {
-        "Idle".to_owned()
-    };
+    let validation_status = validation_status_text(&state.panels.validation, &state.panels.editor);
     let mock_status = format!("{:?}", state.panels.mock_export.status());
     let mock_error = state.panels.mock_export.last_error().map(str::to_owned);
 
@@ -1665,6 +1760,8 @@ fn render_monitor_modal(ctx: &egui::Context, state: &mut AppState) {
             })
         })
         .unwrap_or_default();
+    let live_monitor = state.panels.playback.live_monitor();
+    let live_scope: Vec<u16> = state.panels.playback.live_monitor_scope().to_vec();
     let device_status = format!("{:?}", state.panels.playback.device_status());
     let format = state.panels.playback.negotiated_format();
     let latency = state.panels.playback.callback_latency_ns();
@@ -1685,7 +1782,90 @@ fn render_monitor_modal(ctx: &egui::Context, state: &mut AppState) {
                 ))
                 .unwrap_or_default()
         ));
-        ui.label("Compiled timeline activity scope (operation density, 64 buckets; not audio waveform):");
+        ui.separator();
+        ui.heading("Live runtime audio monitor");
+        match live_monitor {
+            LiveMonitorState::Live(snapshot) => {
+                ui.label(
+                    "Runtime monitor: LIVE — actual audio-callback output (post-mix/pre-device gain) and engine channel DAC taps; not a physical DAC/analog measurement.",
+                );
+                let peak_fraction = f32::from(snapshot.post_mix_peak) / f32::from(u16::MAX);
+                let rms_fraction = f32::from(snapshot.post_mix_rms) / f32::from(u16::MAX);
+                let peak_label = format!(
+                    "Live runtime post-mix peak {:.1}% RMS {:.1}% (sample {} gen {} epoch {})",
+                    peak_fraction * 100.0,
+                    rms_fraction * 100.0,
+                    snapshot.sequence,
+                    snapshot.generation,
+                    snapshot.stream_epoch
+                );
+                monitor_bar(
+                    ui,
+                    peak_fraction,
+                    ui.visuals().selection.bg_fill,
+                    peak_label.clone(),
+                );
+                ui.label(peak_label);
+                for channel in Channel::ALL {
+                    let level = snapshot.channel_levels.get(channel);
+                    let fraction = f32::from(level) / f32::from(u16::MAX);
+                    let label = format!(
+                        "Live runtime channel {} {} level {:.1}%",
+                        tracker::channel_short_code(channel),
+                        tracker::channel_full_name(channel),
+                        fraction * 100.0
+                    );
+                    monitor_bar(ui, fraction, tracker::channel_color(channel), label.clone());
+                    ui.label(label);
+                }
+                if live_scope.is_empty() {
+                    ui.small("Live post-mix scope history is empty.");
+                } else {
+                    let width = ui.available_width().clamp(220.0, 560.0);
+                    let (rect, response) = ui
+                        .allocate_exact_size(egui::vec2(width, 34.0), egui::Sense::hover());
+                    let points = live_scope.len();
+                    response.widget_info(move || {
+                        WidgetInfo::labeled(
+                            Role::Label,
+                            true,
+                            format!("Live runtime post-mix scope history, {points} samples"),
+                        )
+                    });
+                    let painter = ui.painter();
+                    painter.rect_filled(rect, 2.0, ui.visuals().extreme_bg_color);
+                    let bar_width = rect.width() / points as f32;
+                    for (index, value) in live_scope.iter().enumerate() {
+                        let height = rect.height() * (f32::from(*value) / f32::from(u16::MAX));
+                        let bar = egui::Rect::from_min_max(
+                            egui::pos2(
+                                rect.left() + index as f32 * bar_width,
+                                rect.bottom() - height,
+                            ),
+                            egui::pos2(
+                                rect.left() + (index + 1) as f32 * bar_width - 1.0,
+                                rect.bottom(),
+                            ),
+                        );
+                        painter.rect_filled(bar, 0.0, ui.visuals().selection.bg_fill);
+                    }
+                }
+            }
+            LiveMonitorState::Inactive { reason } => {
+                let label = format!(
+                    "Runtime monitor: inactive ({reason}). No live audio measurements are shown."
+                );
+                ui.label(label);
+            }
+            LiveMonitorState::Unsupported { reason } => {
+                let label = format!(
+                    "Runtime monitor: unavailable ({reason}). Compiled/project views below are not live audio."
+                );
+                ui.label(label);
+            }
+        }
+        ui.separator();
+        ui.label("Compiled timeline activity scope (compiled projection, not live audio):");
         if let (Some(bins), Some(summary)) = (bins, summary.as_ref()) {
             let width = ui.available_width().clamp(220.0, 560.0);
             let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 34.0), egui::Sense::hover());
@@ -1731,7 +1911,7 @@ fn render_monitor_modal(ctx: &egui::Context, state: &mut AppState) {
             ui.label("No compiled timeline scope; compile the selected song to populate it.");
         }
         ui.separator();
-        ui.label("Channel headers / project-pattern activity meters (not live audio levels):");
+        ui.label("Channel headers / project-pattern activity meters (project projection, not live audio levels):");
         for (channel, pattern, percent) in &channel_activity {
             let label = format!(
                 "{} {}: {:.0}% pattern rows active ({})",
@@ -1765,7 +1945,7 @@ fn render_monitor_modal(ctx: &egui::Context, state: &mut AppState) {
         ui.label(format!(
             "Callback latency: {latency:?} ns | xruns: {xruns:?} | callback errors: {callback_errors:?} | queue overflows: {overflows:?}"
         ));
-        ui.small("Monitor scope/meters are bounded GUI projections; audio callback architecture is unchanged.");
+        ui.small("Live monitor reflects actual audio-callback output while ready and playing; compiled-timeline/project projections remain separate and are never substituted for live audio.");
         if ui.button("Close monitor").clicked() {
             close = true;
         }
@@ -1773,6 +1953,19 @@ fn render_monitor_modal(ctx: &egui::Context, state: &mut AppState) {
     if modal.should_close() || close || ctx.input(|input| input.key_pressed(egui::Key::Escape)) {
         state.show_monitor = false;
     }
+}
+
+fn monitor_bar(ui: &mut Ui, fraction: f32, color: Color32, label: String) {
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(180.0, 10.0), egui::Sense::hover());
+    let info_label = label.clone();
+    response.widget_info(move || WidgetInfo::labeled(Role::Label, true, info_label.clone()));
+    let painter = ui.painter();
+    painter.rect_filled(rect, 2.0, ui.visuals().extreme_bg_color);
+    let fill = egui::Rect::from_min_size(
+        rect.min,
+        egui::vec2(rect.width() * fraction.clamp(0.0, 1.0), rect.height()),
+    );
+    painter.rect_filled(fill, 2.0, color);
 }
 
 fn render_settings_modal(ctx: &egui::Context, state: &mut AppState) {
@@ -1791,6 +1984,11 @@ fn render_settings_modal(ctx: &egui::Context, state: &mut AppState) {
         })
         .collect();
     let current_device = format!("{:?}", state.panels.playback.device_status());
+    let configured_device = state
+        .panels
+        .playback
+        .configured_output_device()
+        .map(str::to_owned);
     let negotiated = state.panels.playback.negotiated_format();
     let PanelsState {
         editor,
@@ -1809,9 +2007,13 @@ fn render_settings_modal(ctx: &egui::Context, state: &mut AppState) {
         ui.separator();
         ui.heading("Audio output");
         ui.label(format!("Device status: {current_device}"));
+        ui.label(format!(
+            "Configured for next Play: {}",
+            configured_device.as_deref().unwrap_or("system default")
+        ));
         if let Some(format) = negotiated {
             ui.label(format!(
-                "Negotiated format: {} Hz, {} ch, {:?}",
+                "Active negotiated format: {} Hz, {} ch, {:?}",
                 format.sample_rate, format.channels, format.sample_format
             ));
         }
@@ -2063,7 +2265,7 @@ fn render_top_bar(ui: &mut Ui, state: &mut AppState) {
                 .selectable_label(state.mode == mode, mode.label())
                 .clicked()
             {
-                state.mode = mode;
+                set_app_mode(state, mode);
             }
         }
         ui.separator();
@@ -2370,7 +2572,10 @@ fn render_status_bar(ui: &mut Ui, panels: &mut PanelsState) {
             }
             ui.separator();
             let summary = tracker.selected_cell_summary(project);
-            ui.label(RichText::new(summary).monospace());
+            let response = ui.label(RichText::new(summary.clone()).monospace());
+            response.widget_info(move || {
+                WidgetInfo::labeled(Role::Label, true, format!("Status bar: {summary}"))
+            });
         } else {
             ui.separator();
             ui.label("No project open");
@@ -3307,7 +3512,15 @@ fn show_inspector_panel(ui: &mut Ui, panels: &mut PanelsState) {
         return;
     };
     ui.heading("Selected cell");
-    ui.monospace(tracker.selected_cell_summary(project));
+    let selection_summary = tracker.selected_cell_summary(project);
+    let selection_response = ui.monospace(&selection_summary);
+    selection_response.widget_info(move || {
+        WidgetInfo::labeled(
+            Role::Label,
+            true,
+            format!("Inspector selection: {selection_summary}"),
+        )
+    });
     ui.separator();
     ui.heading("Project");
     ui.label(format!("Title: {}", project.metadata.title));
@@ -3550,31 +3763,14 @@ fn show_diagnostics_panel(ui: &mut Ui, panels: &mut PanelsState) {
                 }
             }
         }
-        if validation.is_busy() {
-            ui.label(format!(
-                "Validation pending for revision {}...",
-                validation.pending_revision().unwrap_or(0)
-            ));
-        } else if let Some(report) = &validation_report {
-            ui.label(format!(
-                "Validation {} for revision {}: {} errors, {} warnings, {} info",
-                if validation_current {
-                    "current"
-                } else {
-                    "stale"
-                },
-                report.revision,
-                report.error_count(),
-                report.warning_count(),
-                report.info_count()
-            ));
-        } else if let Some(error) = validation.last_error() {
-            ui.label(
-                RichText::new(format!("Validation error: {error}"))
-                    .color(ui.visuals().error_fg_color),
-            );
+        if validation.is_busy() && ui.button("Cancel validation").clicked() && validation.cancel() {
+            editor.report_ui_info("Validation cancellation requested".to_owned());
+        }
+        let status = validation_status_text(validation, editor);
+        if validation_is_error_state(validation) {
+            ui.label(RichText::new(status).color(ui.visuals().error_fg_color));
         } else {
-            ui.label("No background validation result yet.");
+            ui.label(status);
         }
     });
     let validation_diagnostics = validation_report

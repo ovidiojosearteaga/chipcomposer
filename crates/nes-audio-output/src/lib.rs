@@ -8,6 +8,7 @@
 
 mod controller;
 mod format;
+mod monitor;
 #[cfg(all(test, feature = "callback-probe"))]
 mod probe;
 #[cfg(test)]
@@ -22,9 +23,10 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use monitor::MonitorState;
 use nes_engine::{
-    CommandSource, EngineContext, EngineContextFactory, RealtimePrepareConfig, Timeline,
-    TimelineIdentity, TransportCommand,
+    CommandSource, EngineContext, EngineContextFactory, MonitorSnapshot, RealtimePrepareConfig,
+    Timeline, TimelineIdentity, TransportCommand,
 };
 
 /// Callback scratch size; larger host callbacks are processed in bounded chunks.
@@ -177,6 +179,7 @@ pub struct AudioStreamHandle {
     format: NegotiatedAudioFormat,
     device_error_state: Arc<DeviceErrorState>,
     last_latency_ns: Arc<AtomicU64>,
+    monitor: Arc<MonitorState>,
     commands: rtrb::Producer<TransportCommand>,
 }
 
@@ -225,6 +228,7 @@ impl AudioStreamHandle {
         let device_error_state = Arc::new(DeviceErrorState::new());
         let error_state = device_error_state.clone();
         let last_latency_ns = Arc::new(AtomicU64::new(u64::MAX));
+        let monitor = Arc::new(MonitorState::new());
         let err_fn = move |_error| {
             #[cfg(all(test, feature = "callback-probe"))]
             crate::probe::record_error(&_error);
@@ -240,6 +244,7 @@ impl AudioStreamHandle {
                 command_consumer,
                 err_fn,
                 last_latency_ns.clone(),
+                monitor.clone(),
             )?,
             cpal::SampleFormat::U16 => build_stream::<u16>(
                 &device,
@@ -249,6 +254,7 @@ impl AudioStreamHandle {
                 command_consumer,
                 err_fn,
                 last_latency_ns.clone(),
+                monitor.clone(),
             )?,
             cpal::SampleFormat::F32 => build_stream::<f32>(
                 &device,
@@ -258,6 +264,7 @@ impl AudioStreamHandle {
                 command_consumer,
                 err_fn,
                 last_latency_ns.clone(),
+                monitor.clone(),
             )?,
             _ => return Err(AudioOutputError::UnsupportedSampleFormat),
         };
@@ -270,6 +277,7 @@ impl AudioStreamHandle {
             format: negotiated,
             device_error_state,
             last_latency_ns,
+            monitor,
             commands: command_producer,
         })
     }
@@ -292,6 +300,11 @@ impl AudioStreamHandle {
     /// silently by this method beyond its explicit `Full` result.
     pub fn submit(&mut self, command: TransportCommand) -> Result<(), SubmitError> {
         self.commands.push(command).map_err(|_| SubmitError::Full)
+    }
+
+    /// Latest coherent runtime audio monitor snapshot, when available.
+    pub fn latest_monitor(&self) -> Option<MonitorSnapshot> {
+        self.monitor.read()
     }
 
     /// Last device error code, or `None` when healthy.
@@ -319,11 +332,16 @@ impl AudioStreamHandle {
         (value != u64::MAX).then_some(value)
     }
 
-    /// Pause the CPAL stream.
+    /// Pause the CPAL stream and invalidate the last runtime monitor sample.
+    ///
+    /// CPAL pause returns after stopping callbacks, so the invalidation occurs
+    /// only after the callback writer is no longer active.
     pub fn pause(&self) -> Result<(), AudioOutputError> {
         self._stream
             .pause()
-            .map_err(|error| AudioOutputError::Device(error.to_string()))
+            .map_err(|error| AudioOutputError::Device(error.to_string()))?;
+        self.monitor.invalidate_and_clear();
+        Ok(())
     }
 
     /// Resume the CPAL stream.
@@ -388,6 +406,7 @@ impl CommandSource for RingCommandSource {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build_stream<T>(
     device: &cpal::Device,
     stream_config: &cpal::StreamConfig,
@@ -396,6 +415,7 @@ fn build_stream<T>(
     command_consumer: rtrb::Consumer<TransportCommand>,
     err_fn: impl FnMut(cpal::Error) + Send + 'static,
     last_latency_ns: Arc<AtomicU64>,
+    monitor: Arc<MonitorState>,
 ) -> Result<cpal::Stream, AudioOutputError>
 where
     T: cpal::SizedSample + OutputSample + 'static,
@@ -426,11 +446,35 @@ where
                         data.len() / probe_channels,
                         probe_sample_rate,
                         latency_ns,
-                        || converter.render_into_with_commands(&mut *engine, data, &mut commands),
+                        || {
+                            let accumulator = converter.render_into_with_commands_monitored(
+                                &mut *engine,
+                                data,
+                                &mut commands,
+                            );
+                            monitor.publish(
+                                0,
+                                accumulator.post_mix_peak(),
+                                accumulator.post_mix_rms(),
+                                accumulator.channel_levels(),
+                            );
+                        },
                     );
                 }
                 #[cfg(not(all(test, feature = "callback-probe")))]
-                converter.render_into_with_commands(&mut *engine, data, &mut commands);
+                {
+                    let accumulator = converter.render_into_with_commands_monitored(
+                        &mut *engine,
+                        data,
+                        &mut commands,
+                    );
+                    monitor.publish(
+                        0,
+                        accumulator.post_mix_peak(),
+                        accumulator.post_mix_rms(),
+                        accumulator.channel_levels(),
+                    );
+                }
             },
             err_fn,
             None,

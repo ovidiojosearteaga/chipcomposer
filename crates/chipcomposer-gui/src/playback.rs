@@ -32,10 +32,11 @@ use nes_domain::{
 };
 use nes_engine::{
     CompilationIdentity, CompilationRequest, CompileError, EffectExecutionRegistry,
-    EngineContextFactory, EngineEvent, MockPlaybackController, PlaybackCommand, PlaybackController,
-    PrepareError, PreparedRealtimeContext, PreviewError, PreviewStopCommand, RealtimePrepareConfig,
-    RenderingMode, ReplaceErrorKind, ReserveError, SeekPolicy, SubmitError, Timeline,
-    TimelineContextFactory, TimelineIdentity, TransportState, compile_song, preview_note_command,
+    EngineContextFactory, EngineEvent, MockPlaybackController, MonitorSnapshot, PlaybackCommand,
+    PlaybackController, PrepareError, PreparedRealtimeContext, PreviewError, PreviewStopCommand,
+    RealtimePrepareConfig, RenderingMode, ReplaceErrorKind, ReserveError, SeekPolicy, SubmitError,
+    Timeline, TimelineContextFactory, TimelineIdentity, TransportState, compile_song,
+    preview_note_command,
 };
 use nes_hardware::{Channel, Region};
 
@@ -225,6 +226,92 @@ impl DeviceHandle {
 pub trait DeviceOpener: Send + Sync + 'static {
     /// Open a device for `timeline`. Implementations run on a worker thread.
     fn open(&self, timeline: Timeline, loop_enabled: bool) -> Result<DeviceHandle, String>;
+}
+
+/// Maximum bounded post-mix scope history points retained by the GUI.
+pub const LIVE_MONITOR_SCOPE_BINS: usize = 64;
+
+/// GUI-facing state of the live runtime audio monitor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LiveMonitorState {
+    /// Coherent observation from the actual running audio callback for the
+    /// current device generation and playing transport state.
+    Live(MonitorSnapshot),
+    /// No live runtime reading is displayed (stopped, paused, seeking,
+    /// recovering, faulted, or no callback sample yet).
+    Inactive {
+        /// Human-readable reason shown by the monitor UI.
+        reason: &'static str,
+    },
+    /// The installed controller/backend does not expose runtime audio
+    /// monitoring (for example mock/test controllers).
+    Unsupported {
+        /// Human-readable reason shown by the monitor UI.
+        reason: &'static str,
+    },
+}
+
+#[derive(Debug, Clone)]
+struct LiveScopeHistory {
+    bins: [u16; LIVE_MONITOR_SCOPE_BINS],
+    len: usize,
+    initialized: bool,
+    stream_epoch: u64,
+    generation: u64,
+    sequence: u64,
+}
+
+impl Default for LiveScopeHistory {
+    fn default() -> Self {
+        Self {
+            bins: [0; LIVE_MONITOR_SCOPE_BINS],
+            len: 0,
+            initialized: false,
+            stream_epoch: 0,
+            generation: 0,
+            sequence: 0,
+        }
+    }
+}
+
+impl LiveScopeHistory {
+    fn clear(&mut self) {
+        self.len = 0;
+        self.initialized = false;
+    }
+
+    fn as_slice(&self) -> &[u16] {
+        &self.bins[..self.len]
+    }
+
+    fn push_snapshot(&mut self, snapshot: MonitorSnapshot) {
+        let stream_changed = !self.initialized
+            || self.stream_epoch != snapshot.stream_epoch
+            || self.generation != snapshot.generation
+            || snapshot.sequence < self.sequence;
+        if stream_changed {
+            self.len = 0;
+            self.initialized = true;
+            self.stream_epoch = snapshot.stream_epoch;
+            self.generation = snapshot.generation;
+            self.sequence = snapshot.sequence;
+            self.push_value(snapshot.post_mix_peak);
+            return;
+        }
+        if snapshot.sequence != self.sequence {
+            self.sequence = snapshot.sequence;
+            self.push_value(snapshot.post_mix_peak);
+        }
+    }
+
+    fn push_value(&mut self, value: u16) {
+        if self.len >= LIVE_MONITOR_SCOPE_BINS {
+            self.bins.copy_within(1.., 0);
+            self.len = LIVE_MONITOR_SCOPE_BINS - 1;
+        }
+        self.bins[self.len] = value;
+        self.len += 1;
+    }
 }
 
 /// Public device lifecycle status shown to the GUI.
@@ -623,6 +710,14 @@ pub struct PlaybackManager {
     preview_error: Option<String>,
     preview_note_submit_count: u64,
     preview_stop_submit_count: u64,
+    configured_device: Option<String>,
+    live_monitor_state: LiveMonitorState,
+    live_scope: LiveScopeHistory,
+    monitor_has_accepted: bool,
+    monitor_stream_epoch: u64,
+    monitor_generation: u64,
+    monitor_last_sequence: u64,
+    monitor_require_fresh: bool,
 }
 
 impl Default for PlaybackManager {
@@ -665,7 +760,10 @@ impl PlaybackManager {
 
     /// Create a manager with an explicit CPAL output configuration.
     pub fn with_config(config: AudioOutputConfig) -> Self {
-        Self::with_opener(Arc::new(CpalDeviceOpener { config }))
+        let configured_device = config.device.clone();
+        let mut manager = Self::with_opener(Arc::new(CpalDeviceOpener { config }));
+        manager.configured_device = configured_device;
+        manager
     }
 
     /// Create a manager with an injected device opener.
@@ -708,6 +806,16 @@ impl PlaybackManager {
             preview_error: None,
             preview_note_submit_count: 0,
             preview_stop_submit_count: 0,
+            configured_device: None,
+            live_monitor_state: LiveMonitorState::Inactive {
+                reason: "no audio device open",
+            },
+            live_scope: LiveScopeHistory::default(),
+            monitor_has_accepted: false,
+            monitor_stream_epoch: 0,
+            monitor_generation: 0,
+            monitor_last_sequence: 0,
+            monitor_require_fresh: true,
         }
     }
 
@@ -918,6 +1026,7 @@ impl PlaybackManager {
         let Some(ready) = self.ready.as_ref() else {
             self.preview_active.clear();
             self.preview_pending_stops.clear();
+            self.refresh_live_monitor();
             return;
         };
         let controller = Arc::clone(&ready.controller);
@@ -984,6 +1093,7 @@ impl PlaybackManager {
             let was_playing = state.transport == TransportState::Playing;
             self.handle_device_fault(fault_position, was_playing);
         }
+        self.refresh_live_monitor();
         self.retry_pending_preview_stops();
     }
 
@@ -1535,6 +1645,7 @@ impl PlaybackManager {
             self.last_error = Some(error.to_string());
         } else {
             self.stopping = false;
+            self.mark_monitor_inactive("transport paused");
             self.poll();
         }
         result
@@ -1573,6 +1684,7 @@ impl PlaybackManager {
         }
         self.transport = TransportState::Stopped;
         self.position_cycle = 0;
+        self.mark_monitor_inactive("transport stopped");
         Ok(())
     }
 
@@ -1596,6 +1708,7 @@ impl PlaybackManager {
                 observed_change: false,
             });
             self.position_cycle = cycle;
+            self.mark_monitor_inactive("seek in progress");
             self.poll();
         }
         result
@@ -1633,6 +1746,7 @@ impl PlaybackManager {
                 // engine context even if an earlier PreviewStop was rejected.
                 self.clear_preview_state();
                 self.notice = Some("Panic silence submitted".to_owned());
+                self.mark_monitor_inactive("panic silence active");
                 self.poll();
             }
             Err(error) => self.last_error = Some(error.to_string()),
@@ -1640,16 +1754,139 @@ impl PlaybackManager {
         result
     }
 
+    fn mark_monitor_inactive(&mut self, reason: &'static str) {
+        self.live_monitor_state = LiveMonitorState::Inactive { reason };
+        self.live_scope.clear();
+        self.monitor_require_fresh = true;
+    }
+
+    fn reset_monitor_tracking(&mut self) {
+        self.monitor_has_accepted = false;
+        self.monitor_stream_epoch = 0;
+        self.monitor_generation = 0;
+        self.monitor_last_sequence = 0;
+        self.monitor_require_fresh = true;
+    }
+
+    fn refresh_live_monitor(&mut self) {
+        if self.faulted.is_some() {
+            self.mark_monitor_inactive("device faulted");
+            return;
+        }
+        if self.pending_recovery.is_some() {
+            self.mark_monitor_inactive("device recovery in progress");
+            return;
+        }
+        if self.pending_open.is_some() {
+            self.mark_monitor_inactive("opening audio device");
+            return;
+        }
+        let Some(ready) = self.ready.as_ref() else {
+            self.mark_monitor_inactive("no audio device open");
+            return;
+        };
+        if self.transport != TransportState::Playing {
+            self.mark_monitor_inactive("transport is not playing");
+            return;
+        }
+        if self.stopping {
+            self.mark_monitor_inactive("transport stopping");
+            return;
+        }
+        if self.seeking_to.is_some() {
+            self.mark_monitor_inactive("seek in progress");
+            return;
+        }
+        match ready.controller.latest_monitor() {
+            Some(snapshot)
+                if snapshot.valid
+                    && snapshot.generation == self.generation
+                    && snapshot.stream_epoch >= self.monitor_stream_epoch =>
+            {
+                let new_stream = !self.monitor_has_accepted
+                    || snapshot.stream_epoch != self.monitor_stream_epoch
+                    || snapshot.generation != self.monitor_generation;
+                if new_stream {
+                    self.monitor_has_accepted = true;
+                    self.monitor_stream_epoch = snapshot.stream_epoch;
+                    self.monitor_generation = snapshot.generation;
+                    self.monitor_last_sequence = snapshot.sequence;
+                    self.monitor_require_fresh = false;
+                    self.live_monitor_state = LiveMonitorState::Live(snapshot);
+                    self.live_scope.push_snapshot(snapshot);
+                } else if snapshot.sequence > self.monitor_last_sequence {
+                    self.monitor_last_sequence = snapshot.sequence;
+                    self.monitor_require_fresh = false;
+                    self.live_monitor_state = LiveMonitorState::Live(snapshot);
+                    self.live_scope.push_snapshot(snapshot);
+                } else if snapshot.sequence == self.monitor_last_sequence
+                    && !self.monitor_require_fresh
+                {
+                    // The callback has not published a newer sample yet; the
+                    // last accepted coherent sample is still current.
+                    self.live_monitor_state = LiveMonitorState::Live(snapshot);
+                } else {
+                    self.mark_monitor_inactive("no fresh runtime monitor sample yet");
+                }
+            }
+            Some(_) => {
+                self.mark_monitor_inactive("runtime monitor stale for current playback state")
+            }
+            None if ready.cpal.is_none() => {
+                self.live_monitor_state = LiveMonitorState::Unsupported {
+                    reason: "backend provides no runtime audio monitor (mock/test controller)",
+                };
+                self.live_scope.clear();
+                self.monitor_require_fresh = true;
+            }
+            None => self.mark_monitor_inactive("no coherent runtime monitor sample yet"),
+        }
+    }
+
+    /// GUI-facing live runtime monitor state.
+    ///
+    /// Reports `Live` only when the installed device is ready, transport is
+    /// playing (not stopping/seeking/recovering/faulted), and the controller
+    /// supplied a coherent snapshot for the current installed generation.
+    pub fn live_monitor(&self) -> LiveMonitorState {
+        self.live_monitor_state
+    }
+
+    /// Bounded history of recent live post-mix peak scope values.
+    pub fn live_monitor_scope(&self) -> &[u16] {
+        self.live_scope.as_slice()
+    }
+
+    /// Device name configured for the next Play (not necessarily active).
+    pub fn configured_output_device(&self) -> Option<&str> {
+        self.configured_device.as_deref()
+    }
+
     /// Replace the CPAL output configuration, releasing any open/faulted
     /// device off-GUI-thread before the next Play opens with the new selection.
     pub fn configure_cpal_output(&mut self, config: AudioOutputConfig) {
+        let configured_device = config.device.clone();
+        self.configure_output_with_opener(Arc::new(CpalDeviceOpener { config }), configured_device);
+    }
+
+    /// Replace the output configuration/opener while keeping the same bounded
+    /// release/reset semantics as CPAL configuration (test/device seams).
+    ///
+    /// The newly configured device is not reported active until a subsequent
+    /// Play actually opens and installs it.
+    pub fn configure_output_with_opener(
+        &mut self,
+        opener: Arc<dyn DeviceOpener>,
+        configured_device: Option<String>,
+    ) {
         let _ = self.stop_all_previews();
         self.open_generation = self.open_generation.wrapping_add(1);
         self.open_slot.cancel_queued();
         self.pending_open = None;
         self.cancel_pending_recovery_and_faulted();
         self.release_controller();
-        self.opener = Arc::new(CpalDeviceOpener { config });
+        self.opener = opener;
+        self.configured_device = configured_device;
         self.installed_identity = None;
         self.installed_timeline_hash = None;
         self.pending_replacement = None;
@@ -1660,6 +1897,10 @@ impl PlaybackManager {
         self.position_cycle = 0;
         self.last_error = None;
         self.preview_error = None;
+        self.reset_monitor_tracking();
+        self.mark_monitor_inactive(
+            "audio output configuration updated; Play will open the selected device",
+        );
         self.notice = Some(
             "Audio output configuration updated; Play will open the selected device".to_owned(),
         );
@@ -1716,6 +1957,7 @@ impl PlaybackManager {
         self.installed_identity = None;
         self.installed_timeline_hash = None;
         self.pending_replacement = None;
+        self.mark_monitor_inactive("playback stopped after project edit");
     }
 
     /// Invalidate playback state after a new/open project replacement.
@@ -2608,6 +2850,7 @@ impl PlaybackManager {
         self.seeking_to = None;
         self.transport = TransportState::Stopped;
         self.position_cycle = fault_position;
+        self.mark_monitor_inactive("device faulted");
         self.notice = Some(format!(
             "Audio device failed at cycle {fault_position}; explicit recovery is available"
         ));
@@ -2737,6 +2980,7 @@ impl PlaybackManager {
         }
         // Previous engines are torn down; new engine starts with no preview.
         self.clear_preview_state();
+        self.mark_monitor_inactive("audio device opened; awaiting live monitor sample");
         self.ready = Some(handle);
     }
 
@@ -2754,6 +2998,8 @@ impl PlaybackManager {
         self.stopping = false;
         self.seeking_to = None;
         self.prepared_snapshot = None;
+        self.reset_monitor_tracking();
+        self.mark_monitor_inactive("no audio device open");
     }
 }
 

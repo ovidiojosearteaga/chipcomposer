@@ -349,13 +349,16 @@ impl PianoRollState {
             ""
         };
         format!(
-            "Selected note: {}{} at row {:04}, duration {} row(s) (rows {:04}..{:04})",
+            "Selected note: {}{} at row {:04}, duration {} row(s) (rows {:04}..{:04}) in {} pattern #{} {}",
             pitch_label(pattern.channel, block.pitch),
             articulation,
             block.onset_row,
             block.duration_rows(),
             block.onset_row,
-            block.end_row
+            block.end_row,
+            tracker::channel_full_name(pattern.channel),
+            pattern.id.0,
+            pattern.name
         )
     }
 
@@ -1480,7 +1483,13 @@ fn show_pattern_grid(
 ) {
     {
         let summary = piano_roll.selected_note_summary(tracker, project);
-        ui.label(RichText::new(summary).monospace().color(palette.focus));
+        let summary_response = ui.label(
+            RichText::new(summary.clone())
+                .monospace()
+                .color(palette.focus),
+        );
+        summary_response
+            .widget_info(move || WidgetInfo::labeled(Role::Status, true, summary.clone()));
         let has_selection = piano_roll.selected_block(tracker, project).is_some();
         ui.horizontal_wrapped(|ui| {
             if ui

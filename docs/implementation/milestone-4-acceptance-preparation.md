@@ -1,9 +1,16 @@
 # Mandatory Milestone 4 — Final Acceptance Preparation
 
 **Date:** 2026-12-29
-**Status:** Owner-acceptance preparation record only. **Mandatory Milestone 4 remains
-IN PROGRESS / NOT ACCEPTED.** This document does not accept, close, or waive any
-requirement, and does not reopen M1–M3 or any external gate.
+**Status:** **Historical record (superseded for current status; retained intact).**
+This preparation record predates the A1/A2/T5/T6 closure QA reports, the
+2026-12-29 Path A decision/preparation records, and the formal M4 prototype
+acceptance. Current authoritative records are
+[`milestone-4-formal-acceptance.md`](milestone-4-formal-acceptance.md),
+[`milestone-4-prototype-acceptance-governance.md`](milestone-4-prototype-acceptance-governance.md),
+[`milestone-4-progress.md`](milestone-4-progress.md) §12–§18, and
+[`milestone-4-owner-decisions.md`](milestone-4-owner-decisions.md). Its
+historical evidence is not rewritten or removed; its “NOT READY” recommendation
+reflected the pre-decision evidence state, not current status.
 
 ## 1. Authority and scope
 

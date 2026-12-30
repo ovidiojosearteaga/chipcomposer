@@ -1,6 +1,6 @@
 # Mandatory Milestone 4 — Implementation Progress and Evidence
 
-**Status:** **IN PROGRESS — first vertical slice, Block 2/3, and M4 completion slice implemented with evidence; Mandatory Milestone 4 is NOT accepted (separate owner decision pending).**
+**Status:** **ACCEPTED — BOUNDED PROTOTYPE SCOPE (2026-12-29)** per the formal acceptance record [`milestone-4-formal-acceptance.md`](milestone-4-formal-acceptance.md) and M4-only governance exception; A1, A2, and T6 remain **PARTIAL**, and their outstanding requirements are not waived for later release qualification. *(§1–§17 are historical chronological implementation/evidence records whose earlier “IN PROGRESS / NOT ACCEPTED” statements describe the pre-acceptance state; §18 records the formal acceptance.)*
 **Date:** 2026-12-28
 **Authorization:** Project-owner instruction "ChipComposer — Milestone 4 Implementation Kickoff" (2026-12-27) authorizes beginning Mandatory Milestone 4 implementation and the first usable composition workflow vertical slice. It does not accept M4, freeze provisional M3 APIs, approve a production driver, or authorize unrelated scope.
 
@@ -1294,3 +1294,827 @@ existing A1 implementation regression boundary.
   implemented/testable scope passes with no must-fix defect. **M4 remains IN
   PROGRESS / NOT ACCEPTED; owner decision on whether documented environment
   limitations plus deterministic coverage suffice is separate.**
+
+## 13. A2 closure — standard/stress fixture responsiveness and virtualization (2026-12-29)
+
+**Status:** Focused A2 implementation/test/documentation work recorded;
+independent A2-only QA complete — **final independent A2 verdict: PARTIAL**
+(no remaining must-fix; reference-hardware/cold-I/O/stress-DMC structural
+limitations remain). See
+[`milestone-4-a2-independent-qa.md`](milestone-4-a2-independent-qa.md).
+**M4 remains IN PROGRESS / NOT ACCEPTED**; this section does not accept M4,
+modify A1/A3/T5/T6 records, or claim approved reference-hardware evidence.
+A1 and A3 are not reopened.
+
+### 13.1 Original A2 contract and applicable requirements
+
+Original wording (`docs/13-development-roadmap.md` §6):
+
+> **A2 — Standard/stress fixture UI responsiveness and virtualization targets pass.**
+
+Applicable supporting requirements:
+
+- `docs/04-non-functional-requirements.md` §1 (measurement baseline: reference
+  desktops, standard/stress fixture definitions, optimized builds, warm/cold
+  I/O distinction, ≥10 measured runs for latency/CPU percentiles).
+- `docs/04-non-functional-requirements.md` §5:
+  - NFR-UI-001 (Gate): pointer/keyboard edits update visible state in the next
+    rendered frame under the standard fixture; p95 main-thread work < 16.7 ms at
+    60 Hz on reference systems.
+  - NFR-UI-002 (Gate): tracker/arrangement render only visible rows/cells; the
+    stress fixture does not create one GUI widget per project event.
+  - NFR-UI-004 (Provisional): warm standard fixture load ≤500 ms, save ≤250 ms
+    on reference SSD systems.
+- `docs/12-testing-strategy.md` §7/§8: optimized-build timing, visibility
+  virtualization, GUI test ownership.
+
+### 13.2 Gap analysis before implementation
+
+Already demonstrated by existing tests/measurements:
+
+- Five-channel tracker virtualization (`show_rows`), visible-only order timeline
+  rows, bounded Arrangement pattern picker/pattern browser, virtualized Piano
+  Roll note/key visibility, virtualized Samples mode, cached arrangement
+  summaries keyed by `(session_id, revision)`, and bounded accessibility node
+  counts (F1 from completion QA already remediated).
+- Release host measurements well under NFR-UI-001/004 thresholds with
+  standard/stress fixtures structurally matching docs/04 §1 counts.
+
+Genuine gaps closed in this slice:
+
+1. **NFR-UI-001 edit-to-visible-frame evidence:** existing tests measured only
+   idle steady-state frames. No test drove keyboard/pointer edits under the
+   standard fixture and verified the edited/selected visible state rendered in
+   the same/next frame with edit-frame p95.
+2. **docs/04 §1 measurement protocol:** existing responsiveness tests did one
+   batch run. No reproducible ≥10-run protocol, warm/repeat open distinction, or
+   environment-capturing benchmark procedure existed.
+3. **Fixture validity assertions/honest scope:** fixture structural/validation
+   properties were only partially asserted in tests, and the stress fixture's
+   synthetic/overlapping DMC structural scope was documented only in prose.
+4. **Reference hardware:** no approved reference desktop/baseline exists in the
+   repository (Phase 0 open, docs/15 Q-04). Not inventable; procedure and
+   missing external prerequisite are recorded in §13.5.
+
+Requirements belonging outside A2 (not made blockers):
+
+- **10-minute rendered-audio workload** — `docs/04` §1 lists it as part of the
+  standard fixture, but it is an audio/real-time workload assigned by
+  NFR-AUD-006 to audio-engine/reference playback verification (M2 C4/Phase 9),
+  not a GUI responsiveness/virtualization operation. It is not executed in the
+  GUI responsiveness test and is not required to demonstrate A2.
+- **Hardware-valid "largest permitted DMC bank layout"** — docs/10 explicitly
+  states the total DMC sample budget is driver/mapper-dependent, not a universal
+  APU constant, and no production driver/layout is approved. The stress fixture
+  is therefore a structural UI fixture (max domain sample count and max legal
+  per-sample length); a valid largest-bank package/layout belongs to the
+  driver/export/DMC layout gates (Phase 7/8), not A2 UI virtualization.
+- **1,024-instrument stress** — the docs/04 standard fixture fixes 32
+  instruments, and the stress fixture definition names maximum
+  orders/patterns/effects plus the DMC bank layout, not instrument count. The
+  existing 32-instrument scope was evaluated and not arbitrarily expanded.
+- **NFR-UI-003** off-UI-thread progress/cancellation and other T5/A1/A3 scope
+  were left unchanged.
+
+### 13.3 Implementation/test changes
+
+No production/source defect was found in the existing virtualization, cached
+summaries, or hot rendering paths; existing behavior already met the measured
+targets, so no speculative optimization or second rendering architecture was
+introduced. Changes are test/documentation/procedure only:
+
+- `crates/chipcomposer-gui/tests/responsiveness.rs`:
+  - Added `fixture_definitions_match_docs_04_contract_and_domain_validation`:
+    asserts standard fixture structural contract (5 songs, 32 orders/song,
+    64 rows/order, 5 channels, 32 instruments, 4 × 2,033-byte DMC samples =
+    8,132 bytes, all `16L+1`, packaged assets present) and stress structural
+    contract (65,536 orders/song, 4,096 patterns, 1,024 rows, 4 effect columns,
+    1,024 samples of 4,081 legal `16L+1` bytes with aligned in-range legal
+    placements, 32 instruments), plus zero domain/driver, static-hardware, and
+    provisional-effect-registry validation errors for both fixtures.
+  - Added `standard_fixture_keyboard_and_pointer_edits_update_visible_state_next_frame`:
+    standard fixture; keyboard note edits verify canonical storage and visible
+    selected-cell update in the same/next frame; a non-advancing keyboard clear
+    verifies visible cell content update; a pointer click verifies next-frame
+    visible selection update; measures p95 across all edit/navigation frames
+    (32 frames; release p95 2.095 ms).
+  - Added `standard_and_stress_fixture_ten_run_release_benchmark`: optimized
+    builds only; runs the standard and stress fixture measurements 10 times each
+    and prints per-run + min/median/p95/max aggregates for standard frame p95,
+    first/warm open, save, and stress frame p95; asserts all release thresholds
+    and count stability.
+  - Existing standard/stress responsiveness tests now share measurement helpers
+    and print the same virtualization counts plus first/warm open, Samples-mode
+    node count, and Instruments-mode control count.
+- `crates/chipcomposer-gui/tests/common/m4_fixtures.rs`: added explicit scope
+  documentation identifying the structural-only stress DMC data (synthetic
+  hashes, overlapping placements, no package assets), the docs/10
+  driver-dependent DMC-bank limitation, exclusion of the audio-only 10-minute
+  workload, and the non-expansion of the 32-instrument fixture.
+- `crates/chipcomposer-gui/scripts/m4_responsiveness_benchmark.sh`: reproducible
+  benchmark procedure that captures host environment (kernel/CPU/memory,
+  Rust/Cargo versions, pinned toolchain, git HEAD/worktree state, profile) and
+  runs the release 10-run responsiveness test with logging.
+
+No changes were made to `docs/13`/`docs/04`, Project JSON v2, domain
+serialization, public APIs, `crates/nes-*`, M4 production GUI source, or
+A1/A3/T5/T6 acceptance records.
+
+### 13.4 Fixture definitions and current host measurements
+
+**Standard fixture** (docs/04 §1 structural fields): 5 songs × 32 orders/song ×
+64 rows/order, 5 channels assigned, 32 instruments, 4 DMC samples of 2,033 bytes
+(16L+1; total 8,132 bytes) with packaged source/converted assets. The
+"10 minutes of rendered audio" field is not part of this UI fixture (§13.2).
+
+**Stress fixture** (structural UI fixture): 1 song × 65,536 orders × 1,024
+rows/order, 4,096 patterns, 4 practical effect columns on applicable channels,
+32 instruments, 1,024 DMC sample records of 4,081 bytes (max legal 16L+1) with
+legal aligned/in-range per-sample addresses. DMC hashes are synthetic and
+placements overlap without assets; it is not a hardware-valid largest-bank
+package fixture (§13.2).
+
+**Benchmark environment (host/developer evidence only; not an approved
+reference system):**
+
+- Host: Linux `ovidiomusic` 7.3.11-rt2-arch1-2-rt PREEMPT_RT, x86_64
+- CPU: AMD Ryzen 7 5700U with Radeon Graphics, 16 logical CPUs
+- Memory: 21 GiB
+- Toolchain: system `rustc 1.101.0` / `cargo 1.101.0`; repository
+  `rust-toolchain.toml` pins `1.100.1`, which remains unavailable on this host.
+- Build profile: release (optimized); timing thresholds active only in optimized
+  builds.
+- Snapshot: HEAD `0dd7280` plus this uncommitted A2 test/script/doc working tree.
+
+Latest `bash crates/chipcomposer-gui/scripts/m4_responsiveness_benchmark.sh`
+run (log `/tmp/chipcomposer-a2-benchmark/responsiveness.log`, 2026-12-29):
+
+| Measurement | Result |
+|---|---|
+| Standard single run | load first `569.628µs`, warm `483.094µs`, save `856.817µs`, frame p95 `1.195828ms`, tracker cells `100/1280` |
+| Stress single run | frame p95 `1.897806ms`, tracker cells `100/20480`, order rows `2/65536`, note widgets `20`, assignment controls `8`, a11y nodes `627`, Samples-mode nodes `168`, Instruments controls `32` |
+| Standard edit responsiveness | 32 edit/navigation frames, p95 `2.095178ms`; keyboard/pointer visible updates verified next frame |
+| Standard 10-run frame p95 | min `1.085618ms`, median `1.135135ms`, p95 `1.609779ms`, max `1.609779ms` |
+| Standard 10-run first open | min `589.113µs`, median `611.394µs`, p95 `630.53µs` |
+| Standard 10-run warm open | min `482.326µs`, median `507.888µs`, p95 `546.231µs` |
+| Standard 10-run save | min `785.16µs`, median `812.118µs`, p95 `867.712µs` |
+| Stress 10-run frame p95 | min `1.835716ms`, median `1.878739ms`, p95 `1.956333ms`, max `1.956333ms` |
+
+All counts were identical across the 10 runs. Thresholds asserted in release:
+standard/stress frame p95 ≤16.7 ms (NFR-UI-001); standard load ≤500 ms and save
+≤250 ms (NFR-UI-004 provisional); tracker/arrangement/note/picker/Samples/
+accessibility-node bounds. Earlier same-snapshot host runs showed normal
+host-load variance (standard p95 up to ~2.4 ms, stress up to ~2.2 ms), still far
+below the 16.7 ms gate.
+
+### 13.5 Benchmark reproducibility and reference-hardware status
+
+Reproducible host procedure:
+
+```bash
+bash crates/chipcomposer-gui/scripts/m4_responsiveness_benchmark.sh
+# or directly:
+cargo test -p chipcomposer-gui --release --locked --test responsiveness -- \
+  --nocapture --test-threads=1
+```
+
+The script captures environment/toolchain/git state and logs the full 10-run
+output. The 10 runs use warm OS page cache (package files are written/read in
+the same boot); a true cold-I/O measurement requires a controlled reference
+procedure (fresh boot or explicit cache drop). No `cargo` target was modified.
+
+**Reference-hardware status: UNAVAILABLE / OPEN.** Repository inspection found
+no approved reference desktop definition or performance-baseline procedure;
+`docs/04` §1/§15 Q-04 still require owner selection of 64-bit Windows/macOS/
+Linux reference rigs (CPU/RAM/OS/audio API/device/build profile), and Phase 0
+has not exited. The current host is a developer machine and is **not** claimed
+as an approved reference system. To complete approved reference-hardware
+acceptance, the owner must provide/approve reference rigs and run the documented
+procedure there with controlled load, ≥10 measured runs per fixture, true
+warm/cold I/O distinction, and a pinned/available toolchain (`1.100.1`) or an
+explicit recorded waiver. Host measurements above are separated from any
+reference-hardware acceptance claim.
+
+### 13.6 Remaining limitations relevant to A2
+
+- No owner-approved reference-hardware baseline; host measurements only.
+- Warm page-cache I/O only; true cold-cache load/save not measured on this host.
+- Host toolchain `1.101.0` vs repository pin `1.100.1`.
+- Stress fixture is structural for DMC (synthetic hashes/overlapping
+  placements/no assets) and stays at 32 instruments by contract evaluation.
+- 10-minute rendered-audio workload is an audio/NFR-AUD-006 workload, not A2.
+- Timing assertions are host-load-sensitive; a heavily loaded machine can
+  exceed thresholds without a code regression.
+
+### 13.7 Verification commands executed (2026-12-29)
+
+| Command | Result |
+|---|---|
+| `cargo fmt --all -- --check` | **PASS** |
+| `cargo check --workspace --locked` | **PASS** |
+| `cargo clippy --workspace --all-targets --locked -- -D warnings` | **PASS** |
+| `cargo test --workspace --locked --no-fail-fast` | **PASS — 521 passed, 0 failed, 7 ignored** |
+| `cargo test -p chipcomposer-gui --release --locked` | **PASS — 129 passed, 0 failed, 1 ignored** (ignored real-device playback test) |
+| `cargo test -p chipcomposer-gui --release --locked --test responsiveness -- --nocapture` | **PASS — 5 passed, 0 failed** |
+
+### 13.8 Independent QA
+
+Independent QA review limited to A2 is recorded in
+[`milestone-4-a2-independent-qa.md`](milestone-4-a2-independent-qa.md).
+
+- **Final independent A2 verdict: PARTIAL.** No behavioral or test-code defect
+  was found; no must-fix remains. M4 remains IN PROGRESS / NOT ACCEPTED.
+- **QA must-fix M1 (documentation-only) — resolved:** the fixture comment
+  incorrectly called the `$C000` window 64 KiB; it now states the correct
+  16 KiB `$C000…$FFFF` CPU address window (driver/mapper-dependent banking),
+  matching docs/01/docs/10. QA confirmed only that comment changed and verified
+  M1 resolved in its report addendum; verdict remains PARTIAL.
+- **QA independently reproduced** `cargo fmt --all -- --check` PASS,
+  `cargo check --workspace --locked` PASS,
+  `cargo clippy --workspace --all-targets --locked -- -D warnings` PASS,
+  `cargo test --workspace --locked --no-fail-fast` **521 passed, 0 failed, 7
+  ignored**, `cargo test -p chipcomposer-gui --release --locked` **129 passed,
+  0 failed, 1 ignored**, responsiveness **5 passed, 0 failed**, and the benchmark
+  script exit 0 with environment capture.
+- **QA reproduced host measurements** (host/developer evidence, not reference
+  hardware): standard p95 `0.98–1.68 ms`, 10-run p95 max `2.18 ms`; stress p95
+  `1.80–2.17 ms`; edit-frame p95 `1.99–3.67 ms` (32 frames); identical counts
+  `100/1280`, `100/20480`, order rows `2/65536`, notes `20`, assignment `8`,
+  a11y `627`, Samples `168`, Instruments `32`.
+- **QA classification summary:** standard fixture structural contract PASS;
+  NFR-UI-001 edit-next-frame PASS; NFR-UI-002 virtualization PASS; optimized
+  ≥10-run protocol PASS. PARTIAL: NFR-UI-001 reference-system gate,
+  NFR-UI-004 provisional reference-SSD target, warm/cold I/O distinction (only
+  warm page cache measured), and stress fixture "largest permitted DMC bank
+  layout" (honest structural/synthetic limitation; no approved driver/layout).
+  NOT MET (external prerequisite): approved reference desktops/baseline
+  (Phase 0/Q-04 open). NOT APPLICABLE: 10-minute rendered-audio workload
+  (NFR-AUD-006 audio lane).
+- **QA non-blocking findings:** cold-cache I/O not measured; stress DMC
+  fixture is structural/synthetic with validation errors-only and no package
+  round-trip; Instruments mode scoped to 32 instruments; effect columns are GUI
+  0..=3 practical range; release test timing is host/concurrency sensitive
+  (script pins `--test-threads=1`); debug 10-run benchmark returns early;
+  arrangement per-visible-row timeline computation is O(order count) without
+  allocation/per-event widgets and passes comfortably.
+- **Unresolved external prerequisites (not implementation defects):**
+  owner-approved Windows/macOS/Linux reference desktops and controlled-load
+  ≥10-run baseline, warm/cold I/O protocol on those rigs, resolution of pinned
+  toolchain `1.100.1` availability (host ran `1.101.0`), and/or owner scope
+  acceptance of structural stress DMC / host evidence. These remain owner
+  decisions; this record does not weaken A2 to obtain PASS.
+
+## 14. T5 closure — transport monitor/scopes, validation foundation, device selection (2026-12-29)
+
+**Status:** T5 implementation/test work and independent T5-only QA complete —
+**final independent T5 verdict: PASS** (no must-fix findings; non-blocking
+findings and open contract/owner gates documented in
+[`milestone-4-t5-independent-qa.md`](milestone-4-t5-independent-qa.md)).
+**M4 remains IN PROGRESS / NOT ACCEPTED**; this section does not accept M4 or
+modify A1/A2/A3, T6, or M1–M3 verdicts/records. T5 scope is limited to the
+original task wording.
+
+### 14.1 Original T5 requirement and retained functionality
+
+Original wording (`docs/13-development-roadmap.md` §6):
+
+> **T5 — Transport controls, scopes, position, channel headers, monitor meters, and validation panel foundation.**
+
+Already-present functionality retained unchanged in intent:
+
+- Compile/Play/Pause/Stop/Seek/Loop/Panic transport controls, cycle position,
+  device status/recovery, and channel headers.
+- Compiled-timeline operation-density scope and per-channel project-pattern
+  activity projections (now explicitly labeled as projections, never live
+  audio).
+- Background domain validation worker using existing `nes-domain` rules and
+  stale-result guards; no GUI hardware/domain rule duplication.
+- Device selection Apply path that releases active output safely and opens the
+  selected device on the next Play; deterministic recovery/cancellation tests.
+
+### 14.2 Implementation changes and architecture
+
+#### Runtime audio monitoring (actual running audio path)
+
+- `crates/nes-apu/src/lib.rs`: added Copy `ApuChannelOutputs`
+  (`pulse1/pulse2/triangle/noise/dmc` raw DAC levels),
+  `Apu::current_channel_outputs()`, and allocation-free
+  `render_mono_frames_with_tap`; `render_mono_frames` delegates with a no-op tap
+  and `mix_sample` uses the same getter so PCM/state semantics are unchanged.
+- `crates/nes-engine/src/monitor.rs` (new), `context.rs`, `controller.rs`:
+  - `ChannelLevels` normalized fixed integer `0..=u16::MAX` (4-bit raw
+    `raw*65535/15`; DMC 7-bit `raw*65535/127`) with `ZERO`, `get(Channel)`,
+    `merge_max`.
+  - `MonitorSnapshot { post_mix_peak, post_mix_rms, channel_levels, sequence,
+    generation, stream_epoch, valid }`.
+  - Defaulted `EngineContext::take_channel_levels() -> Option<ChannelLevels>`
+    and `PlaybackController::latest_monitor() -> Option<MonitorSnapshot>`
+    preserving existing custom/mock implementers.
+  - `TimelineContext` maintains a fixed accumulator reset at callback entry and
+    after restore, observing the main APU per subframe and preview APU through
+    the tap; excluded from TimelineCheckpoint; `take_channel_levels` drains and
+    resets.
+  - `MockPlaybackController::script_monitor(...)` supports deterministic GUI
+    live/stale/invalid/generation tests through the same trait method.
+- `crates/nes-audio-output/src/monitor.rs` (new), `format.rs`, `controller.rs`,
+  `lib.rs`:
+  - `MonitorState`: preallocated atomics with single audio-callback writer,
+    once-per-callback coherent publication and bounded retry reader (4
+    attempts); `invalidate_and_clear` bumps `stream_epoch` only after the old
+    stream is stopped/dropped (detach/recovery/fail-closed/poisoned control).
+  - `RenderMonitorAccumulator`: fixed Copy post-mix peak and RMS (saturating
+    sum-of-squares/frame count, fixed 32-iteration integer sqrt) measured from
+    canonical mono `i16` scratch before device format conversion, plus merged
+    engine channel peaks drained after every bounded chunk.
+  - `DeviceFormatConverter::render_into_with_commands_monitored`; existing
+    converter APIs share the private core and preserve behavior.
+  - `ControllerShared::process` publishes one snapshot per callback with
+    installed generation; replacement publishes the new generation in that
+    callback; `CpalPlaybackController::latest_monitor` rejects generation
+    mismatch; transient XRUNs leave monitor intact; fatal/recovery paths
+    invalidate/epoch-bump. `AudioStreamHandle` has the same monitored path and
+    invalidates on successful pause.
+- GUI (`crates/chipcomposer-gui/src/playback.rs`, `app.rs`, `lib.rs`):
+  - `LiveMonitorState::{Live, Inactive{reason}, Unsupported{reason}}` plus
+    bounded `LIVE_MONITOR_SCOPE_BINS = 64` post-mix peak history.
+  - Live display requires ready device, `Playing`, not stopping/seeking/faulted/
+    recovering/opening, valid coherent snapshot, current installed generation,
+    monotonic stream epoch, and a fresh sequence after inactive transitions;
+    stale/pre-pause/pre-seek/generation-mismatched snapshots are rejected.
+    Mock/custom controllers without monitoring show `Unsupported`, not live.
+  - Monitor modal shows the live runtime section (post-mix peak/RMS, per-channel
+    DAC-tap bars, bounded scope history, sample/generation/epoch) separately
+    from clearly labeled compiled-timeline and project-pattern projections; it
+    states measurements are software post-mix/pre-device-gain taps, not
+    physical DAC/analog measurements.
+  - Device configuration is tracked as "Configured for next Play" separately
+    from active `DeviceStatus`/negotiated format; `configure_output_with_opener`
+    provides the same bounded release/reset seam for deterministic tests.
+
+#### Validation panel foundation
+
+- `crates/nes-domain/src/session.rs`: `DomainSession` stores project snapshots
+  as `Arc<Project>` with copy-on-write commits (Project JSON v2/serialization
+  unchanged); added `project_arc()` immutable snapshot accessor.
+- `crates/chipcomposer-gui/src/editor.rs`: added `shared_project()` cheap
+  immutable `Arc<Project>` snapshot; validation no longer clones the project or
+  asset store on the GUI thread.
+- `crates/chipcomposer-gui/src/validation.rs`:
+  - Bounded single-flight plus one newest-queued request via existing
+    `BackgroundSlot`; generation/session/revision guards.
+  - Stage progress (`ValidationStage::Queued/DomainDriver/StaticHardware/
+    EffectRegistry/Complete`); cooperative cancellation checked between bounded
+    validator stages; cancellable delay test seam.
+  - Explicit `cancel()`, auto cancellation/discard when editor revision/session
+    changes, `last_cancelled_revision`/`last_discarded_revision`, previous-
+    session report clearing, terminal handling for worker panic/spawn failure
+    (no stuck pending state), and Drop cancellation without blocking.
+  - Workers still consume only domain `validate_project`,
+    `validate_static_hardware`, and provisional `EffectRegistry`; no duplicated
+    hardware/domain rules.
+- `app.rs`: Export/Diagnostics/Job-center status shows queued/running stage,
+  cancelling, current/stale report, cancelled/superseded/discarded and error
+  states; Cancel validation button shown while busy; diagnostics only display
+  current-revision validation diagnostics.
+
+### 14.3 Realtime-safety analysis
+
+- Callback additions are fixed-size `Copy` state and preallocated atomics only:
+  no heap allocation/deallocation, locks, blocking, I/O, logging, formatting,
+  unbounded loops, or new ownership drops in the callback. Publication occurs
+  once per callback after rendering; per-chunk work is bounded by
+  `MAX_CALLBACK_FRAMES = 8192`.
+- Channel observation is pure getter/tap reads at the existing subframe/output
+  points; no APU/sequencer state mutation and no second renderer/pipeline.
+- Post-mix measurement observes canonical `i16` scratch before interleaving/format
+  conversion; monitor taps do not alter exported/canonical PCM. Existing
+  callback zero-allocation tests now exercise the monitored path and assert
+  active monitor publication.
+- `MonitorState` publisher is single-writer during a stream lifetime; control
+  invalidation occurs only after the old stream is stopped/dropped. Bounded
+  reader retries prevent GUI spinning; no locks on the monitor read path.
+
+### 14.4 Validation lifecycle and concurrency behavior
+
+- Request path performs only shared `Arc` clone + small driver/profile clone;
+  worker owns immutable snapshot and returns plain diagnostics/status.
+- Project edit/session replacement invalidates/cancels obsolete queued/in-flight
+  work; completed stale results are discarded and cannot publish; prior-session
+  reports are cleared on poll; UI only shows diagnostics for current
+  session/revision.
+- Repeated requests replace the single queued slot, bounding thread/job
+  accumulation; worker panic and queued spawn failure clear pending state and
+  surface terminal errors; Drop signals cooperative cancellation for detached
+  workers without blocking the GUI.
+- Failure/supersession never mutates project, assets, or history.
+
+### 14.5 Device selection/reopen/recovery evidence
+
+- Deterministic tests cover: Apply releases active output, configured device not
+  reported active/negotiated before open; `Opening` state with no live monitor;
+  selecting another device while an open is in flight discards/tears down the
+  stale handle without submitting commands; ready device C then reports live
+  monitor; reconfigure clears monitor/project preserved; existing device
+  recovery/cancellation/stale-worker tests remain green.
+- Real host device evidence (Linux Arch host, CPAL ALSA/PulseAudio/JACK):
+  - `CHIPCOMPOSER_TEST_AUDIO_DEVICE="PulseAudio Sound Server"
+    CHIPCOMPOSER_TEST_AUDIO_DEVICE_ALT="JACK Audio Connection Kit" cargo test
+    -p chipcomposer-gui --release --locked --test t5_runtime_monitor -- --ignored
+    --nocapture --test-threads=1 real_cpal_device_selection_reopen_and_live_monitor`
+    **PASS**: negotiated `48000 Hz, 2 channels, F32`; live monitor
+    `peak=24227 rms=20279 channels=P1:52428 P2:0 TRI:65535 NOI:0 DMC:0
+    seq=8 gen=0 epoch=0 scope_len=1`; after device selection Apply to JACK
+    `not ready → Opening → Ready`, reopened live monitor `peak=24227 seq=2
+    gen=0 epoch=0`, xruns `0`, callback errors `0`, queue overflows `0`, no
+    stale live reading before ready.
+  - Existing real CPAL regression
+    `CHIPCOMPOSER_TEST_AUDIO_DEVICE="PulseAudio Sound Server" cargo test
+    -p chipcomposer-gui --test playback_flow --locked -- --ignored --nocapture
+    --test-threads=1 real_cpal_preview_advances_position_and_reports_negotiated_format`
+    **PASS**: `48000 Hz/2ch/F32`, position `38181 -> 782727`, seek `500000 ->
+    801818`, replacement advanced `19090`, xruns `0`, callback errors `0`,
+    queue overflows `0`.
+  - Host limitation: physical device unplug/route change cannot be triggered on
+    this host; deterministic device-fault/recovery/race/cancellation tests and
+    explicit host-device reopen provide the available evidence. No universal
+    device/cross-platform or physical DAC/analog claim is made.
+
+### 14.6 Tests added/updated
+
+- `crates/nes-apu/tests/channel_outputs_monitor.rs`: channel getter/tap purity
+  and PCM/state identity including Box4.
+- `crates/nes-engine/tests/monitor.rs`: channel isolation/preview/silence/seek/
+  block-size/checkpoint/zero-allocation monitoring; `tests/controller.rs` mock
+  monitor scripting.
+- `crates/nes-audio-output/src/monitor.rs` unit tests, `format.rs` accumulator
+  tests, `controller_c4_tests.rs` callback publication/silence/seek/preview/
+  replacement/recovery/fail-closed/XRun/zero-allocation monitoring coverage.
+- `crates/nes-domain/tests/session.rs`: Arc snapshot immutability and failed
+  transaction preservation.
+- `crates/chipcomposer-gui/tests/t5_runtime_monitor.rs`: mock live/stale/
+  generation/invalid/XRUN/pause/stop/fault behavior, bounded scope, seek
+  acknowledgment freshness, monitor modal live vs projection labels, device
+  selection apply/open/cancel/stale-open teardown, real CPAL reopen/monitor
+  (ignored device-gated).
+- `crates/chipcomposer-gui/tests/t5_validation.rs`: shared snapshot,
+  cancellation, supersession/bounded requests, session replacement/stale
+  discard, UI stage/cancel/completion presentation.
+- Validation unit tests for worker panic, queued spawn failure, and Drop
+  cancellation.
+
+### 14.7 Provisional contract extensions / open decision
+
+New observation APIs (`ApuChannelOutputs`/tap, `ChannelLevels`/`MonitorSnapshot`,
+defaulted `EngineContext::take_channel_levels`/`PlaybackController::latest_monitor`,
+`DomainSession::project_arc`, `EditorState::shared_project`, new
+`ValidationManager` methods/types) are prototype extensions to unfrozen
+Rust/API contracts. `docs/16-api-contracts.md`/`docs/09-audio-engine-specification.md`
+were not edited in this task (numbered-specification authorization boundary);
+owner/architect reconciliation and ADR/change-log disposition remain open and are
+not claimed as frozen or approved.
+
+### 14.8 Verification commands executed (2026-12-29)
+
+| Command | Result |
+|---|---|
+| `cargo fmt --all -- --check` | **PASS** |
+| `cargo check --workspace --locked` | **PASS** |
+| `cargo clippy --workspace --all-targets --locked -- -D warnings` | **PASS** |
+| `cargo test --workspace --locked --no-fail-fast` | **PASS — 557 passed, 0 failed, 8 ignored** |
+| `cargo test -p chipcomposer-gui --release --locked` | **PASS — 142 passed, 0 failed, 2 ignored** (real-device playback/T5 tests) |
+| New T5 GUI tests (debug + release) | `t5_validation` 5/5, `t5_runtime_monitor` 5/5 + 1 ignored |
+| Real CPAL T5 test + existing real CPAL playback flow | **PASS** on PulseAudio and PulseAudio→JACK switch (details §14.5) |
+
+### 14.9 Independent QA
+
+Independent T5-only QA review is recorded in
+[`milestone-4-t5-independent-qa.md`](milestone-4-t5-independent-qa.md).
+
+- **Final independent T5 verdict: PASS** — no must-fix findings. M4 remains IN
+  PROGRESS / NOT ACCEPTED; A1/A2 remain PARTIAL, A3 PASS, T6 and M1–M3 records
+  unchanged.
+- **QA independently reproduced:** `cargo fmt --all -- --check` PASS,
+  `cargo check --workspace --locked` PASS,
+  `cargo clippy --workspace --all-targets --locked -- -D warnings` PASS,
+  `cargo test --workspace --locked --no-fail-fast` **557 passed, 0 failed, 8
+  ignored**, `cargo test -p chipcomposer-gui --release --locked` **142 passed,
+  0 failed, 2 ignored**, focused `t5_validation` + `t5_runtime_monitor` **10
+  passed / 0 failed / 1 ignored** in debug and release, focused `nes-apu`
+  channel-output test 2 passed, `nes-engine` monitor/controller 6 + 11 passed,
+  `nes-audio-output` lib 48 passed, `git diff --check` PASS.
+- **QA verified** actual audio-path origin (APU subframe taps + canonical mono
+  post-mix scratch pre-format conversion), callback realtime safety/bounded
+  atomics and zero-allocation coverage, lifecycle freshness/staleness/epoch/
+  generation gating, bounded GUI scope, validation off-GUI-thread Arc snapshot/
+  cancellation/supersession/panic/spawn-failure/Drop behavior, device Apply/
+  reopen/stale-open teardown, and change boundary.
+- **Real CPAL QA evidence:** PulseAudio→JACK device-selection/reopen/live-monitor
+  test PASS (`48000 Hz/2ch/F32`, live peak `24227`, RMS `20279`, channel `P1:
+  52428`, `TRI: 65535`, others 0, reopen peak `24227`, counters 0); single-device
+  PulseAudio and JACK variants PASS; existing real playback_flow test PASS on
+  both PulseAudio and JACK (position/seek/replacement, counters 0).
+- **Non-blocking QA findings (not T5 blockers):**
+  1. Validation terminal error can be masked by "superseded" status precedence
+     in a queued spawn-failure edge case while `last_error()` retains the error.
+  2. A zero snapshot published during an inactive interval can satisfy the next
+     Play's freshness check before the first new playback callback (no stale
+     pre-Play nonzero audio shown).
+  3. `AudioStreamHandle` monitor/pause path is source-reviewed and shares tested
+     monitor/converter/controller code, but lacks a dedicated handle-specific
+     test.
+  4. Triangle reset held-DAC baseline shows full-scale TRI level when triangle is
+     not musically enabled (accurate APU mixer-input tap; UI help could clarify).
+  5. Real CPAL tests record rather than assert zero xrun/error/overflow counters
+     (observed zero).
+- **Open contract/owner gate:** new observation/validation APIs are provisional
+  extensions to unfrozen contracts; `docs/16`/`docs/09` reconciliation and ADR/
+  change-log disposition remain open for owner/architect decision and are not
+  claimed approved/frozen. Host limitations: no physical unplug/route-change
+  scenario, no native Windows/macOS, no approved reference rig; system Rust
+  1.101.0 vs unavailable pin 1.100.1. No physical DAC/analog claim.
+
+## 15. T6 closure — accessible semantic selection and keyboard shortcut router (2026-12-29)
+
+**Status:** T6 implementation/test work recorded; independent T6-only QA
+recorded as **PARTIAL** (deterministic implementation scope PASS; native manual
+screen-reader verification NOT RUN; upstream splitter naming limitation
+documented/mitigated) — see
+[`milestone-4-t6-independent-qa.md`](milestone-4-t6-independent-qa.md).
+**M4 remains IN PROGRESS / NOT ACCEPTED**; this section does not accept M4 or
+modify A1/A2/A3, T1–T5, T6-adjacent acceptance gates, or M1–M3 verdicts/records.
+
+### 15.1 Original T6 requirement and prior gaps
+
+Original wording (`docs/13-development-roadmap.md` §6):
+
+> **T6 — Accessible semantic cell/current-selection model and keyboard shortcut router.**
+
+Prior T6 assessment: semantic cell/selection AccessKit and shortcut-router
+baseline existed and passed deterministic tests, but manual native screen-reader
+verification was unexecuted, `egui_dock` splitter naming remained an upstream
+limitation, and modal unnamed-widget coverage was not exhaustive. Focused gap
+analysis also identified:
+
+- global shortcut precedence vs focused non-text widgets (Space could double-fire
+  with focused button/checkbox), IME composition blocking, and mode-transition
+  cleanup of held keys/partial entry/drag/preview state;
+- stronger explicit selection-status semantics for piano roll/Inspector/status
+  bar and richer channel/pattern/order/song context;
+- missing deterministic tests for virtualization recycling, edit/undo/clipboard/
+  project-replacement stale selection, focus-vs-selection consistency, cross-panel
+  selection sync, modal unnamed widgets, modifier/release/key-release behavior,
+  and the splitter limitation/accessible layout alternative.
+
+### 15.2 Existing implementation retained
+
+The existing tracker `Role::Cell`/`cell_widget_id`/selected state, selected-cell
+`Role::Status` summary, piano-roll note `Role::Button`/selected state, stable
+`note_block_id`, arrangement selectable order cells, tracker keyboard routing,
+`ShortcutRouter` registry, focus-loss/physical-key held-state mechanisms, and
+AccessKit high-contrast/text/status semantics were retained rather than replaced.
+No parallel selection model or domain-state duplication was introduced.
+
+### 15.3 Semantic cell and current-selection changes
+
+- `tracker.rs`: selected-cell summary now includes pattern plus order/song
+  context (`order NN, song #id name`) while retaining channel/row/field/value
+  and the existing `Role::Status` accessible label.
+- `piano_roll.rs`: selected-note summary now includes channel/pattern context
+  (`Pulse 1 pattern #N name`) and is exposed explicitly as `Role::Status`;
+  note blocks retain stable IDs, `Role::Button`, pitch/row/duration/channel
+  labels, and AccessKit selected state.
+- `app.rs`: Inspector selected-cell summary and status-bar selected-cell summary
+  are explicitly named accessible labels (`Inspector selection: ...` / `Status
+  bar: ...`); selection changes remain synchronized from canonical
+  `TrackerState`/`PianoRollState`/domain project state.
+
+### 15.4 Keyboard shortcut router changes
+
+- `app.rs`:
+  - Tracks IME `Preedit`/`Commit` composition state (`AppState::ime_composing`,
+    cleared on focus loss and mode changes) and suppresses global shortcuts
+    while composing. Window focus observation/quarantine runs before IME
+    observation; a focus-return transition ignores stale IME events and clears
+    composition state so shortcuts are not left blocked.
+  - Focused non-tracker widgets keep bare-Space precedence (e.g.,
+    checkbox/button activation) so global Play/Pause cannot double-fire on the
+    same keypress; modified shortcuts such as `Ctrl+Space` Stop and other
+    modifier shortcuts remain global.
+  - Tracker keyboard routing and tracker-cell focus recognition require
+    `AppMode::Compose`; changing modes through shortcuts/menu/palette/buttons
+    calls `handle_widget_focus_lost()`, clearing held physical keys, partial
+    entry, piano-roll drag, and previews (no stuck-note/stuck-key state).
+  - Existing text-edit/modal/confirmation shortcut blocking, logical-vs-physical
+    key routing, key-press-only dispatch (`repeat: false`), and focus-loss
+    quarantine behavior are preserved.
+- No change to `ShortcutRouter` bindings was needed; deterministic tests verify
+  modifier matching, key-release non-execution, single dispatch, per-mode
+  behavior, modal dismissal, and IME/focused-widget precedence.
+
+### 15.5 AccessKit verification
+
+Deterministic AccessKit/kittest tests (not native screen-reader claims):
+
+- Stable cell/note identity, accessible labels and roles, selected state, focus
+  equality/distinction, and status summaries on navigation, editing, undo/redo,
+  cut/undo, clipboard clear, and project replacement.
+- Virtualized tracker recycling leaves exactly one selected cell and removes
+  stale far/old-row semantic nodes.
+- Cross-panel selection sync between Arrangement order cells, Tracker, Piano
+  Roll, Inspector summary, and status bar across mode changes.
+- Modal/confirmation dialogs (job center, settings, monitor, command palette,
+  new/open/delete and dirty-recovery confirmations) expose named
+  content/controls; no unnamed own widgets (only documented upstream splitters
+  are exempt).
+- Settings exposes shortcut binding labels for discoverability.
+
+### 15.6 Native screen-reader evidence and limitations
+
+Host checks are recorded in
+[`crates/chipcomposer-gui/T6_SCREEN_READER_VERIFICATION.md`](../../crates/chipcomposer-gui/T6_SCREEN_READER_VERIFICATION.md):
+
+- Host is Arch Linux Wayland/XWayland (`XDG_SESSION_TYPE=wayland`, `DISPLAY=:1`,
+  `WAYLAND_DISPLAY=wayland-1`), Rust/Cargo 1.101.0.
+- `orca`, `speech-dispatcher`/`spd-say`, `espeak`/`espeak-ng`, `accerciser`, and
+  `dogtail-run-headless` are not installed; Python `pyatspi`/`dogtail`/`ATSPI`
+  modules are unavailable (`gi` present); `pacman -Q` confirms Orca/
+  speech-dispatcher/python-atspi/accerciser absent.
+- `at-spi2-core 2.62.2-1` bus/registry are running; `org.a11y.Bus.GetAddress`
+  returns `unix:path=/run/user/1000/at-spi/bus_1`, but
+  `org.a11y.Status.IsEnabled` is `false` (no screen reader operating).
+- **Native screen-reader interaction (Orca/NVDA/VoiceOver) was not executed**
+  and is not claimed PASS. The verification note records exact env commands,
+  deterministic AccessKit evidence, and manual procedures for Orca, NVDA, and
+  VoiceOver.
+
+### 15.7 Dock splitter disposition
+
+`egui_dock 0.23.0` exposes splitters with `Role::Splitter`, orientation, numeric
+value/min/max/step, AccessKit Increment/Decrement/SetValue, and keyboard focus
+arrow adjustment, but provides no accessible-name API or safe hook for the
+internally allocated separator widget IDs. Naming them would require forking/
+vendoring or replacing the docking system, which is outside T6 scope. The
+limitation is documented and asserted in tests; accessible layout recovery is
+provided by named `Save layout`/`Reset layout` controls and `Ctrl+Alt+S`/
+`Ctrl+Alt+R` shortcuts. Splitters are not claimed accessible merely because they
+can be operated by mouse.
+
+### 15.8 Tests added
+
+- `crates/chipcomposer-gui/tests/t6_accessibility_shortcuts.rs` (7 tests):
+  tracker semantic navigation/focus/virtualization; piano-roll selection/edit/
+  undo/redo/clipboard/project-replacement semantics; shortcut modifiers/release/
+  focused-widget (`Ctrl+Space` global, bare Space local)/IME/modal/mode-
+  transition (preview cleanup) behavior; stale IME focus-loss/focus-return
+  quarantine; arrangement cross-panel sync; modal/unnamed-widget and
+  splitter-limitation disposition; cross-mode shortcut consistency and
+  single-execution undo.
+- `crates/chipcomposer-gui/tests/autosave_recovery.rs`: dirty recovery
+  confirmation test additionally asserts no unnamed non-splitter widgets.
+- Existing focused suites re-run: `gui_kittest`, `piano_roll`,
+  `keyboard_layout_ime`, `native_focus`, `m4_completion`, `editor_flow`,
+  `autosave_recovery`.
+
+### 15.9 Verification commands executed (2026-12-29)
+
+| Command | Result |
+|---|---|
+| `cargo fmt --all -- --check` | **PASS** |
+| `cargo check --workspace --locked` | **PASS** |
+| `cargo clippy --workspace --all-targets --locked -- -D warnings` | **PASS** |
+| `cargo test --workspace --locked --no-fail-fast` | **PASS — 564 passed, 0 failed, 8 ignored** |
+| `cargo test -p chipcomposer-gui --release --locked` | **PASS — 149 passed, 0 failed, 2 ignored** |
+| Focused T6 + related suites (debug): `t6_accessibility_shortcuts`, `gui_kittest`, `piano_roll`, `keyboard_layout_ime`, `native_focus`, `m4_completion`, `editor_flow`, `autosave_recovery` | **PASS — 7 + 7 + 6 + 3 + 7 + 9 + 10 + 12 = 61 passed, 0 failed** |
+| Native screen-reader tool check | Tool stack absent; recorded in `T6_SCREEN_READER_VERIFICATION.md`; native screen-reader test **NOT RUN** |
+
+Host/toolchain limitation unchanged: repository pins Rust 1.100.1; host used
+system Rust/Cargo 1.101.0. No native Windows/macOS/screen-reader runs were
+possible on this host.
+
+### 15.10 Independent QA
+
+Independent T6-only QA review is recorded in
+[`milestone-4-t6-independent-qa.md`](milestone-4-t6-independent-qa.md)
+(reviewed 2026-12-29, including re-review after remediation).
+
+- **Final T6 QA verdict: PARTIAL.** The original T6 semantic-selection model
+  and keyboard shortcut router **PASS** deterministic AccessKit/kittest
+  verification on this host; **native manual screen-reader verification
+  (Orca/NVDA/VoiceOver) was NOT RUN** (host lacks the screen-reader/speech
+  stack; `org.a11y.Status.IsEnabled=false`) and is not claimed PASS. The
+  upstream `egui_dock 0.23.0` splitter naming limitation remains documented/
+  mitigated; splitters are not claimed accessible.
+- **Remediation before final QA disposition:** QA's initial review raised one
+  must-fix (F1: stale IME event on focus return bypassing quarantine) and
+  non-blocking F2–F6. F1 was fixed by observing/quarantining window focus before
+  IME observation and clearing `ime_composing` on blocked frames; F2–F6 were
+  addressed (bare-Space-only suppression so `Ctrl+Space` remains global; IME
+  blocking test isolated from TextEdit focus; dirty recovery confirmation added
+  to unnamed-widget assertions; mode-transition preview cleanup directly
+  asserted and IME cleared; host note updated for `gi.repository.Atspi`). A new
+  deterministic test covers stale IME on focus loss and focus return.
+- **Remaining findings:** no remaining must-fix defect in the deterministic T6
+  scope. Non-blocking N1 (verification-note test count/coverage stale at 6) was
+  corrected to 7 in `T6_SCREEN_READER_VERIFICATION.md` §2 after re-review.
+  Native manual screen-reader verification remains **NOT RUN** and the dock
+  splitter naming limitation remains upstream/external.
+- **M4 remains IN PROGRESS / NOT ACCEPTED.** A1/A2 remain PARTIAL, A3 PASS, T5
+  PASS per its record; no earlier task/milestone verdict was modified.
+  QA's re-review independently re-executed all required commands with matching
+  counts (564 workspace / 149 GUI release / 61 focused across the eight
+  focused suites).
+
+## 16. Final acceptance readiness assessment (2026-12-29)
+
+The evidence-reconciliation assessment is recorded in
+[`milestone-4-final-acceptance-readiness.md`](milestone-4-final-acceptance-readiness.md).
+It reconciles A1–A3 and T1–T6 against the original M4 contract and the current
+A1/A2/T5/T6 QA records, identifies environment-dependent verification vs
+external prerequisites vs owner/architect decisions, and records
+**NOT READY — EXTERNAL VERIFICATION REQUIRED / OWNER-ARCHITECT DECISIONS
+REQUIRED; NO IMPLEMENTATION WORK REQUIRED**. It does not accept or close M4,
+modify verdicts/QA records/tests/source, or replace the stale
+`milestone-4-acceptance-preparation.md` snapshot (preserved unchanged;
+§12–§15 and the per-task QA reports supersede it). M4 remains **IN PROGRESS /
+NOT ACCEPTED**.
+
+## 17. Owner/architect decision execution — Path A preparation (2026-12-29)
+
+The owner instruction “ChipComposer — Execute the M4 Owner/Architect Decision
+Package” selected Path A documentation/preparation dispositions OD-01–OD-13.
+Records:
+
+- [`milestone-4-owner-decisions.md`](milestone-4-owner-decisions.md) — OD-01–OD-13
+  dispositions, authority boundaries, retained limitations, and acceptance
+  convention finding.
+- [`milestone-4-path-a-acceptance-preparation.md`](milestone-4-path-a-acceptance-preparation.md)
+  — bounded prototype-scope acceptance-preparation record; not a formal
+  acceptance record.
+- Documentation-only provisional contract reconciliation: `docs/16` inline notes
+  + §15, `docs/09` §6.3/§7 prototype notes, `docs/17` ADR-018 (Provisional — not
+  approved), `docs/review/10-specification-change-log.md` entry. No API/ADR
+  freeze; `docs/16` remains proposed/unfrozen; Project JSON v2 freeze unchanged.
+- `milestone-4-acceptance-preparation.md` is marked historical/superseded while
+  its prior evidence remains intact; A1/A2/T5/T6 QA reports and all prior
+  verdicts are unchanged.
+
+**Preserved verdicts:** A3 PASS; T1–T4 PASS; T5 PASS (documented scope,
+non-blocking F1–F5 accepted); T6 PARTIAL (native screen-reader deferred to
+Phase 9/ADR-004; splitter limitation accepted); A1 PARTIAL (five manual/native
+cases retained as release/Phase 9/ADR-004 gates); A2 PARTIAL (host warm
+measurements/prototype evidence only; reference desktops/cold I/O/hardware-valid
+DMC and NFR-AUD-006 remain future gates). OD-08 records a narrowly scoped
+temporary prototype-evidence waiver for host Rust/Cargo 1.101.0 vs unavailable
+pin 1.100.1, not valid for release qualification; pinned CI required before
+release.
+
+**Acceptance-convention conflict recorded (OD-01):** `docs/13` has no explicit
+rule permitting formal milestone acceptance while criteria remain explicitly
+PARTIAL; prior formal acceptance records accepted only with technical criteria
+PASS on documented scope. No alternative acceptance rule was invented and no
+PARTIAL was converted to PASS. Formal M4 acceptance therefore remains pending
+explicit owner resolution of this conflict (bounded prototype-scope acceptance
+rule or strict evidence achieving PASS). **M4 remains IN PROGRESS / NOT
+ACCEPTED.** No source/tests/fixtures/dependencies/system settings changed; no
+commit or push performed.
+
+## 18. Formal M4 prototype acceptance (2026-12-29)
+
+Owner instruction “ChipComposer — Formal M4 Prototype Acceptance: Governance
+Resolution and Owner Authorization” selected **Option A — Formal Acceptance of
+M4 Under an Explicitly Bounded Prototype Scope** and resolved the OD-01
+acceptance-convention conflict through a specific, dated, M4-only governance
+exception:
+
+- [`milestone-4-prototype-acceptance-governance.md`](milestone-4-prototype-acceptance-governance.md)
+  — owner-authorized M4-only acceptance exception (seven conditions; no general
+  future-milestone policy; no M1–M3 reinterpretation; no ADR/API approval or
+  freeze).
+- [`milestone-4-formal-acceptance.md`](milestone-4-formal-acceptance.md) —
+  authoritative formal acceptance record.
+- `docs/13-development-roadmap.md` §6 — original tasks/deliverable/acceptance
+  criteria preserved verbatim; clearly separated M4-only disposition note added.
+
+**Mandatory Milestone 4: ACCEPTED — BOUNDED PROTOTYPE SCOPE.** Preserved
+verdicts: **A3 PASS; T1–T4 PASS; T5 PASS (documented scope); A1 PARTIAL; A2
+PARTIAL; T6 PARTIAL.** No technical verdict was upgraded, downgraded, or
+reinterpreted. Accepted limitations and OD-02–OD-13 dispositions remain as
+recorded in §17 and
+[`milestone-4-owner-decisions.md`](milestone-4-owner-decisions.md) (OD-01 now
+resolved by Option A).
+
+**Deferred external-verification gates remain outstanding and are not waived:**
+A1 five native/manual cases; A2 approved reference desktops/≥10-run baseline,
+controlled cold-cache I/O, hardware-valid DMC bank under approved driver/mapper
+layout, and NFR-AUD-006 10-minute rendered audio; T6 Orca/NVDA/VoiceOver manual
+screen-reader matrix and `egui_dock` splitter limitation review; T5 physical
+unplug/route-change and native Windows/macOS device verification; pinned Rust
+1.100.1 CI verification before release (OD-08 waiver is M4-prototype-only);
+Phase 7–8 driver/export verification and all existing M2 audio/hardware
+obligations. Prototype acceptance does not establish full technical compliance,
+native-platform compatibility, reference qualification, or release readiness.
+ADR-018 remains Provisional — not approved; no API freeze occurred; Project JSON
+v2 freeze scope unchanged. No source/tests/fixtures/dependencies/system settings
+changed; no commit or push performed. The Path A preparation record is marked
+superseded by the formal acceptance record while its historical content remains
+intact.

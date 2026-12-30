@@ -1,5 +1,21 @@
 //! Deterministic M4 standard/stress fixtures for GUI benchmark/virtualization
 //! tests. These are test-support project builders, not production defaults.
+//!
+//! Scope notes (docs/04 §1):
+//! - The standard fixture matches the structural UI fields of docs/04 §1
+//!   (5 songs, 32 orders/song, 64 rows/order, 5 channels, 32 instruments,
+//!   4 DMC samples × 2,033 bytes = 8,132 bytes, all 16L+1). The "10 minutes of
+//!   rendered audio" field is an audio/real-time workload (NFR-AUD-006), not a
+//!   GUI fixture property; it is not built here.
+//! - The stress fixture is a **structural UI fixture** for maximum domain
+//!   orders/patterns/rows/effect columns and maximum sample-record count/length.
+//!   Its DMC records use synthetic hashes and overlapping placements with no
+//!   packaged assets; it is not a hardware-valid largest DMC bank/package
+//!   fixture. A real largest bank layout depends on an approved driver/layout
+//!   (docs/10 notes total DMC memory is driver/mapper dependent and no
+//!   production driver is approved). Instruments stay at the docs/04 standard
+//!   fixture count of 32; the stress fixture definition does not call for a
+//!   1,024-instrument UI stress case.
 
 use std::collections::BTreeMap;
 
@@ -412,7 +428,16 @@ pub fn standard_fixture() -> StandardFixture {
 
 /// Build the M4 stress fixture: maximum orders per song (65,536), maximum
 /// patterns (4,096), maximum pattern rows per pattern (1,024), 4 effect
-/// columns on applicable channels, and the maximum 1,024 DMC sample records.
+/// columns on applicable channels, and the maximum 1,024 DMC sample records at
+/// the maximum legal 4,081-byte (16L+1) length.
+///
+/// This is a structural UI scalability fixture. DMC records deliberately use
+/// synthetic hashes and overlapping placements without package assets: 1,024
+/// maximum-length samples cannot be placed disjointly in the 16 KiB
+/// `$C000…$FFFF` CPU address window (driver-banked layouts are driver/mapper
+/// dependent and no production driver/layout is approved), and the true
+/// "largest permitted DMC bank layout" requires an approved driver/layout
+/// (docs/10). No hardware-valid bank/package claim is made.
 pub fn stress_fixture_project() -> Project {
     let instruments = base_instruments(&[
         SampleId(6000),

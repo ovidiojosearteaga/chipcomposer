@@ -7,14 +7,16 @@ use std::sync::{Arc, Mutex};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use nes_engine::{
     CancelOutcome, CommandQueue, CommandSource, EngineContext, EngineContextFactory, EngineEvent,
-    EventDrain, PlaybackCommand, PlaybackController, PlaybackUiState, PreparedRealtimeContext,
-    RealtimePrepareConfig, ReplaceError, ReplaceErrorKind, ReplacementPermit, ReserveError,
-    SubmitError, Timeline, TimelineIdentity, TransportCommand, TransportState,
+    EventDrain, MonitorSnapshot, PlaybackCommand, PlaybackController, PlaybackUiState,
+    PreparedRealtimeContext, RealtimePrepareConfig, ReplaceError, ReplaceErrorKind,
+    ReplacementPermit, ReserveError, SubmitError, Timeline, TimelineIdentity, TransportCommand,
+    TransportState,
 };
 
 use crate::format::{
     AudioSampleFormat, DeviceFormatConverter, NegotiatedAudioFormat, OutputSample,
 };
+use crate::monitor::MonitorState;
 use crate::{
     AudioOutputConfig, AudioOutputError, DeviceErrorCode, DeviceErrorState, MAX_CALLBACK_FRAMES,
     choose_config,
@@ -47,6 +49,7 @@ pub(crate) struct ControllerShared {
     pub(crate) callback_event_drops: Arc<AtomicU32>,
     pub(crate) deferred_retirement: Option<Box<dyn EngineContext>>,
     pub(crate) pending_install: Option<PendingReplacement>,
+    pub(crate) monitor: Arc<MonitorState>,
 }
 
 impl ControllerShared {
@@ -87,10 +90,20 @@ impl ControllerShared {
         let mut commands = RingCommandSource {
             consumer: &mut self.commands,
         };
-        self.converter
-            .render_into_with_commands(&mut *self.active, output, &mut commands);
+        let monitor_accumulator = self.converter.render_into_with_commands_monitored(
+            &mut *self.active,
+            output,
+            &mut commands,
+        );
         self.position
             .store(self.active.position_cycle(), Ordering::Release);
+        let generation = self.installed_generation.load(Ordering::Acquire);
+        self.monitor.publish(
+            generation,
+            monitor_accumulator.post_mix_peak(),
+            monitor_accumulator.post_mix_rms(),
+            monitor_accumulator.channel_levels(),
+        );
     }
 
     pub(crate) fn record_latency(&self, latency_ns: u64) {
@@ -134,6 +147,7 @@ struct StartupAtomics {
     last_latency_ns: Arc<AtomicU64>,
     device_error_state: Arc<DeviceErrorState>,
     callback_event_drops: Arc<AtomicU32>,
+    monitor: Arc<MonitorState>,
 }
 
 impl StartupAtomics {
@@ -145,6 +159,7 @@ impl StartupAtomics {
             last_latency_ns: Arc::new(AtomicU64::new(u64::MAX)),
             device_error_state: Arc::new(DeviceErrorState::new()),
             callback_event_drops: Arc::new(AtomicU32::new(0)),
+            monitor: Arc::new(MonitorState::new()),
         }
     }
 }
@@ -226,6 +241,7 @@ pub struct CpalPlaybackController {
     reported_non_xrun_errors: AtomicU64,
     queue_overflow: AtomicU32,
     callback_event_drops: Arc<AtomicU32>,
+    monitor: Arc<MonitorState>,
     current_generation: AtomicU64,
     transport: std::sync::atomic::AtomicU8,
     config: AudioOutputConfig,
@@ -378,6 +394,7 @@ fn open_started<F: EngineContextFactory>(
         callback_event_drops: atomics.callback_event_drops.clone(),
         deferred_retirement: None,
         pending_install: None,
+        monitor: atomics.monitor.clone(),
     };
     let stream = build_controller_stream(&device, &stream_config, sample_format, shared, err_fn)?;
     // Seed the shared position only after the stream object is ready; the stream
@@ -461,6 +478,7 @@ impl CpalPlaybackController {
             reported_non_xrun_errors: AtomicU64::new(0),
             queue_overflow: AtomicU32::new(0),
             callback_event_drops: atomics.callback_event_drops,
+            monitor: atomics.monitor,
             current_generation: AtomicU64::new(0),
             transport: std::sync::atomic::AtomicU8::new(transport_code(TransportState::Playing)),
             config: config.clone(),
@@ -473,6 +491,8 @@ impl CpalPlaybackController {
         // (1) Stop and drop the old stream first so no more callbacks can run.
         let old_stream = control.stream.take();
         drop(old_stream);
+        // Retire the old monitor observation and advance the stream epoch.
+        self.monitor.invalidate_and_clear();
         // (2) Read the final position after callbacks have stopped.
         let last_position = self.position.load(Ordering::Acquire);
         // (3) Reclaim old retirements on this control thread.
@@ -542,6 +562,7 @@ impl CpalPlaybackController {
     fn fail_closed(&self, control: &mut ControlPlane) {
         let old_stream = control.stream.take();
         drop(old_stream);
+        self.monitor.invalidate_and_clear();
         control.pending = None;
         control.identity = None;
         control.format = default_negotiated_format();
@@ -583,6 +604,7 @@ impl CpalPlaybackController {
                 let mut guard = poisoned.into_inner();
                 let old_stream = guard.stream.take();
                 drop(old_stream);
+                self.monitor.invalidate_and_clear();
                 guard.pending = None;
                 guard.identity = None;
                 guard.format = default_negotiated_format();
@@ -604,6 +626,7 @@ impl CpalPlaybackController {
             last_latency_ns: self.last_latency_ns.clone(),
             device_error_state: self.device_error_state.clone(),
             callback_event_drops: self.callback_event_drops.clone(),
+            monitor: self.monitor.clone(),
         };
         let started = match open(
             config,
@@ -918,6 +941,12 @@ impl PlaybackController for CpalPlaybackController {
         }
     }
 
+    fn latest_monitor(&self) -> Option<MonitorSnapshot> {
+        let snapshot = self.monitor.read()?;
+        let installed_generation = self.installed_generation.load(Ordering::Acquire);
+        (snapshot.generation == installed_generation).then_some(snapshot)
+    }
+
     fn try_drain_events(&self, output: &mut Vec<EngineEvent>) -> EventDrain {
         let mut control = match self.control.lock() {
             Ok(control) => control,
@@ -1125,6 +1154,7 @@ mod tests {
             callback_event_drops: Arc::new(AtomicU32::new(0)),
             deferred_retirement: None,
             pending_install: None,
+            monitor: Arc::new(crate::monitor::MonitorState::new()),
         };
         (shared, replacement_tx, retirement_rx, event_rx, command_tx)
     }
@@ -1419,6 +1449,7 @@ mod m3_tests {
         let last_latency_ns = Arc::new(AtomicU64::new(u64::MAX));
         let device_error_state = Arc::new(DeviceErrorState::new());
         let callback_event_drops = Arc::new(AtomicU32::new(0));
+        let monitor = Arc::new(crate::monitor::MonitorState::new());
         let shared = ControllerShared {
             active: active.context,
             converter: DeviceFormatConverter::new(MAX_CALLBACK_FRAMES, channels),
@@ -1433,6 +1464,7 @@ mod m3_tests {
             callback_event_drops: callback_event_drops.clone(),
             deferred_retirement: None,
             pending_install: None,
+            monitor: monitor.clone(),
         };
         let control = super::ControlPlane {
             stream: None,
@@ -1461,6 +1493,7 @@ mod m3_tests {
             reported_non_xrun_errors: AtomicU64::new(0),
             queue_overflow: AtomicU32::new(0),
             callback_event_drops,
+            monitor,
             current_generation: AtomicU64::new(0),
             transport: AtomicU8::new(super::transport_code(TransportState::Playing)),
             config: AudioOutputConfig::default(),

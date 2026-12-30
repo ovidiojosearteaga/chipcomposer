@@ -5,9 +5,9 @@
 //! silence after the approved triangle reset correction.
 
 use nes_engine::{
-    EngineContextFactory, EngineEvent, MockPlaybackController, PlaybackCommand, PlaybackController,
-    RealtimePrepareConfig, RenderingMode, ReserveError, SubmitError, Timeline,
-    TimelineContextFactory, TransportState,
+    ChannelLevels, EngineContextFactory, EngineEvent, MockPlaybackController, MonitorSnapshot,
+    PlaybackCommand, PlaybackController, RealtimePrepareConfig, RenderingMode, ReserveError,
+    SubmitError, Timeline, TimelineContextFactory, TransportState,
 };
 use nes_hardware::Region;
 
@@ -231,4 +231,32 @@ fn cancel_after_install_is_reported_as_already_installed() {
         controller.cancel_replacement(&identity),
         nes_engine::CancelOutcome::AlreadyInstalled
     );
+}
+
+#[test]
+fn mock_controller_reports_scripted_or_absent_monitor_snapshot() {
+    let controller = MockPlaybackController::new(4, 8);
+    assert_eq!(controller.latest_monitor(), None);
+
+    let snapshot = MonitorSnapshot {
+        post_mix_peak: 12345,
+        post_mix_rms: 4321,
+        channel_levels: ChannelLevels {
+            pulse1: 65535,
+            pulse2: 0,
+            triangle: 65535,
+            noise: 0,
+            dmc: 32768,
+        },
+        sequence: 7,
+        generation: 3,
+        stream_epoch: 1,
+        valid: true,
+    };
+    controller.script_monitor(Some(snapshot));
+    assert_eq!(controller.latest_monitor(), Some(snapshot));
+    // Scripting monitor state does not alter transport/state behavior.
+    assert_eq!(controller.latest_state().transport, TransportState::Stopped);
+    controller.script_monitor(None);
+    assert_eq!(controller.latest_monitor(), None);
 }

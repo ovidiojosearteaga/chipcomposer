@@ -137,6 +137,12 @@ impl<Req: Send + 'static, Res: Send + 'static> BackgroundSlot<Req, Res> {
     pub(crate) fn has_in_flight(&self) -> bool {
         self.in_flight.is_some()
     }
+
+    /// Deterministic test seam: inject a queued-job spawn failure.
+    #[cfg(test)]
+    pub(crate) fn set_spawn_error_for_test(&mut self, message: String) {
+        self.spawn_error = Some(message);
+    }
 }
 
 impl<Req, Res> Drop for BackgroundSlot<Req, Res> {

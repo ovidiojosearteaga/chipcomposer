@@ -11,6 +11,7 @@
 //! live outside the project document, so undo does not duplicate them.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use crate::command::{ChangeSet, DomainCommand, EntityRef, InstrumentChange};
 use crate::driver::{DriverProvider, validate_against_driver};
@@ -130,11 +131,11 @@ pub trait PresetImportSession: ProjectSession {
 
 /// Real headless session implementation.
 pub struct DomainSession {
-    project: Project,
+    project: Arc<Project>,
     drivers: Box<dyn DriverProvider>,
     effect_registry: EffectRegistry,
-    undo: Vec<Project>,
-    redo: Vec<Project>,
+    undo: Vec<Arc<Project>>,
+    redo: Vec<Arc<Project>>,
     history_limit: usize,
 }
 
@@ -197,13 +198,22 @@ impl DomainSession {
         let drivers: Box<dyn DriverProvider> = Box::new(drivers);
         validate_initial_state(&project, drivers.as_ref(), &effect_registry)?;
         Ok(Self {
-            project,
+            project: Arc::new(project),
             drivers,
             effect_registry,
             undo: Vec::new(),
             redo: Vec::new(),
             history_limit,
         })
+    }
+
+    /// Cheap immutable project snapshot for background validation/workers.
+    ///
+    /// Committed edits replace the session's `Arc` with a new project, so a
+    /// retained snapshot is immutable and does not require cloning the project
+    /// document on the control/GUI thread.
+    pub fn project_arc(&self) -> Arc<Project> {
+        Arc::clone(&self.project)
     }
 
     /// Number of undo entries currently held.
@@ -226,14 +236,14 @@ impl DomainSession {
         !self.redo.is_empty()
     }
 
-    fn push_undo(&mut self, project: Project) {
+    fn push_undo(&mut self, project: Arc<Project>) {
         self.undo.push(project);
         while self.undo.len() > self.history_limit {
             self.undo.remove(0);
         }
     }
 
-    fn push_redo(&mut self, project: Project) {
+    fn push_redo(&mut self, project: Arc<Project>) {
         self.redo.push(project);
         while self.redo.len() > self.history_limit {
             self.redo.remove(0);
@@ -249,8 +259,8 @@ impl DomainSession {
         preset: PresetPackage,
         unresolved_samples: &BTreeMap<SampleId, SampleId>,
     ) -> Result<(ChangeSet, crate::preset::PresetImportResult), DomainError> {
-        let before = self.project.clone();
-        let mut candidate = before.clone();
+        let before = Arc::clone(&self.project);
+        let mut candidate = (*before).clone();
         let result = import_preset_into(&mut candidate, preset, unresolved_samples)?;
         let change = self.commit(before, candidate)?;
         Ok((change, result))
@@ -258,10 +268,10 @@ impl DomainSession {
 
     fn commit(
         &mut self,
-        before: Project,
+        before: Arc<Project>,
         mut candidate: Project,
     ) -> Result<ChangeSet, DomainError> {
-        if documents_equal(&before, &candidate) {
+        if documents_equal(before.as_ref(), &candidate) {
             let report = self.validate_candidate(&before)?;
             return Ok(ChangeSet {
                 before_revision: before.metadata.revision,
@@ -273,9 +283,9 @@ impl DomainSession {
 
         candidate.metadata.revision = before.metadata.revision.saturating_add(1);
         let report = self.validate_candidate(&candidate)?;
-        let changed = changed_entities(&before, &candidate);
+        let changed = changed_entities(before.as_ref(), &candidate);
         let before_revision = before.metadata.revision;
-        self.project = candidate;
+        self.project = Arc::new(candidate);
         self.redo.clear();
         self.push_undo(before);
         Ok(ChangeSet {
@@ -290,10 +300,10 @@ impl DomainSession {
         validate_in_mode(candidate, self.drivers.as_ref(), &self.effect_registry)
     }
 
-    fn restore(&mut self, snapshot: Project) -> Result<ChangeSet, HistoryError> {
-        let before = self.project.clone();
+    fn restore(&mut self, snapshot: Arc<Project>) -> Result<ChangeSet, HistoryError> {
+        let before = Arc::clone(&self.project);
         let before_revision = before.metadata.revision;
-        let mut restored = snapshot.clone();
+        let mut restored = (*snapshot).clone();
         restored.metadata.revision = before_revision.saturating_add(1);
         let report = match self.validate_candidate(&restored) {
             Ok(report) => report,
@@ -302,8 +312,8 @@ impl DomainSession {
                 return Err(HistoryError::Validation(error));
             }
         };
-        let changed = changed_entities(&before, &restored);
-        self.project = restored;
+        let changed = changed_entities(before.as_ref(), &restored);
+        self.project = Arc::new(restored);
         Ok(ChangeSet {
             before_revision,
             after_revision: self.project.metadata.revision,
@@ -315,7 +325,7 @@ impl DomainSession {
 
 impl ProjectSession for DomainSession {
     fn project(&self) -> &Project {
-        &self.project
+        self.project.as_ref()
     }
 
     fn revision(&self) -> u64 {
@@ -323,8 +333,8 @@ impl ProjectSession for DomainSession {
     }
 
     fn apply(&mut self, command: DomainCommand) -> Result<ChangeSet, DomainError> {
-        let before = self.project.clone();
-        let mut candidate = before.clone();
+        let before = Arc::clone(&self.project);
+        let mut candidate = (*before).clone();
         apply_command(&mut candidate, &command)?;
         self.commit(before, candidate)
     }
@@ -333,7 +343,7 @@ impl ProjectSession for DomainSession {
         let Some(snapshot) = self.undo.pop() else {
             return Err(HistoryError::NothingToUndo);
         };
-        let before = self.project.clone();
+        let before = Arc::clone(&self.project);
         match self.restore(snapshot) {
             Ok(changeset) => {
                 self.push_redo(before);
@@ -347,8 +357,8 @@ impl ProjectSession for DomainSession {
         let Some(snapshot) = self.redo.pop() else {
             return Err(HistoryError::NothingToRedo);
         };
-        let before = self.project.clone();
-        let mut restored = snapshot.clone();
+        let before = Arc::clone(&self.project);
+        let mut restored = (*snapshot).clone();
         restored.metadata.revision = before.metadata.revision.saturating_add(1);
         let report = match self.validate_candidate(&restored) {
             Ok(report) => report,
@@ -357,9 +367,9 @@ impl ProjectSession for DomainSession {
                 return Err(HistoryError::Validation(error));
             }
         };
-        let changed = changed_entities(&before, &restored);
+        let changed = changed_entities(before.as_ref(), &restored);
         let before_revision = before.metadata.revision;
-        self.project = restored;
+        self.project = Arc::new(restored);
         self.push_undo(before);
         Ok(ChangeSet {
             before_revision,

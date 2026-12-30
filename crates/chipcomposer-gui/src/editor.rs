@@ -16,6 +16,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use nes_domain::{
     ChangeSet, Diagnostic, DomainCommand, DomainError, DomainSession, DriverLimits, DriverProfile,
@@ -580,6 +581,19 @@ impl EditorState {
         self.active
             .as_ref()
             .and_then(|active| active.recovered_from.as_deref())
+    }
+
+    /// Cheap immutable shared project snapshot for background work that only
+    /// needs the project document (for example validation).
+    ///
+    /// The domain session uses copy-on-write snapshots, so this returns an
+    /// `Arc` clone without copying the project document or assets on the
+    /// control/GUI thread. The returned project is immutable across later
+    /// edits.
+    pub fn shared_project(&self) -> Option<Arc<Project>> {
+        self.active
+            .as_ref()
+            .map(|active| active.session.project_arc())
     }
 
     /// Owned snapshot suitable for handing to a background save/autosave job.

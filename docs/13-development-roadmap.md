@@ -372,6 +372,21 @@ Functional Rust desktop tracker controlling both mock and real engines through t
 - Standard/stress fixture UI responsiveness and virtualization targets pass.
 - Project/device failures and mock-export failure injection preserve the session; real exporter failure recovery is verified in Phase 8. No GUI hardware-rule duplication.
 
+> **M4-only owner-authorized prototype acceptance disposition (2026-12-29):**
+> The Phase 4 tasks, deliverable, and acceptance criteria above remain verbatim
+> and unchanged. Under explicit owner authorization (Option A), Mandatory
+> Milestone 4 has been formally accepted as a **bounded prototype milestone**
+> even though A1, A2, and T6 remain **PARTIAL**, subject to the seven conditions
+> in
+> [`milestone-4-prototype-acceptance-governance.md`](implementation/milestone-4-prototype-acceptance-governance.md)
+> and recorded in
+> [`milestone-4-formal-acceptance.md`](implementation/milestone-4-formal-acceptance.md).
+> This exception applies **only to M4** and does not establish a general rule
+> for other milestones or retroactively reinterpret M1–M3. No technical verdict
+> is upgraded; no outstanding requirement is waived; prototype acceptance is
+> not full technical/platform/release qualification. See the formal acceptance
+> record for preserved verdicts, accepted limitations, and deferred gates.
+
 ## 7. Phase 5 — Instrument Editor, piano roll, and MIDI
 
 ### Tasks

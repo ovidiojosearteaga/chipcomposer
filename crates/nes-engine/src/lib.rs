@@ -12,6 +12,7 @@ pub mod compiler;
 pub mod context;
 pub mod controller;
 pub mod effect;
+pub mod monitor;
 pub mod parity;
 pub mod render;
 pub mod timeline;
@@ -37,6 +38,7 @@ pub use controller::{
 pub use effect::{
     EFFECT_EXECUTION_REGISTRY_VERSION, EffectDescriptor, EffectExecution, EffectExecutionRegistry,
 };
+pub use monitor::{ChannelLevels, MonitorSnapshot};
 pub use nes_apu::RenderingMode;
 pub use parity::{ParityStatus, TraceParity, compare_traces};
 pub use render::{

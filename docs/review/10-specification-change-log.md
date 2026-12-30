@@ -89,3 +89,36 @@ No build or automated software tests were run because this task changes specific
 ## Final implementation-readiness assessment
 
 **READY WITH CONDITIONS.** The specifications now define the two previously ambiguous implementation boundaries and resolve the justified medium-severity contradictions. Domain, hardware, headless APU, and mock-driven work can proceed under the updated contracts. Strict NSF/game export remains blocked until FamiStudio mapping, binary provenance, independent parity, and human license/notice approval pass. Real audio-device integration remains subject to the specified CPAL/RT validation gate. Rust remains mandatory and Audio Core First remains intact.
+
+## M4 provisional contract reconciliation (2026-12-29)
+
+This documentation-only entry records the M4 owner/architect decision OD-09 and
+OD-10 disposition (Path A prototype-scope preparation). It is not a new audit,
+implementation change, API freeze, or ADR approval.
+
+- **`docs/16-api-contracts.md`:** Added inline provisional notes in §§3/4/7/8 and
+  a new §15 reconciling existing prototype APIs—APU observation taps, engine
+  monitor values/defaulted methods, output-adapter monitor handle, `DomainSession::project_arc`,
+  GUI validation APIs, and direct-APU preview write/command/error types—while
+  explicitly keeping all of them proposed/unfrozen. No API is frozen and no
+  Project JSON v2 freeze scope is expanded.
+- **`docs/09-audio-engine-specification.md`:** Added provisional implementation
+  notes in §6.3 (runtime monitoring: post-mix/pre-device-gain peak/RMS,
+  per-channel DAC taps including triangle reset baseline, callback publication/
+  invalidation/epoch, no UI gain) and §7 Preview (implemented direct-APU fixed-
+  size preview path, ready-controller requirement, chromatic-only/DMC typed
+  error, cleanup/saturation behavior, triangle held-DAC caveat, no prepared
+  preview bank in the A1 prototype). No canonical PCM/audio architectural
+  change is implied.
+- **`docs/17-architecture-decision-records.md`:** Added ADR-018 as a clearly
+  marked **Provisional — not approved** documentation-reconciliation record for
+  the M4 prototype extensions. It does not approve ADR-004, ADR-006, ADR-011,
+  this record, or any other ADR and does not freeze public Rust APIs.
+- **`docs/13-development-roadmap.md`:** Unchanged; original M4 requirements and
+  wording preserved. No milestone acceptance is implied or recorded by this
+  entry.
+- **No source, tests, fixtures, dependencies, or runtime behavior changed.**
+  T5/A1 implementation QA records remain unchanged; T5 PASS and A1/A2/T6
+  PARTIAL dispositions remain. See
+  `docs/implementation/milestone-4-owner-decisions.md` and
+  `docs/implementation/milestone-4-path-a-acceptance-preparation.md`.

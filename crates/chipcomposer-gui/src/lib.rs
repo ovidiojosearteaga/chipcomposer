@@ -46,10 +46,11 @@ pub use mock_export::{
 pub use piano_roll::PianoRollState;
 pub use playback::{
     CompileSummary, DEFAULT_MOCK_SAMPLE_RATE, DeviceHandle, DeviceOpener, DeviceRecovery,
-    DeviceStatus, PLAYBACK_RENDERING_MODE, PlaybackError, PlaybackManager, PlaybackNotification,
+    DeviceStatus, LIVE_MONITOR_SCOPE_BINS, LiveMonitorState, PLAYBACK_RENDERING_MODE,
+    PlaybackError, PlaybackManager, PlaybackNotification,
 };
 pub use project_io::{EditorJobCompletion, EditorJobs};
 pub use shortcuts::{ShortcutAction, ShortcutBinding, ShortcutRouter};
 pub use tracker::{PhysicalAuditionEvent, TrackerState};
-pub use validation::{ValidationManager, ValidationSnapshot};
+pub use validation::{ValidationManager, ValidationSnapshot, ValidationStage};
 pub use workspace::{PanelTab, WorkspaceLayout};

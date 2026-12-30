@@ -392,8 +392,17 @@ impl TrackerState {
             Some(pattern) => format!("pattern #{} {}", pattern.id.0, pattern.name),
             None => "no pattern assigned".to_owned(),
         };
+        let order_context = self
+            .selected_order(project)
+            .map(|order| {
+                format!(
+                    "order {:02}, song #{} {}",
+                    order.order_index, order.song.id.0, order.song.name
+                )
+            })
+            .unwrap_or_else(|| "no order selected".to_owned());
         format!(
-            "Selected cell: {} row {:04} {} = {value} ({pattern})",
+            "Selected cell: {} row {:04} {} = {value} ({pattern}; {order_context})",
             channel_full_name(self.selection.channel),
             self.selection.row,
             self.selection.field.label()

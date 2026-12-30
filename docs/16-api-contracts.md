@@ -129,6 +129,11 @@ GUI code that needs history can bound on `ProjectSessionHistory`; mocks that
 only support core edits implement `ProjectSession` alone. The extension traits
 and concrete extras remain provisional until reviewed.
 
+> **M4 provisional extension (2026-12-29, unfrozen):** `DomainSession::project_arc()`
+> returns an immutable `Arc<Project>` copy-on-write snapshot for background work
+> without cloning the project document. It is a proposed additive Rust API and
+> does not change Project JSON v2 or any serialized format. See §15.
+
 `validate_project` covers document integrity and driver capability. Effect
 operand/channel rules require `validate_project_with_effects` with the active
 `EffectRegistry`. Static hardware rules are a separate
@@ -389,6 +394,13 @@ impl<M: DmcMemory, D: DmcFetchObserver> Apu<M, D> {
 
 Canonical API PCM is signed 16-bit mono, one element per frame, with versioned fixed scaling, matching offline rendering and golden hashes. `nes-audio-output` converts those frames to the negotiated CPAL device format. Any additional floating-point tap is diagnostic/convenience output and is not the canonical regression interface.
 
+> **M4 provisional observation extension (2026-12-29, unfrozen):** `ApuChannelOutputs`
+> (`pulse1`/`pulse2`/`triangle`/`noise` raw 0..=15 DAC mixer inputs and `dmc`
+> raw 0..=127), `Apu::current_channel_outputs()`, and allocation-free
+> `Apu::render_mono_frames_with_tap(...)` are implemented for runtime monitoring;
+> `render_mono_frames` delegates with a no-op tap so canonical PCM/state
+> semantics are unchanged. They are proposed additive APIs, not frozen. See §15.
+
 ## 5. Compiled playback data (`nes-engine`)
 
 ```rust
@@ -596,6 +608,21 @@ pub enum CancelOutcome { CancellationRequested, AlreadyInstalled, NotPending }
 - deterministic manual `advance_row()` for GUI tests;
 - no threads/audio/MIDI dependencies.
 
+> **M4 provisional controller extensions (2026-12-29, unfrozen):**
+> - The prototype `PlaybackCommand` refines the illustrative snippet above:
+>   `PreviewNote(PreviewNoteCommand)` and `PreviewStop(PreviewStopCommand)` carry
+>   bounded precompiled register writes (`PreviewWrites`, max 8) instead of a
+>   channel/note/instrument payload. `PreviewNoteCommand`/`PreviewStopCommand`,
+>   `PreviewRegisterWrite`/`PreviewWrites`, `PreviewError`, and
+>   `preview_note_command(project, channel, instrument, &NoteValue)` are proposed
+>   additive APIs; no `SetMonitorGain` command/UI gain control was added.
+> - `PlaybackController::latest_monitor() -> Option<MonitorSnapshot>` and
+>   `EngineContext::take_channel_levels() -> Option<ChannelLevels>` are defaulted
+>   trait methods returning `None` unless implemented, preserving existing
+>   custom/mock implementers. `MockPlaybackController::script_monitor(Option<MonitorSnapshot>)`
+>   is a test seam. `ChannelLevels`/`MonitorSnapshot` are exported from `nes-engine`.
+>   See §15 for field/lifecycle semantics. Nothing here is approved or frozen.
+
 ## 8. Headless engine processing and output adapter (`nes-engine`, `nes-audio-output`)
 
 Defined in `nes-engine` and used by both offline rendering and the device adapter:
@@ -641,6 +668,14 @@ impl AudioStreamHandle {
 Offline rendering calls `EngineContext::process_mono_frames` directly in `nes-engine`; it never imports the output crate. Its input/output slice length is a count of mono frames, not interleaved samples or bytes. `nes-audio-output` owns the negotiated sample rate, channel count, and sample format; it maps canonical mono frames to the device’s interleaved buffer and converts sample representation. Any scratch buffer is allocated before stream start. The callback derives frame count from the actual host slice and negotiated channel count; requested buffer size is not treated as a guaranteed callback size. If needed, the adapter processes the actual callback in bounded chunks no larger than its preallocated scratch capacity; it never grows that buffer in the callback. Work is bounded by the actual callback frames plus the fixed command budget, with no allocation/deallocation. CPAL error callbacks communicate bounded static errors to the control thread. Stream construction/destruction and device discovery are not RT.
 
 Device loss or a change of negotiated rate/channel format pauses transport at the last acknowledged song position and stops the old stream on the control thread. The adapter rebuilds the device-specific conversion state off-RT. Resume uses `SeekPolicy::ResetVoices` at that position unless a complete, supported checkpoint is explicitly available; exact oscillator/DMC continuation is not claimed by default. A short host-output ramp may suppress a click but does not advance or alter APU state. Offline rendering remains unaffected.
+
+> **M4 provisional monitor extension (2026-12-29, unfrozen):** the prototype adds
+> `AudioStreamHandle::latest_monitor() -> Option<MonitorSnapshot>` plus coherent
+> once-per-callback monitor publication and invalidation on stream pause/retire,
+> recovery/fatal fault, and generation/epoch changes. `CpalPlaybackController`
+> implements the same `PlaybackController::latest_monitor` defaulted method; the
+> internal `MonitorState`/accumulator types are private. This is a proposed
+> additive public method, not approved or frozen. See §15 and `docs/09` §6.3/§7.
 
 ## 9. MIDI contract (`nes-midi`)
 
@@ -858,3 +893,93 @@ The Rust compiler and 6502 driver share conformance fixtures, not Rust types acr
 4. The same compiled song produces a known trace hash through offline and manually stepped RT contexts.
 5. Queue saturation, snapshot retirement, and device errors meet their nonblocking semantics.
 6. Strict and Composer transactions demonstrate identical structural integrity but different acceptance of unsupported musical configurations.
+
+## 15. M4 prototype API extension reconciliation (provisional, unfrozen)
+
+**Status:** Documentation reconciliation of existing prototype behavior only
+(2026-12-29). **Nothing in this section is approved, frozen, or a new contract
+requirement.** It does not approve ADR-004, ADR-006, ADR-011, or any other ADR;
+it does not change Project JSON v2 or expand its approved freeze scope. The
+proposal status of this document and the provisional status of the Rust APIs
+remain unchanged. A future freeze requires separate owner/architect authorization
+and ADR review; see `docs/17` ADR-018 and `docs/review/10-specification-change-log.md`.
+
+The following additive APIs exist in the current M4 working tree and were
+implemented and verified in the T5/A1 slices and QA records. They are recorded here
+so the proposed-contract document does not silently lag implementation:
+
+- **APU observation (`nes-apu`):** `ApuChannelOutputs` with public `pulse1`,
+  `pulse2`, `triangle`, `noise` (`0..=15` raw mixer-input levels) and `dmc`
+  (`0..=127` raw level); `Apu::current_channel_outputs()` returns a `Copy`
+  snapshot; `Apu::render_mono_frames_with_tap(output, tap)` is allocation-free
+  and invokes the tap at the existing subframe/output observation points.
+  `render_mono_frames` delegates with a no-op tap and preserves golden PCM/state
+  semantics. Triangle holds its deterministic reset baseline level in the tap
+  when gated. These are observation surfaces, not a second renderer or hardware
+  behavior change.
+- **Engine monitoring (`nes-engine`):** `ChannelLevels` (`pulse1/pulse2/triangle/noise`
+  normalized `raw * 65535 / 15`, `dmc` `raw * 65535 / 127`, `ZERO`, `get`,
+  `merge_max`); `MonitorSnapshot` (`post_mix_peak`, `post_mix_rms`,
+  `channel_levels`, `sequence`, `generation`, `stream_epoch`, `valid`, all fixed
+  integer/fixed-point values); defaulted
+  `EngineContext::take_channel_levels() -> Option<ChannelLevels>` (drains since
+  previous drain; default `None`) and
+  `PlaybackController::latest_monitor() -> Option<MonitorSnapshot>` (default
+  `None`); `MockPlaybackController::script_monitor(Option<MonitorSnapshot>)`.
+  `TimelineContext` accumulates bounded per-chunk observations and drains them
+  after bounded processing; monitoring does not mutate APU/sequencer state or
+  alter canonical PCM. Snapshot generation/stream epoch/validity accompany
+  freshness checks on the consumer side (`docs/09` §6.3/§7).
+- **Audio-output monitoring (`nes-audio-output`):**
+  `AudioStreamHandle::latest_monitor() -> Option<MonitorSnapshot>` exposes the
+  same coherent snapshot; `CpalPlaybackController::latest_monitor` implements
+  the trait method. Publication is once per callback over preallocated fixed
+  atomics from canonical mono `i16` pre-format-conversion post-mix peak/RMS
+  plus merged engine channel levels. Pause/retire/recovery/fatal-fault paths
+  invalidate/clear and advance the stream epoch; transient XRUNs leave the
+  monitor intact. Internal `MonitorState`/accumulator types remain private.
+  Dedicated `AudioStreamHandle` monitor/pause coverage is a non-blocking
+  validation gap (T5 QA F3), not a contract change.
+- **Domain snapshot (`nes-domain`):** `DomainSession::project_arc() -> Arc<Project>`
+  returns a cheap immutable copy-on-write snapshot for background validation/
+  workers; commits replace the session's `Arc` and retained snapshots remain
+  immutable. No Project JSON v2/domain wire format or transaction semantics
+  change.
+- **GUI validation APIs (`chipcomposer-gui` prototype surface):**
+  `EditorState::shared_project() -> Option<Arc<Project>>` (cheap snapshot for
+  validation workers), `ValidationStage` (`Queued`, `DomainDriver`,
+  `StaticHardware`, `EffectRegistry`, `Complete`), `ValidationSnapshot`
+  (`session_id`, `revision`, `diagnostics` with counts), and `ValidationManager`
+  lifecycle methods (`new`, `with_delay`, `is_busy`, `is_running`,
+  `is_cancelling`, `pending_revision`, `current_stage`,
+  `last_cancelled_revision`, `last_discarded_revision`, `last_report`,
+  `last_error`, `is_current_for`, `cancel`, `request_validation`, `poll`). The
+  worker uses only domain validators (`validate_project`, static hardware,
+  provisional effect registry), bounded single-flight/newest-queued work, shared
+  snapshots, stale/session/revision guards, cooperative cancellation, and
+  terminal handling. These are unfrozen GUI-local surfaces; whether all are
+  documented as public GUI contracts or only in implementation notes is an
+  architect scope decision recorded in the M4 owner/architect decision record.
+- **Preview APIs (`nes-engine`):** `MAX_PREVIEW_WRITES = 8`,
+  `PreviewRegisterWrite`, `PreviewWrites` (Copy, bounded fixed capacity),
+  `PreviewNoteCommand` (`channel`, `instrument`, `note_on`, `note_off`),
+  `PreviewStopCommand` (`channel`, `note_off`),
+  `PreviewError` (`InstrumentMissing`, `InstrumentChannelUnsupported`,
+  `NoteChannelUnsupported`, `NoteOutOfRange`, `DmcPreviewUnsupported`,
+  `WriteCapacityExceeded`), and
+  `preview_note_command(project, channel, instrument, &NoteValue) -> Result<PreviewNoteCommand, PreviewError>`.
+  `TransportCommand::PreviewNote(PreviewNoteCommand)`/`PreviewStop(PreviewStopCommand)`
+  and `PlaybackCommand::PreviewNote/PreviewStop` carry bounded writes through
+  the RT ring. Direct-APU preview reuses canonical compiler encoding; it does
+  not compile patterns or claim export/target-driver parity. Prototype limits:
+  opt-in physical-key audition, chromatic pulse/triangle only, DMC returns typed
+  `DmcPreviewUnsupported`, requires an already-ready `PlaybackController`, and
+  triangle stop uses canonical `$4008=0x00` (concurrent triangle preview can
+  retain held-DAC state). Cleanup on release/focus loss/device disconnect/Stop/
+  PanicSilence/project edit/fault/teardown is implemented; see `docs/09` §7 and
+  `NATIVE_A1_VERIFICATION.md`. No `SetMonitorGain` command was added.
+
+**Provisional status:** all items above are unfrozen prototype extensions.
+`docs/16` remains proposed; no Rust API freeze/new ADR approval is implied;
+Project JSON v2 approved freeze scope is unchanged; ADR-004/006/011 statuses
+are unchanged. T5/A1 implementation is not reopened by this documentation.

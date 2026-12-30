@@ -74,6 +74,51 @@ fn note_edit_reports_changed_pattern_and_advances_revision() {
 }
 
 #[test]
+fn project_arc_snapshot_is_immutable_across_edits_and_history() {
+    let mut session = composer_session();
+    let original = session.project_arc();
+    let original_revision = original.metadata.revision;
+    let same = session.project_arc();
+    assert!(std::sync::Arc::ptr_eq(&original, &same));
+
+    session
+        .apply(DomainCommand::SetNote {
+            pattern: PatternId(4),
+            row: RowIndex(1),
+            note: Some(chromatic(66)),
+        })
+        .unwrap();
+    let edited = session.project_arc();
+    assert!(!std::sync::Arc::ptr_eq(&original, &edited));
+    assert_eq!(original.metadata.revision, original_revision);
+    assert_eq!(edited.metadata.revision, original_revision + 1);
+    assert!(original.patterns != edited.patterns);
+
+    session.undo().unwrap();
+    assert_eq!(
+        canonical(session.project().clone()),
+        canonical((*original).clone())
+    );
+    assert_eq!(session.project().metadata.revision, original_revision + 2);
+}
+
+#[test]
+fn failed_transaction_preserves_shared_project_arc_and_revision() {
+    let mut session = composer_session();
+    let before = session.project_arc();
+    let revision = session.revision();
+    let result = session.apply(DomainCommand::SetNote {
+        pattern: PatternId(9_999),
+        row: RowIndex(0),
+        note: Some(chromatic(60)),
+    });
+    assert!(result.is_err());
+    assert!(std::sync::Arc::ptr_eq(&before, &session.project_arc()));
+    assert_eq!(session.revision(), revision);
+    assert_eq!(session.undo_len(), 0);
+}
+
+#[test]
 fn undo_and_redo_restore_canonical_documents() {
     let mut session = composer_session();
     let original = canonical(session.project().clone());

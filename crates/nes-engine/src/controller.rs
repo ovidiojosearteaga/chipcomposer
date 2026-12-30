@@ -10,6 +10,7 @@ use std::sync::Mutex;
 
 use crate::command::{PreviewNoteCommand, PreviewStopCommand};
 use crate::context::{PreparedRealtimeContext, TimelineIdentity};
+use crate::monitor::MonitorSnapshot;
 
 /// Transport state shown to the UI.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -228,6 +229,10 @@ pub trait PlaybackController: Send + Sync {
     fn latest_state(&self) -> PlaybackUiState;
     /// Drain important events into caller storage.
     fn try_drain_events(&self, output: &mut Vec<EngineEvent>) -> EventDrain;
+    /// Latest coherent runtime audio monitor snapshot, when available.
+    fn latest_monitor(&self) -> Option<MonitorSnapshot> {
+        None
+    }
 }
 
 struct MockState {
@@ -243,6 +248,7 @@ struct MockState {
     overflow_count: u32,
     inject_full: bool,
     closed: bool,
+    monitor: Option<MonitorSnapshot>,
 }
 
 /// Scriptable, thread-safe mock controller for GUI/tests.
@@ -267,6 +273,7 @@ impl MockPlaybackController {
                 overflow_count: 0,
                 inject_full: false,
                 closed: false,
+                monitor: None,
             }),
         }
     }
@@ -309,6 +316,11 @@ impl MockPlaybackController {
     pub fn inject_event(&self, event: EngineEvent) {
         let mut state = self.state.lock().expect("mock lock");
         push_mock_event(&mut state, event);
+    }
+
+    /// Script the snapshot returned by [`PlaybackController::latest_monitor`].
+    pub fn script_monitor(&self, monitor: Option<MonitorSnapshot>) {
+        self.state.lock().expect("mock lock").monitor = monitor;
     }
 
     /// Close the controller; submissions/replacements fail closed.
@@ -424,6 +436,10 @@ impl PlaybackController for MockPlaybackController {
             generation: state.generation,
             identity: state.identity,
         }
+    }
+
+    fn latest_monitor(&self) -> Option<MonitorSnapshot> {
+        self.state.lock().expect("mock lock").monitor
     }
 
     fn try_drain_events(&self, output: &mut Vec<EngineEvent>) -> EventDrain {

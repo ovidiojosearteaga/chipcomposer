@@ -8,6 +8,7 @@ use nes_hardware::{Channel, Region, cpu_clock_rate};
 use crate::command::{
     CommandSource, PreviewNoteCommand, PreviewStopCommand, PreviewWrites, TransportCommand,
 };
+use crate::monitor::ChannelLevels;
 use crate::timeline::{ApuOperationKind, Timeline};
 
 const COMMAND_BUDGET: usize = 16;
@@ -62,6 +63,14 @@ pub trait EngineContext: Send {
     /// Latest processed CPU cycle, when the context exposes one.
     fn position_cycle(&self) -> u64 {
         0
+    }
+
+    /// Drain the per-channel peak levels observed since the previous drain.
+    ///
+    /// Contexts that do not implement monitoring return `None`. Adapters drain
+    /// after each bounded processing chunk and merge observations by maximum.
+    fn take_channel_levels(&mut self) -> Option<ChannelLevels> {
+        None
     }
 }
 
@@ -214,6 +223,9 @@ pub struct TimelineContext {
     preview_apu: Apu<SliceDmcMemory, NullDmaObserver>,
     preview_active_channels: u8,
     preview_stop_writes: [PreviewWrites; Channel::COUNT],
+    /// Current-callback per-channel peak observation (observation-only; not part
+    /// of checkpoints and never affects APU/transport/rendered state).
+    monitor_levels: ChannelLevels,
 }
 
 impl TimelineContext {
@@ -247,6 +259,7 @@ impl TimelineContext {
             preview_apu,
             preview_active_channels: 0,
             preview_stop_writes: [PreviewWrites::new(); Channel::COUNT],
+            monitor_levels: ChannelLevels::ZERO,
         }
     }
 
@@ -336,6 +349,9 @@ impl TimelineContext {
         self.preview_apu = checkpoint.preview_apu;
         self.preview_active_channels = checkpoint.preview_active_channels;
         self.preview_stop_writes = checkpoint.preview_stop_writes;
+        // The monitor accumulator is transient observation state, never restored
+        // from a checkpoint; clear it so stale pre-checkpoint peaks cannot leak.
+        self.monitor_levels = ChannelLevels::ZERO;
     }
 
     fn make_apu(timeline: &Timeline, sample_rate: u32) -> Apu<SliceDmcMemory, NullDmaObserver> {
@@ -498,6 +514,9 @@ impl TimelineContext {
             self.advance_operation();
         }
         let _ = self.apu.advance_to(target);
+        let channel_outputs = self.apu.current_channel_outputs();
+        self.monitor_levels
+            .merge_max(ChannelLevels::from_apu_outputs(channel_outputs));
         self.apu.current_sample()
     }
 
@@ -706,7 +725,12 @@ impl TimelineContext {
     }
 
     fn render_preview_frames(&mut self, output_frames: &mut [i16]) {
-        self.preview_apu.render_mono_frames(output_frames);
+        let mut levels = self.monitor_levels;
+        self.preview_apu
+            .render_mono_frames_with_tap(output_frames, |outputs| {
+                levels.merge_max(ChannelLevels::from_apu_outputs(outputs));
+            });
+        self.monitor_levels = levels;
     }
 
     fn apply_command(&mut self, command: TransportCommand) {
@@ -749,7 +773,14 @@ impl EngineContext for TimelineContext {
         self.position_cycle()
     }
 
+    fn take_channel_levels(&mut self) -> Option<ChannelLevels> {
+        let levels = self.monitor_levels;
+        self.monitor_levels = ChannelLevels::ZERO;
+        Some(levels)
+    }
+
     fn process_mono_frames(&mut self, output_frames: &mut [i16], commands: &mut dyn CommandSource) {
+        self.monitor_levels = ChannelLevels::ZERO;
         let pending_at_entry = self.pending_seek.is_some();
         for _ in 0..COMMAND_BUDGET {
             let Some(command) = commands.pop_command() else {
@@ -794,7 +825,7 @@ impl EngineContext for TimelineContext {
         for sample in output_frames {
             let timeline_sample = self.process_frame();
             let mut preview_sample = [0i16; 1];
-            self.preview_apu.render_mono_frames(&mut preview_sample);
+            self.render_preview_frames(&mut preview_sample);
             *sample = timeline_sample.saturating_add(preview_sample[0]);
         }
     }

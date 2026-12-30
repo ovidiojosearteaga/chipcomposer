@@ -775,6 +775,15 @@ fn ui_dirty_recovery_confirmation_cancel_and_confirm() {
             .next()
             .is_some()
     );
+    let unnamed_non_dock: Vec<String> = harness
+        .unnamed_widgets()
+        .into_iter()
+        .filter(|entry| !entry.starts_with("Splitter"))
+        .collect();
+    assert!(
+        unnamed_non_dock.is_empty(),
+        "recovery confirmation has unnamed widgets: {unnamed_non_dock:?}"
+    );
     assert_eq!(
         harness.state().panels.editor.project().unwrap(),
         &active_project

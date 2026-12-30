@@ -79,6 +79,26 @@ impl RenderingMode {
     }
 }
 
+/// Current mixer-input DAC levels for all five base-APU channels.
+///
+/// Values are the raw channel DAC outputs before the nonlinear mixer: pulse,
+/// triangle, and noise are 0..=15 and DMC is 0..=127. Triangle holds its last
+/// 4-bit DAC level while its sequencer is gated (including the deterministic
+/// reset baseline `TRIANGLE_SEQUENCE[0] = 15`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ApuChannelOutputs {
+    /// Pulse 1 mixer input (0..=15).
+    pub pulse1: u8,
+    /// Pulse 2 mixer input (0..=15).
+    pub pulse2: u8,
+    /// Triangle mixer input (0..=15).
+    pub triangle: u8,
+    /// Noise mixer input (0..=15).
+    pub noise: u8,
+    /// DMC mixer input (0..=127).
+    pub dmc: u8,
+}
+
 /// Stable snapshot of the implemented digital APU state.
 ///
 /// This is a test/debug value, not a mutable reference into real-time state.
@@ -312,6 +332,22 @@ impl<M: DmcMemory, D: DmcFetchObserver> Apu<M, D> {
     /// into calls. `BandLimitedBox4` takes and averages four point samples per
     /// frame; it is a named prototype approximation, not a sinc resampler claim.
     pub fn render_mono_frames(&mut self, output: &mut [i16]) {
+        self.render_mono_frames_with_tap(output, |_| {});
+    }
+
+    /// Render canonical mono PCM while observing every rendered subframe's
+    /// raw mixer-input channel levels.
+    ///
+    /// The tap is invoked once per rendered subframe at the same point as the
+    /// canonical mixer sample (after time advances and before Box4 averaging),
+    /// so `BandLimitedBox4` reports all four subframe observations per output
+    /// frame. The callback is observation-only; it cannot mutate APU state
+    /// through this API, and observability does not change PCM or state.
+    pub fn render_mono_frames_with_tap<F: FnMut(ApuChannelOutputs)>(
+        &mut self,
+        output: &mut [i16],
+        mut tap: F,
+    ) {
         let clock = cpu_clock_rate(self.region);
         let divisor = self.rendering_mode.oversample();
         let denominator =
@@ -328,7 +364,15 @@ impl<M: DmcMemory, D: DmcFetchObserver> Apu<M, D> {
                     failed = true;
                     break;
                 }
-                sum += i32::from(self.mix_sample());
+                let channel_outputs = self.current_channel_outputs();
+                tap(channel_outputs);
+                sum += i32::from(mix_channels(
+                    channel_outputs.pulse1,
+                    channel_outputs.pulse2,
+                    channel_outputs.triangle,
+                    channel_outputs.noise,
+                    channel_outputs.dmc,
+                ));
             }
             if failed {
                 break;
@@ -337,13 +381,27 @@ impl<M: DmcMemory, D: DmcFetchObserver> Apu<M, D> {
         }
     }
 
+    /// Current mixer-input DAC levels for all five channels without advancing
+    /// time or mutating state. These are the raw inputs passed to the
+    /// nonlinear mixer (`0..=15` pulse/triangle/noise, `0..=127` DMC).
+    pub fn current_channel_outputs(&self) -> ApuChannelOutputs {
+        ApuChannelOutputs {
+            pulse1: self.pulse1.output(true),
+            pulse2: self.pulse2.output(false),
+            triangle: self.triangle.state().output,
+            noise: self.noise.output(),
+            dmc: self.dmc.output_level(),
+        }
+    }
+
     fn mix_sample(&self) -> i16 {
+        let outputs = self.current_channel_outputs();
         mix_channels(
-            self.pulse1.output(true),
-            self.pulse2.output(false),
-            self.triangle.state().output,
-            self.noise.output(),
-            self.dmc.output_level(),
+            outputs.pulse1,
+            outputs.pulse2,
+            outputs.triangle,
+            outputs.noise,
+            outputs.dmc,
         )
     }
 

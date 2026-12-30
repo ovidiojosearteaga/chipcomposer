@@ -230,6 +230,30 @@ Base APU output is canonical mono signed-16-bit PCM, one element per output fram
 - `nes-audio-output` converts canonical mono frames to CPAL `i16`, `u16`, or `f32` buffers and channel interleaving outside APU logic.
 - Metering taps post-mix/pre-device-gain are defined consistently; UI monitor gain does not alter exported PCM unless explicitly selected.
 
+> **M4 prototype monitoring implementation note (2026-12-29; provisional, unfrozen):**
+> The current prototype implements runtime observation as fixed-size,
+> allocation-free state only; it does not change canonical PCM or add UI monitor
+> gain. `nes-apu` exposes `ApuChannelOutputs` (raw mixer-input DAC values:
+> pulse/triangle/noise `0..=15`, DMC `0..=127`), `Apu::current_channel_outputs()`,
+> and the allocation-free `Apu::render_mono_frames_with_tap` callback;
+> `render_mono_frames` delegates with a no-op tap. Triangle taps include the
+> deterministic held/reset baseline (including reset step 15) and must not be
+> read alone as musical activity. `nes-engine` normalizes per-channel peaks
+> (`raw * 65535 / 15`; DMC `raw * 65535 / 127`) into fixed `ChannelLevels`, and
+> publishes fixed `MonitorSnapshot` values (`post_mix_peak`, `post_mix_rms`,
+> `channel_levels`, `sequence`, `generation`, `stream_epoch`, `valid`) via
+> defaulted `EngineContext::take_channel_levels` and
+> `PlaybackController::latest_monitor` (default `None`). `nes-audio-output`
+> measures post-mix peak/RMS from canonical mono `i16` scratch before device
+> format conversion, merges engine channel taps over bounded chunks, publishes
+> once per callback through preallocated atomics, and invalidates/advances the
+> stream epoch on pause/stream retire/recovery/fatal fault (transient XRUNs leave
+> the monitor intact). `AudioStreamHandle::latest_monitor()` exposes the same
+> snapshot; internal monitor/accumulator types remain private. The GUI consumer
+> gates live display on current generation/epoch/sequence freshness and shows
+> unsupported/inactive states otherwise. These APIs are provisional/unfrozen
+> (`docs/16` §15); no gain control or physical/analog measurement claim is made.
+
 ## 7. Real-time processing
 
 ### Callback sequence
@@ -246,6 +270,34 @@ If the host is late, the engine does not simulate unbounded missed wall time. It
 ### Preview
 
 MIDI/computer-key preview sends fixed-size channel/note/instrument commands. If the instrument is not already in the active prepared preview bank, control first prepares it. Note-off occurs on release/focus loss/device disconnect/stop. Polyphonic computer/MIDI input can preview on explicitly assigned different APU channels, never extra voices in one channel.
+
+> **M4 prototype preview implementation note (2026-12-29; provisional, unfrozen):**
+> The implemented A1 prototype path is direct-APU audition, not export/target
+> driver parity, and has documented limits:
+> - `preview_note_command(project, channel, instrument, &NoteValue)` reuses the
+>   canonical compiler's instrument/note-timer/register encoding to produce
+>   bounded `PreviewNoteCommand`/`PreviewStopCommand` values carrying up to
+>   `MAX_PREVIEW_WRITES = 8` `PreviewRegisterWrite` entries (`PreviewWrites`,
+>   `Copy`, allocation-free). `TransportCommand`/`PlaybackCommand` carry these
+>   precompiled writes through the bounded RT ring; the RT callback does not
+>   allocate or compile.
+> - Physical-key audition is explicit opt-in (`audition_physical_keys`, default
+>   off). Chromatic pulse/triangle preview is supported; Noise/DMC physical-key
+>   audition is not supported, and DMC preview returns typed
+>   `PreviewError::DmcPreviewUnsupported`. Other typed errors cover missing/
+>   incompatible instruments, unsupported/out-of-range notes, and write-capacity
+>   overflow.
+> - Preview requires an already-ready `PlaybackController` (no automatic
+>   device-open path). Note-off/release/focus loss/device disconnect/Stop/
+>   PanicSilence/project edit/fault/teardown cleanup is implemented; bounded
+>   pending-stop retry handles command-ring saturation without reporting false
+>   release. Stop/PanicSilence release preview APU state; concurrent preview on
+>   another channel can still leave triangle held-DAC behavior per
+>   `$4008=0x00` canonical cut encoding.
+> - Unlike this section's general "control prepares the instrument bank" text,
+>   the A1 prototype does not implement a prepared preview instrument bank; this
+>   is a disclosed prototype deviation. See `docs/16` §15 and
+>   `NATIVE_A1_VERIFICATION.md`; APIs remain provisional/unfrozen.
 
 ## 8. Offline rendering
 

@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicU8, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 
 use nes_domain::InstrumentId;
 use nes_engine::{
-    CancelOutcome, CommandSource, EngineContext, EngineContextFactory, EngineEvent,
+    CancelOutcome, ChannelLevels, CommandSource, EngineContext, EngineContextFactory, EngineEvent,
     PlaybackCommand, PlaybackController, PrepareError, PreparedRealtimeContext, PreviewNoteCommand,
     PreviewRegisterWrite, PreviewStopCommand, PreviewWrites, RealtimePrepareConfig,
     ReplaceErrorKind, ReplacementPermit, ReserveError, SeekPolicy, SubmitError, Timeline,
@@ -135,6 +135,7 @@ fn headless_custom(
     let last_latency_ns = Arc::new(AtomicU64::new(u64::MAX));
     let device_error_state = Arc::new(DeviceErrorState::new());
     let callback_event_drops = Arc::new(AtomicU32::new(0));
+    let monitor = Arc::new(crate::monitor::MonitorState::new());
     let shared = ControllerShared {
         active: active.context,
         converter: DeviceFormatConverter::new(converter_frames, channels),
@@ -149,6 +150,7 @@ fn headless_custom(
         callback_event_drops: callback_event_drops.clone(),
         deferred_retirement: None,
         pending_install: None,
+        monitor: monitor.clone(),
     };
     let control = super::ControlPlane {
         stream: None,
@@ -177,6 +179,7 @@ fn headless_custom(
         reported_non_xrun_errors: AtomicU64::new(0),
         queue_overflow: AtomicU32::new(0),
         callback_event_drops,
+        monitor,
         current_generation: AtomicU64::new(0),
         transport: AtomicU8::new(super::transport_code(TransportState::Playing)),
         config: AudioOutputConfig::default(),
@@ -240,6 +243,12 @@ fn representative_and_stress_workloads_callback_zero_alloc_and_dealloc() {
                     .all(|sample| *sample == 0),
                 "{name}: paused callback output must be silence"
             );
+            let paused_monitor = controller
+                .latest_monitor()
+                .expect("monitor stays valid during paused callback");
+            assert_eq!(paused_monitor.post_mix_peak, 0);
+            assert_eq!(paused_monitor.post_mix_rms, 0);
+            assert_eq!(paused_monitor.channel_levels, ChannelLevels::ZERO);
             controller.submit(PlaybackCommand::Play).unwrap();
 
             // 6 repetitions of the mixed-block sequence total ~87k frames,
@@ -284,6 +293,18 @@ fn representative_and_stress_workloads_callback_zero_alloc_and_dealloc() {
             any_nonzero |= out_u16.iter().any(|s| *s != 32_768);
             any_nonzero |= out_f32.iter().any(|s| *s != 0.0);
             assert!(any_nonzero, "{name}: workload produced only silence");
+            // Monitoring is active through the measured zero-alloc path and
+            // publishes coherent nonzero post-mix/channel observations.
+            let monitor = controller
+                .latest_monitor()
+                .expect("active monitored callback publishes a snapshot");
+            assert!(monitor.valid);
+            assert!(
+                monitor.post_mix_peak > 0
+                    || monitor.post_mix_rms > 0
+                    || monitor.channel_levels != ChannelLevels::ZERO,
+                "{name}: monitoring must observe playback activity"
+            );
         }
     }
 }
@@ -1454,4 +1475,256 @@ fn seed_initial_commands_preapplies_play_and_recovery_seek_off_rt() {
     let mut direct = test_workloads::prepare_timeline(timeline, 48_000);
     direct.seek_with_policy(target, SeekPolicy::ResetVoices);
     assert_eq!(recovered.digital_state(), direct.digital_state());
+}
+
+fn monitor_pulse_timeline() -> Timeline {
+    let mut builder = Timeline::builder(Region::Ntsc);
+    builder.write(0, 0x4015, 0x01);
+    builder.write(0, 0x4000, 0xBF);
+    builder.write(0, 0x4002, 8);
+    builder.write(0, 0x4003, 0x00);
+    builder.build().expect("monitor pulse timeline builds")
+}
+
+fn normalized_peak_rms(frames: &[i16]) -> (u16, u16) {
+    let mut peak = 0u64;
+    let mut sum_squares = 0u64;
+    for sample in frames {
+        let magnitude = u64::from(sample.unsigned_abs());
+        peak = peak.max(magnitude);
+        sum_squares = sum_squares.saturating_add(magnitude.saturating_mul(magnitude));
+    }
+    if frames.is_empty() {
+        return (0, 0);
+    }
+    let normalize =
+        |amplitude: u64| ((amplitude.min(32_768) * u64::from(u16::MAX)) / 32_768) as u16;
+    let mean_square = sum_squares / frames.len() as u64;
+    let mut root = (mean_square as f64).sqrt() as u64;
+    while (root + 1).saturating_mul(root + 1) <= mean_square {
+        root += 1;
+    }
+    while root.saturating_mul(root) > mean_square {
+        root -= 1;
+    }
+    (normalize(peak), normalize(root))
+}
+
+#[test]
+fn monitor_callback_reports_post_mix_and_channel_levels_matching_output() {
+    let prepared = test_workloads::prepare_realtime(Box::new(monitor_pulse_timeline()), 48_000);
+    // Scratch chunk smaller than host callback to exercise multi-chunk merge.
+    let (controller, mut shared) = headless(prepared, 1, 64);
+    let mut output = [0i16; 256];
+    shared.process(&mut output);
+    let snapshot = controller
+        .latest_monitor()
+        .expect("real TimelineContext callback publishes monitor snapshot");
+    assert!(snapshot.valid);
+    assert_eq!(snapshot.generation, 0);
+    assert_eq!(snapshot.stream_epoch, 0);
+    assert!(snapshot.sequence > 0);
+    let (peak, rms) = normalized_peak_rms(&output);
+    assert_eq!(snapshot.post_mix_peak, peak);
+    assert_eq!(snapshot.post_mix_rms, rms);
+    assert!(snapshot.post_mix_peak > 0);
+    assert!(snapshot.post_mix_rms > 0);
+    assert_eq!(snapshot.channel_levels.pulse1, u16::MAX);
+    assert_eq!(snapshot.channel_levels.pulse2, 0);
+    // Triangle reset baseline (15/15) is still present even though the
+    // timeline only drives pulse 1.
+    assert_eq!(snapshot.channel_levels.triangle, u16::MAX);
+    assert_eq!(snapshot.channel_levels.noise, 0);
+    assert_eq!(snapshot.channel_levels.dmc, 0);
+}
+
+#[test]
+fn monitor_silence_paths_publish_zero_post_mix_and_channel_levels() {
+    for command in [
+        PlaybackCommand::Pause,
+        PlaybackCommand::Stop,
+        PlaybackCommand::PanicSilence,
+    ] {
+        let prepared = test_workloads::prepare_realtime(Box::new(monitor_pulse_timeline()), 48_000);
+        let (controller, mut shared) = headless(prepared, 1, 32);
+        controller.submit(command).unwrap();
+        let mut output = [0i16; 64];
+        shared.process(&mut output);
+        assert!(
+            output.iter().all(|sample| *sample == 0),
+            "{command:?}: output must be silent"
+        );
+        let snapshot = controller
+            .latest_monitor()
+            .expect("silence callback still publishes a valid zero snapshot");
+        assert!(snapshot.valid);
+        assert_eq!(snapshot.post_mix_peak, 0, "{command:?}");
+        assert_eq!(snapshot.post_mix_rms, 0, "{command:?}");
+        assert_eq!(snapshot.channel_levels, ChannelLevels::ZERO, "{command:?}");
+    }
+}
+
+#[test]
+fn monitor_pending_seek_and_preview_paths_report_expected_levels() {
+    // Pending seek: silence and zero engine channel levels without preview.
+    let prepared = test_workloads::prepare_realtime(Box::new(monitor_pulse_timeline()), 48_000);
+    let (controller, mut shared) = headless(prepared, 1, 32);
+    controller
+        .submit(PlaybackCommand::Seek {
+            cycle: 2_000_123,
+            policy: SeekPolicy::ResetVoices,
+        })
+        .unwrap();
+    let mut output = [0i16; 64];
+    shared.process(&mut output);
+    assert!(output.iter().all(|sample| *sample == 0));
+    let seek_snapshot = controller.latest_monitor().expect("pending-seek snapshot");
+    assert_eq!(seek_snapshot.post_mix_peak, 0);
+    assert_eq!(seek_snapshot.post_mix_rms, 0);
+    assert_eq!(seek_snapshot.channel_levels, ChannelLevels::ZERO);
+
+    // Preview note on a paused timeline reports preview channel activity even
+    // though the main timeline transport is frozen; PreviewStop returns zero.
+    let timeline = Timeline::builder(Region::Ntsc)
+        .build()
+        .expect("empty timeline builds");
+    let prepared = test_workloads::prepare_realtime(Box::new(timeline), 48_000);
+    let (controller, mut shared) = headless(prepared, 1, 32);
+    let note = pulse_preview_note();
+    let stop = preview_stop(&note);
+    controller.submit(PlaybackCommand::Pause).unwrap();
+    controller
+        .submit(PlaybackCommand::PreviewNote(note))
+        .unwrap();
+    let mut preview_output = [0i16; 128];
+    shared.process(&mut preview_output);
+    assert!(preview_output.iter().any(|sample| *sample != 0));
+    let preview_snapshot = controller.latest_monitor().expect("preview snapshot");
+    assert!(preview_snapshot.post_mix_peak > 0);
+    assert!(preview_snapshot.post_mix_rms > 0);
+    assert!(preview_snapshot.channel_levels.pulse1 > 0);
+    assert_eq!(preview_snapshot.channel_levels.pulse2, 0);
+    assert_eq!(preview_snapshot.channel_levels.triangle, u16::MAX);
+    assert_eq!(preview_snapshot.channel_levels.noise, 0);
+    assert_eq!(preview_snapshot.channel_levels.dmc, 0);
+    assert_eq!(controller.latest_state().transport, TransportState::Paused);
+    assert_eq!(controller.latest_state().position_cycle, 0);
+
+    controller
+        .submit(PlaybackCommand::PreviewStop(stop))
+        .unwrap();
+    shared.process(&mut preview_output);
+    assert!(preview_output.iter().all(|sample| *sample == 0));
+    let stopped_snapshot = controller
+        .latest_monitor()
+        .expect("stopped preview snapshot");
+    assert_eq!(stopped_snapshot.post_mix_peak, 0);
+    assert_eq!(stopped_snapshot.post_mix_rms, 0);
+    assert_eq!(stopped_snapshot.channel_levels, ChannelLevels::ZERO);
+    assert_eq!(controller.latest_state().transport, TransportState::Paused);
+    assert_eq!(controller.latest_state().position_cycle, 0);
+}
+
+#[test]
+fn monitor_replacement_publishes_new_generation_and_stale_snapshot_is_not_current() {
+    let active = PreparedRealtimeContext {
+        identity: identity(1, 48_000),
+        context: Box::new(Fixed(1_000)),
+    };
+    let (controller, mut shared) = headless(active, 1, 32);
+    let mut output = [0i16; 16];
+    shared.process(&mut output);
+    let old_snapshot = controller.latest_monitor().expect("initial snapshot");
+    assert_eq!(old_snapshot.generation, 0);
+    assert!(old_snapshot.post_mix_peak > 0);
+    assert_eq!(old_snapshot.channel_levels, ChannelLevels::ZERO);
+    let old_sequence = old_snapshot.sequence;
+
+    let permit = controller.reserve_replacement().unwrap();
+    controller
+        .replace_context(
+            PreparedRealtimeContext {
+                identity: identity(2, 48_000),
+                context: Box::new(Fixed(i16::MIN)),
+            },
+            permit,
+        )
+        .unwrap();
+    shared.process(&mut output);
+    assert!(output.iter().all(|sample| *sample == i16::MIN));
+    let new_snapshot = controller
+        .latest_monitor()
+        .expect("replacement callback publishes snapshot");
+    assert_eq!(new_snapshot.generation, 1);
+    assert_eq!(new_snapshot.stream_epoch, old_snapshot.stream_epoch);
+    assert!(new_snapshot.sequence > old_sequence);
+    assert_eq!(new_snapshot.post_mix_peak, u16::MAX);
+    assert_eq!(new_snapshot.post_mix_rms, u16::MAX);
+    assert_ne!(old_snapshot.generation, new_snapshot.generation);
+    assert_eq!(
+        controller.latest_state().generation,
+        new_snapshot.generation
+    );
+
+    // If the installed generation advances before the next coherent
+    // publication, the old snapshot is not reported as current.
+    controller.installed_generation.store(2, Ordering::Release);
+    assert_eq!(controller.latest_monitor(), None);
+}
+
+#[test]
+fn monitor_invalidates_and_bumps_epoch_on_detach_and_fail_closed() {
+    // detach_for_recovery invalidates after stopping the old stream.
+    let prepared = test_workloads::prepare_realtime(Box::new(monitor_pulse_timeline()), 48_000);
+    let (controller, mut shared) = headless(prepared, 1, 32);
+    let mut output = [0i16; 64];
+    shared.process(&mut output);
+    assert!(controller.latest_monitor().is_some());
+    assert_eq!(controller.monitor.stream_epoch(), 0);
+    {
+        let mut control = controller.control.lock().unwrap();
+        let _ = controller.detach_for_recovery(&mut control);
+    }
+    assert_eq!(controller.latest_monitor(), None);
+    assert_eq!(controller.monitor.stream_epoch(), 1);
+    // A new-stream callback publishes valid data under the bumped epoch.
+    shared.process(&mut output);
+    let new_epoch_snapshot = controller
+        .latest_monitor()
+        .expect("new epoch callback publishes valid snapshot");
+    assert_eq!(new_epoch_snapshot.stream_epoch, 1);
+    assert!(new_epoch_snapshot.valid);
+
+    // fail_closed also clears/invalidates and bumps epoch.
+    let prepared = test_workloads::prepare_realtime(Box::new(monitor_pulse_timeline()), 48_000);
+    let (controller, mut shared) = headless(prepared, 1, 32);
+    shared.process(&mut output);
+    assert_eq!(controller.monitor.stream_epoch(), 0);
+    assert!(controller.latest_monitor().is_some());
+    {
+        let mut control = controller.control.lock().unwrap();
+        controller.fail_closed(&mut control);
+    }
+    assert_eq!(controller.latest_monitor(), None);
+    assert_eq!(controller.monitor.stream_epoch(), 1);
+}
+
+#[test]
+fn transient_xrun_does_not_invalidate_or_clear_monitor() {
+    let prepared = test_workloads::prepare_realtime(Box::new(monitor_pulse_timeline()), 48_000);
+    let (controller, mut shared) = headless(prepared, 1, 32);
+    let mut output = [0i16; 128];
+    shared.process(&mut output);
+    let before = controller.latest_monitor().expect("initial snapshot");
+    controller
+        .device_error_state
+        .record(&cpal::Error::new(cpal::ErrorKind::Xrun));
+    assert_eq!(controller.device_error(), Some(DeviceErrorCode::Xrun));
+    assert_eq!(controller.xrun_count(), 1);
+    let after = controller
+        .latest_monitor()
+        .expect("transient XRun must not invalidate monitor");
+    assert_eq!(after, before);
+    assert_eq!(controller.monitor.stream_epoch(), before.stream_epoch);
+    assert!(after.valid);
 }
